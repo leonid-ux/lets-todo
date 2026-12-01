@@ -2,10 +2,11 @@
   --font-family: Inter, "Segoe UI", system-ui, sans-serif;
   --font-xs: 13px; --font-sm: 14px; --font-md: 16px; --font-lg: 18px; --font-xl: 24px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px;
-  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 12px; --radius-pill: 999px;
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 12px; --radius-pill: 999px; --radius-control: 9px;
   --color-bg: #101214; --color-surface: #15181b; --color-surface-raised: #22282c; --color-surface-hover: #262c31;
   --color-border: #292e33; --color-border-soft: #1b1e21; --color-text: #f2f4f5; --color-text-muted: #89939d; --color-text-subtle: #626b73;
   --color-accent: #f04444; --color-accent-hover: #ff5757; --color-accent-soft: rgba(240,68,68,.14); --color-warm: #d88b62; --color-success: #7fd6a1; --color-danger: #ff7a7a;
+  --color-checkbox-accent: var(--color-accent); --color-checkbox-mark: #fff;
   --color-date: #d88b62; --color-date-soft: rgba(216, 139, 98, .13);
   --color-time: #67b7ff; --color-time-soft: rgba(103, 183, 255, .13);
   --color-link: #bb8cff; --color-link-soft: rgba(187, 140, 255, .14);

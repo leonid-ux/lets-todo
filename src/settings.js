@@ -1,5 +1,6 @@
 (() => {
   const $ = id => document.getElementById(id);
+  const icon = window.letsTodoIcons.render;
   const api = window.letsTodo?.sync;
   let state = { available: false, devices: [], pending: [] };
   let countdown = null;
@@ -20,7 +21,7 @@
       updateCountdown(); clearInterval(countdown); countdown = setInterval(updateCountdown, 1000);
     } else { clearInterval(countdown); countdown = null; $('sync-qr').removeAttribute('src'); }
     const devices = state.devices || [];
-    $('sync-device-list').innerHTML = devices.length ? devices.map(device => `<article class="sync-device"><span class="sync-device-icon">▣</span><div><strong>${escape(device.name)}</strong><small>${escape(device.platform)} · ${device.status === 'online' ? 'В сети' : `Не в сети · ${escape(dateTime(device.lastSeen || device.pairedAt))}`}</small></div><span class="sync-status-dot ${device.status === 'online' ? 'online' : ''}" title="${device.status === 'online' ? 'В сети' : 'Не в сети'}"></span><button class="ui-button ui-button--secondary" type="button" data-unpair="${escape(device.id)}">Отвязать</button></article>`).join('') : '<div class="settings-empty">Подключённых устройств пока нет.</div>';
+    $('sync-device-list').innerHTML = devices.length ? devices.map(device => `<article class="sync-device"><span class="sync-device-icon">${icon(/android|ios/i.test(device.platform) ? 'smartphone' : 'monitor')}</span><div><strong>${escape(device.name)}</strong><small>${escape(device.platform)} · ${device.status === 'online' ? 'В сети' : `Не в сети · ${escape(dateTime(device.lastSeen || device.pairedAt))}`}</small></div><span class="sync-status-dot ${device.status === 'online' ? 'online' : ''}" title="${device.status === 'online' ? 'В сети' : 'Не в сети'}"></span><button class="ui-button ui-button--secondary" type="button" data-unpair="${escape(device.id)}">Отвязать</button></article>`).join('') : '<div class="settings-empty">Подключённых устройств пока нет.</div>';
     const pending = state.pending?.[0];
     if (pending) showPairingRequest(pending);
   }

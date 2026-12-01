@@ -1,0 +1,122 @@
+(() => {
+  const { parse, rebaseIgnored } = window.letsTodoTaskLanguage;
+  const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+  const labels = { date: 'Дата', time: 'Время', repeat: 'Повтор', priority: 'Приоритет', tag: 'Тег' };
+  const menu = document.createElement('section');
+  menu.className = 'composer-token-menu'; menu.hidden = true;
+  menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Распознанный текст');
+  document.body.append(menu);
+  let active = null;
+  const close = (focus = false) => { menu.hidden = true; if (focus) active?.target.focus(); active = null; };
+  window.addEventListener('lets-todo:popover-open', event => { if (event.detail !== menu) close(); });
+  document.addEventListener('pointerdown', event => { if (!menu.contains(event.target) && !event.target.closest('[data-composer-range]')) close(); });
+  document.addEventListener('keydown', event => { if (!menu.hidden && event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); close(true); } }, true);
+  window.addEventListener('resize', () => close());
+  document.addEventListener('scroll', event => { if (!menu.contains(event.target)) close(); }, true);
+
+  function attach(target, { fallbackDate = () => null, onChange = () => {} } = {}) {
+    target.setAttribute('aria-description', 'Дата и время подсвечиваются. Нажмите на подсветку или Alt + стрелка вниз, чтобы изменить значение или оставить обычным текстом. Текст в кавычках не распознаётся.');
+    let raw = target.textContent || ''; let ignored = []; let result;
+    let composing = false; let history = []; let historyIndex = -1;
+    const selection = () => {
+      const sel = window.getSelection();
+      const offset = (node, at) => { const range = document.createRange(); range.selectNodeContents(target); range.setEnd(node, at); return range.toString().length; };
+      return sel?.anchorNode && target.contains(sel.anchorNode) && target.contains(sel.focusNode) ? [offset(sel.anchorNode, sel.anchorOffset), offset(sel.focusNode, sel.focusOffset)] : null;
+    };
+    const restore = points => {
+      if (!points) return;
+      const position = wanted => {
+        const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+        let node; let left = wanted;
+        while ((node = walker.nextNode())) { if (left <= node.length) return [node, left]; left -= node.length; }
+        return [target, target.childNodes.length];
+      };
+      const sel = window.getSelection();
+      sel.setBaseAndExtent(...position(points[0]), ...position(points[1]));
+    };
+    const remember = () => {
+      const entry = { raw, ignored: ignored.map(range => ({ ...range })), points: selection() };
+      const previous = history[historyIndex];
+      if (previous?.raw === raw && JSON.stringify(previous.ignored) === JSON.stringify(ignored)) return;
+      history = history.slice(0, historyIndex + 1); history.push(entry);
+      if (history.length > 100) history.shift();
+      historyIndex = history.length - 1;
+    };
+    const render = (points = selection()) => {
+      result = parse(raw, { fallbackDate: fallbackDate(), ignored });
+      const ranges = [...result.tokens, ...ignored.map(range => ({ ...range, kind: 'literal' }))].sort((a, b) => a.start - b.start);
+      let html = ''; let cursor = 0;
+      ranges.forEach(range => {
+        html += escape(raw.slice(cursor, range.start));
+        html += `<span class="composer-highlight composer-highlight--${range.kind}" data-composer-range="${range.start}" title="${range.kind === 'literal' ? 'Обычный текст · нажмите, чтобы распознать' : `${labels[range.kind]} · нажмите, чтобы изменить`}">${escape(raw.slice(range.start, range.end))}</span>`;
+        cursor = range.end;
+      });
+      html += escape(raw.slice(cursor));
+      if (target.innerHTML !== html) { target.innerHTML = html; restore(points); }
+      onChange(result, raw);
+    };
+    const update = () => {
+      if (composing) return;
+      const next = target.textContent || '';
+      ignored = rebaseIgnored(raw, next, ignored); raw = next;
+      close(); render(); remember();
+    };
+    const replace = (range, text) => {
+      const next = raw.slice(0, range.start) + text + raw.slice(range.end);
+      ignored = rebaseIgnored(raw, next, ignored).filter(item => item.start !== range.start || item.end !== range.end);
+      raw = next; close(); target.focus(); render([range.start + text.length, range.start + text.length]); remember();
+    };
+    const undo = direction => {
+      const entry = history[historyIndex + direction]; if (!entry) return;
+      historyIndex += direction; raw = entry.raw; ignored = entry.ignored.map(range => ({ ...range }));
+      close(); render(entry.points);
+    };
+    target.addEventListener('input', update);
+    target.addEventListener('compositionstart', () => { composing = true; });
+    target.addEventListener('compositionend', () => { composing = false; update(); });
+    target.addEventListener('beforeinput', event => {
+      if (history[historyIndex]) history[historyIndex].points = selection();
+      if (/^history(Undo|Redo)$/.test(event.inputType)) { event.preventDefault(); undo(event.inputType === 'historyUndo' ? -1 : 1); }
+    });
+    target.addEventListener('keydown', event => {
+      if ((event.ctrlKey || event.metaKey) && ['z', 'y'].includes(event.key.toLowerCase())) { event.preventDefault(); undo(event.key.toLowerCase() === 'y' || event.shiftKey ? 1 : -1); }
+      if (event.altKey && event.key === 'ArrowDown') { const points = selection(); const range = result.tokens.find(item => points && points[0] >= item.start && points[0] <= item.end); if (range) { event.preventDefault(); open(range); } }
+    });
+    const open = range => {
+      window.dispatchEvent(new CustomEvent('lets-todo:popover-open', { detail: menu }));
+      close(); active = { target };
+      const literal = range.kind === 'literal';
+      const editable = ['date', 'time'].includes(range.kind);
+      menu.innerHTML = `<header><strong>${literal ? 'Обычный текст' : labels[range.kind]}</strong><button type="button" data-token-close aria-label="Закрыть">×</button></header><p>${escape(raw.slice(range.start, range.end))}</p>${editable ? `<form><label>${range.kind === 'date' ? 'Изменить дату' : 'Изменить время'}<input aria-label="${range.kind === 'date' ? 'Дата' : 'Время'}" type="${range.kind}" value="${escape(range.value)}" required></label>${range.endTime ? `<label>Окончание<input aria-label="Окончание" type="time" value="${escape(range.endTime)}" required></label>` : ''}<button class="ui-button ui-button--secondary" type="submit">Применить</button></form>` : ''}<button type="button" data-token-literal>${literal ? 'Распознать снова' : 'Оставить обычным текстом'}</button><button type="button" data-token-edit>Редактировать в тексте</button><button type="button" data-token-delete>Удалить из текста</button><small>В кавычках «…» слова не распознаются.</small>`;
+      menu.hidden = false;
+      const anchor = target.querySelector(`[data-composer-range="${range.start}"]`).getBoundingClientRect();
+      menu.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+      const top = anchor.top - menu.offsetHeight - 8;
+      menu.style.top = `${Math.max(8, top >= 8 ? top : Math.min(anchor.bottom + 8, window.innerHeight - menu.offsetHeight - 8))}px`;
+      menu.querySelector('[data-token-close]').onclick = () => close(true);
+      menu.querySelector('[data-token-delete]').onclick = () => replace(range, '');
+      menu.querySelector('[data-token-edit]').onclick = () => { close(); target.focus(); restore([range.start, range.end]); };
+      menu.querySelector('[data-token-literal]').onclick = () => {
+        if (literal) ignored = ignored.filter(item => item.start !== range.start || item.end !== range.end);
+        else ignored.push({ start: range.start, end: range.end });
+        close(); target.focus(); render([range.end, range.end]); remember();
+      };
+      const form = menu.querySelector('form');
+      if (form) form.onsubmit = event => { event.preventDefault(); const inputs = [...form.querySelectorAll('input')]; replace(range, range.kind === 'date' ? inputs[0].value : inputs.length > 1 ? `с ${inputs[0].value} до ${inputs[1].value}` : `в ${inputs[0].value}`); };
+      (menu.querySelector('input') || menu.querySelector('[data-token-literal]')).focus();
+    };
+    target.addEventListener('click', event => {
+      const span = event.target.closest('[data-composer-range]'); if (!span || !target.contains(span)) return;
+      const start = Number(span.dataset.composerRange);
+      const range = result.tokens.find(item => item.start === start) || ignored.find(item => item.start === start);
+      if (range) open(range.kind ? range : { ...range, kind: 'literal' });
+    });
+    render(); remember();
+    return {
+      read: () => { update(); return { raw, parsed: result }; },
+      refresh: () => render(),
+      clear: () => { close(); raw = ''; ignored = []; history = []; historyIndex = -1; render([0, 0]); remember(); },
+    };
+  }
+  window.letsTodoTaskComposer = { attach };
+})();

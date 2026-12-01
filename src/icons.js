@@ -1,0 +1,20 @@
+(() => {
+  // Static HTML: <span data-icon="clock"></span>.
+  // Dynamic templates: window.letsTodoIcons.render('clock'). SVGs inherit text color.
+  const escape = value => String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
+  const cache = new Map();
+  function render(name) {
+    if (cache.has(name)) return cache.get(name);
+    const nodes = window.letsTodoIconNodes[name];
+    if (!nodes) throw new Error(`Unknown Lucide icon: ${name}`);
+    const paths = nodes.map(([tag, attributes]) => `<${tag} ${Object.entries(attributes).map(([key, value]) => `${key}="${escape(value)}"`).join(' ')}></${tag}>`).join('');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" class="icon icon--${escape(name)}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
+    cache.set(name, svg);
+    return svg;
+  }
+  window.letsTodoIcons = Object.freeze({ render });
+  document.querySelectorAll('[data-icon]').forEach(element => {
+    element.innerHTML = render(element.dataset.icon);
+    element.setAttribute('aria-hidden', 'true');
+  });
+})();
