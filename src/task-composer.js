@@ -3,6 +3,7 @@
   const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   const labels = { date: 'Дата', time: 'Время', repeat: 'Повтор', priority: 'Приоритет', tag: 'Тег' };
   const menu = document.createElement('section');
+  menu.id = 'composer-token-menu';
   menu.className = 'composer-token-menu'; menu.hidden = true;
   menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Распознанный текст');
   document.body.append(menu);
@@ -113,6 +114,7 @@
     });
     render(); remember();
     return {
+      contains: node => Boolean(node && (target.contains(node) || (active?.target === target && menu.contains(node)))),
       read: () => { update(); return { raw, parsed: result }; },
       refresh: () => render(),
       clear: () => { close(); raw = ''; ignored = []; history = []; historyIndex = -1; render([0, 0]); remember(); },

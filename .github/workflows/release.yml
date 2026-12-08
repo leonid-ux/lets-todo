@@ -25,7 +25,9 @@ jobs:
         with:
           body_path: RELEASE_NOTES.md
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
             build/*/*.exe
             build/*/*.blockmap
             build/*/latest.yml
+            build/*/CHANGELOG.md

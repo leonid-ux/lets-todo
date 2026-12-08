@@ -156,8 +156,10 @@ app.whenReady().then(async () => {
       assertRunning(document.querySelectorAll('.running-task').length === 2 && runningRow('today') && runningRow('later'), 'Tag filter');
       document.querySelector('[data-filter-action="clear"]').click();
       assertRunning(runningRow('hidden'), 'Show hidden includes completed week tasks');
+      document.getElementById('task-calendar-toggle').click(); await runningSettlePanel();
       document.querySelector('[data-task-period="1"]').click();
       assertRunning(runningRow('next') && !runningRow('today'), 'Navigation shows next week');
+      document.getElementById('task-calendar-toggle').click(); await runningSettlePanel();
       document.getElementById('task-go-today').click();
       document.querySelector('[data-running-select="2026-12-04"]').click();
       assertRunning(document.querySelector('[data-running-select="2026-12-04"]').getAttribute('aria-pressed') === 'true', 'Column heading selects day');
@@ -211,6 +213,8 @@ app.whenReady().then(async () => {
     console.log(await run(`(() => {
       const NativeDate = Date;
       window.Date = class extends NativeDate { constructor(...args) { super(...(args.length ? args : [2026, 11, 1, 12])); } static now() { return new NativeDate(2026, 11, 1, 12).getTime(); } };
+      // Refresh the Today button after replacing the real date with the fixture date.
+      window.dispatchEvent(new CustomEvent('lets-todo:data-changed'));
       document.getElementById('task-go-today').click();
       if (document.getElementById('running-list').hidden || !document.getElementById('task-calendar-panel').hidden) throw new Error('View persistence or calendar default');
       const tasks = JSON.parse(localStorage.getItem('lets-todo.tasks.v1'));

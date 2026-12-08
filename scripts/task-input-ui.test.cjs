@@ -32,8 +32,8 @@ app.whenReady().then(async () => {
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', ctrlKey: true, bubbles: true }));
       assert(input.textContent.startsWith('Важно обсудить: '), 'Redo');
       click('#task-title .composer-highlight--time');
-      const time = document.querySelector('.composer-token-menu input'); time.value = '19:45';
-      document.querySelector('.composer-token-menu form').requestSubmit();
+      const time = document.querySelector('#composer-token-menu input'); time.value = '19:45';
+      document.querySelector('#composer-token-menu form').requestSubmit();
       assert(input.textContent.includes('в 19:45'), 'Time replacement');
       document.getElementById('quick-add').requestSubmit();
       const saved = stored().at(-1);
@@ -45,10 +45,11 @@ app.whenReady().then(async () => {
       document.getElementById('quick-add').requestSubmit();
       document.getElementById('quick-add').requestSubmit();
       const quick = document.getElementById('quick-task-title');
+      document.getElementById('quick-add-modal').classList.add('is-open');
       set(quick, 'Купить молоко завтра в 8');
       click('#quick-task-title .composer-highlight--date');
-      document.querySelector('.composer-token-menu input').value = '2026-12-20';
-      document.querySelector('.composer-token-menu form').requestSubmit();
+      document.querySelector('#composer-token-menu input').value = '2026-12-20';
+      document.querySelector('#composer-token-menu form').requestSubmit();
       click('#quick-task-title .composer-highlight--time'); click('[data-token-literal]');
       document.getElementById('quick-add-modal-form').requestSubmit();
       const quickSaved = stored().at(-1);
@@ -61,8 +62,10 @@ app.whenReady().then(async () => {
     const persisted = await win.webContents.executeJavaScript(`JSON.parse(localStorage.getItem('lets-todo.tasks.v1')).at(-1)`);
     if (persisted.title !== result.literalTitle || persisted.dueTime !== null) throw new Error('Literal choice lost on reload');
     await win.webContents.executeJavaScript(`(() => { const input = document.getElementById('task-title'); input.textContent = 'Купить молоко завтра в 18:30'; input.dispatchEvent(new InputEvent('input', { bubbles: true })); input.querySelector('.composer-highlight--date').click(); })()`);
-    fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
-    fs.writeFileSync(path.join(__dirname, '../build/task-input-preview.png'), (await win.webContents.capturePage()).toPNG());
+    if (process.argv.includes('--screenshots')) {
+      fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
+      fs.writeFileSync(path.join(__dirname, '../build/task-input-preview.png'), (await win.webContents.capturePage()).toPNG());
+    }
     await win.loadFile(path.join(__dirname, '../src/index.html'), { hash: 'quick-add' });
     await win.webContents.executeJavaScript(`(() => {
       const input = document.getElementById('quick-task-title');

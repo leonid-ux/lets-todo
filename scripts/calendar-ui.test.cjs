@@ -54,10 +54,38 @@ app.whenReady().then(async () => {
     })()`);
     await run(`(async () => {
       calendarAssert(document.getElementById('task-calendar-panel').hidden, 'Calendar hidden by default');
+      const previous = document.querySelector('[data-task-period="-1"]');
+      const next = document.querySelector('[data-task-period="1"]');
+      const selectedDate = () => document.querySelector('#task-week-days .selected').dataset.taskDate;
+      next.click();
+      calendarAssert(selectedDate() === '2026-12-16' && next.title === 'Следующий день', 'Hidden calendar advances one day');
+      calendarAssert(document.getElementById('task-week-label').textContent === '16 декабря', 'Hidden calendar labels the selected day');
+      previous.click();
+      calendarAssert(selectedDate() === '2026-12-15', 'Hidden calendar goes back one day');
+      const background = selector => getComputedStyle(document.querySelector(selector)).backgroundColor;
+      const buttonBackground = background('#header-settings');
+      calendarAssert(['.task-day-navigation', '.task-view-switcher', '#task-calendar-toggle', '#task-go-today', '#task-filter-button', '#open-profile', '#open-private-entries'].every(selector => background(selector) === buttonBackground), 'Header controls share a background');
+      const selectedBackground = background('[data-task-view][aria-pressed="true"]');
+      calendarAssert(Number(selectedBackground.match(/[0-9]+/)[0]) > Number(buttonBackground.match(/[0-9]+/)[0]), 'Selected view has a lighter background');
       document.getElementById('task-calendar-toggle').click();
       const panel = document.getElementById('task-calendar-panel');
       await Promise.all(panel.getAnimations().map(animation => animation.finished));
       calendarAssert(!panel.hidden && !panel.inert, 'Calendar opens with its own button');
+      next.click();
+      calendarAssert(selectedDate() === '2026-12-22' && next.title === 'Следующая неделя', 'Visible week advances seven days');
+      previous.click();
+      document.getElementById('task-calendar-mode').click(); await calendarSettle();
+      document.getElementById('task-calendar-toggle').click();
+      next.click();
+      calendarAssert(selectedDate() === '2026-12-16' && next.title === 'Следующий день', 'Hiding a month immediately restores day navigation');
+      for (let day = 0; day < 16; day++) next.click();
+      calendarAssert(selectedDate() === '2027-01-01', 'Day navigation crosses month and year boundaries');
+      previous.click();
+      calendarAssert(selectedDate() === '2026-12-31', 'Backward day navigation crosses year boundary');
+      document.getElementById('task-go-today').click();
+      await Promise.all(panel.getAnimations().map(animation => animation.finished));
+      document.getElementById('task-calendar-toggle').click();
+      await Promise.all(panel.getAnimations().map(animation => animation.finished));
     })()`);
     for (const width of [1100, 390, 320]) {
       win.setSize(width, 900);

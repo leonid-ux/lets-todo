@@ -26,6 +26,7 @@ app.whenReady().then(async () => {
     await run(`localStorage.setItem('lets-todo.tasks.v1', JSON.stringify([
       { id: 'inline', title: 'Проверить inline editing', dueDate: '2024-02-28', dueTime: '13:00', endTime: '14:00', priority: 'urgent', tags: ['dicom', 'работа'], reminderMinutes: 10, reminderSentFor: 'old', inputParsed: true, subtasks: [{ id: 'step', title: 'Проверить шаг', completed: false }] },
       { id: 'other', title: 'Другая задача', dueDate: null, priority: 'important', tags: ['Дизайн', '<unsafe>'], inputParsed: true, subtasks: [] },
+      { id: 'remove', title: 'Удалить теги', dueDate: null, tags: ['работа', 'только'], inputParsed: true, subtasks: [] },
       { id: 'archived', title: 'Архивная задача', completed: true, completedAt: Date.now() - 86400000 * 2, dueDate: '2024-02-28', dueTime: '12:00', priority: 'urgent', tags: ['dicom'], inputParsed: true, subtasks: [] }
     ]));`);
     await load();
@@ -39,7 +40,16 @@ app.whenReady().then(async () => {
       const isOpen = () => menu().matches(':popover-open');
       const search = text => { const input = menu().querySelector('[data-tag-search]'); input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); };
       const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      for (const field of ['date', 'time', 'priority', 'tag']) {
+      assert(!document.querySelector('[data-action="remove-tag"], .task-tag-remove'), 'No removal controls in task rows');
+      const pick = tag => [...document.querySelectorAll('#task-detail-tags input')].find(input => input.dataset.pickTag === tag);
+      click('#task-list [data-id="remove"] .task-title');
+      assert(pick('работа').checked && pick('только').checked, 'Editor shows selected tags');
+      pick('работа').click();
+      assert(stored('remove').tags.join('|') === 'только' && stored('inline').tags.includes('работа'), 'Deselect removes tag only from edited task');
+      pick('только').click();
+      assert(!stored('remove').tags.length, 'Last tag can be removed in editor');
+      click('#task-detail-close');
+      for (const field of ['date', 'time', 'priority']) {
         assert(getComputedStyle($(trigger(field))).cursor === 'pointer', field + ' pointer');
         click(trigger(field));
         assert(isOpen(), field + ' opens');
@@ -49,7 +59,7 @@ app.whenReady().then(async () => {
         assert(rect.left >= 8 && rect.right <= innerWidth - 7 && rect.top >= 8 && rect.bottom <= innerHeight - 7, field + ' stays inside viewport');
       }
       const before = localStorage.getItem('lets-todo.tasks.v1');
-      esc(); assert(!isOpen() && document.activeElement === $(trigger('tag')), 'Escape closes and returns focus');
+      esc(); assert(!isOpen() && document.activeElement === $(trigger('priority')), 'Escape closes and returns focus');
       assert(localStorage.getItem('lets-todo.tasks.v1') === before, 'Dismissal does not save');
       click(trigger('priority')); document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       assert(!isOpen(), 'Outside pointer closes');
@@ -75,18 +85,18 @@ app.whenReady().then(async () => {
         click(trigger('priority')); click('#task-property-popover [data-priority-value="' + priority + '"]');
         assert(stored('inline').priority === priority && !isOpen(), 'Priority ' + priority + ' autosaves');
       }
-      click(trigger('tag')); search('дИз');
-      assert(menu().querySelector('[data-tag-value="Дизайн"]') && !menu().querySelector('[data-tag-value="dicom"]'), 'Case insensitive tag search');
-      click('#task-property-popover [data-tag-value="Дизайн"]');
-      assert(stored('inline').tags.join('|') === 'Дизайн|работа' && !isOpen(), 'Tag replacement keeps other tags');
-      click(trigger('tag')); search('работа'); click('#task-property-popover [data-tag-value="работа"]');
-      assert(stored('inline').tags.join('|') === 'работа', 'Replacing with existing tag deduplicates');
-      click(trigger('tag')); search('#новый'); click('#task-property-popover [data-tag-value="новый"]');
-      assert(stored('inline').tags.join('|') === 'новый', 'New searched tag saves');
-      click(trigger('tag')); search('<unsafe>');
-      assert(!menu().querySelector('unsafe'), 'Tag text escaped');
-      click('#task-property-popover [data-property-clear]');
-      assert(stored('inline').tags.length === 0 && !isOpen(), 'Tag removal');
+      click('#task-list [data-id="inline"] .task-title');
+      assert(pick('dicom').checked && pick('работа').checked && !pick('Дизайн').checked, 'Editor offers all available tags');
+      pick('Дизайн').click();
+      assert(stored('inline').tags.includes('Дизайн') && stored('inline').tags.includes('работа'), 'Selecting preserves other tags');
+      assert(!document.querySelector('#task-detail-tags unsafe'), 'Tag text escaped');
+      pick('dicom').click(); pick('работа').click(); pick('Дизайн').click();
+      const tagInput = $('#task-detail-new-tag'); tagInput.value = 'новый';
+      click('#task-detail-add-tag');
+      assert(stored('inline').tags.join('|') === 'новый' && pick('новый').checked, 'Editor creates and selects new tag');
+      pick('новый').click();
+      assert(stored('inline').tags.length === 0, 'Editor removes tag');
+      click('#task-detail-close');
       click(trigger('priority')); click('#task-property-popover [data-property-clear]');
       assert(stored('inline').priority === null, 'Priority removal');
       click('#task-list [data-id="inline"] .task-title');
@@ -106,18 +116,22 @@ app.whenReady().then(async () => {
       click('#archive-list [data-id="archived"] [data-action="priority"]');
       click('#task-property-popover [data-priority-value="important"]');
       assert(stored('archived').priority === 'important' && $('#workspace-dialog').open, 'Archive edit saves without leaving dialog');
+      click('#archive-list [data-id="archived"] .task-title');
+      pick('dicom').click(); click('#task-detail-close');
+      assert(!stored('archived').tags.length && $('#workspace-dialog').open, 'Archive tag editing returns to archive dialog');
       click('#workspace-dialog-close');
       click(trigger('time'));
       const composer = $('#task-title'); composer.textContent = 'Обсудить завтра'; composer.dispatchEvent(new InputEvent('input', { bubbles: true }));
       click('#task-title .composer-highlight--date');
-      assert(!isOpen() && !$('.composer-token-menu:not(.task-property-popover)').hidden, 'Composer and property popovers are exclusive');
+      assert(!isOpen() && !$('#composer-token-menu').hidden, 'Composer and property popovers are exclusive');
       click(trigger('time'));
-      assert(isOpen() && $('.composer-token-menu:not(.task-property-popover)').hidden, 'Property closes composer popover');
+      assert(isOpen() && $('#composer-token-menu').hidden, 'Property closes composer popover');
       window.dispatchEvent(new StorageEvent('storage', { key: 'lets-todo.tasks.v1', newValue: localStorage.getItem('lets-todo.tasks.v1') }));
       assert(!isOpen(), 'External rerender closes stale popover');
       return 'PASS: inline properties, autosave, dismissal, search, archive, keyboard, full editor, and popover exclusivity';
     })()`));
     await load();
+    await run(`if (JSON.parse(localStorage.getItem('lets-todo.tasks.v1')).find(task => task.id === 'remove').tags.length) throw new Error('Removed tags returned after reload');`);
     await run(`if (JSON.parse(localStorage.getItem('lets-todo.tasks.v1')).find(task => task.id === 'inline').dueTime !== '16:15') throw new Error('Inline edit lost after reload');`);
     await run(`document.querySelector('#task-list [data-id="other"] [data-action="priority"]').focus()`);
     // CDP drives native keyboard defaults without showing or focusing a desktop window.
@@ -130,13 +144,15 @@ app.whenReady().then(async () => {
     await win.webContents.debugger.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await run(`if (document.querySelector('#task-property-popover').matches(':popover-open') || document.activeElement.dataset.action !== 'priority') throw new Error('Native Escape did not close and restore focus');`);
     win.webContents.debugger.detach();
-    // Capture a compact viewport to inspect placement and wrapping.
+    // Check placement in a compact viewport.
     win.setSize(420, 800);
     await run(`document.querySelector('#task-list [data-id="other"] [data-action="date"]').click()`);
     await new Promise(resolve => setTimeout(resolve, 200));
     await run(`(() => { const rect = document.querySelector('#task-property-popover').getBoundingClientRect(); if (rect.left < 8 || rect.right > innerWidth - 7 || rect.top < 8 || rect.bottom > innerHeight - 7) throw new Error('Compact viewport overflow'); })()`);
-    fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
-    fs.writeFileSync(path.join(__dirname, '../build/task-properties-preview.png'), (await win.webContents.capturePage()).toPNG());
+    if (process.argv.includes('--screenshots')) {
+      fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
+      fs.writeFileSync(path.join(__dirname, '../build/task-properties-preview.png'), (await win.webContents.capturePage()).toPNG());
+    }
     if (errors.length) throw new Error(errors.join('\n'));
     console.log('PASS: persistence after reload, native keyboard activation and compact viewport');
     app.exit(0);

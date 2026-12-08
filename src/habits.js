@@ -21,6 +21,7 @@
   let editingId = null;
   let editorType = 'habit';
   let editorColor = colors[0];
+  let editorLevels = [];
   let lastTimerActionAt = 0;
   let indicatorSessionId = null;
   let indicatorHideTimeout = null;
@@ -41,6 +42,7 @@
   function goalFor(entry) { return entry.goalMode === 'single' ? 1 : Math.min(99, Math.max(1, Math.floor(Number(entry.goal) || 1))); }
   function isSingleHabit(entry) { return entry.type === 'habit' && (entry.goalMode === 'single' || (!entry.goalMode && goalFor(entry) === 1)); }
   function countFor(id, date = selectedDate) {
+    if (findEntry(id)?.type === 'scale') return 0;
     const count = Math.max(0, Math.floor(Number(history[id]?.[date]) || 0));
     const entry = findEntry(id);
     return entry?.type === 'habit' ? Math.min(goalFor(entry), count) : count;
@@ -51,6 +53,7 @@
   function notifyChange() { window.dispatchEvent(new CustomEvent('lets-todo:data-changed')); }
   function changeCount(id, delta, date = selectedDate) {
     const entry = findEntry(id); if (!entry || entry.archivedAt) return;
+    if (entry.type === 'scale') return;
     const current = countFor(id, date);
     const next = entry.type === 'habit' ? Math.min(goalFor(entry), Math.max(0, current + delta)) : Math.max(0, current + delta);
     if (entry.type === 'habit') {
@@ -60,6 +63,30 @@
     history[id] ||= {};
     if (next) history[id][date] = next; else delete history[id][date];
     saveHistory(); renderAll(); notifyChange();
+  }
+  function stateFor(id, date = selectedDate) {
+    const value = history[id]?.[date];
+    return value && typeof value === 'object' && typeof value.levelId === 'string' && typeof value.name === 'string' && /^#[0-9a-f]{6}$/i.test(value.color) ? value : null;
+  }
+  function setState(id, levelId, date = selectedDate) {
+    const entry = findEntry(id);
+    if (entry?.type !== 'scale' || entry.archivedAt || statisticsDay(date) === null || date > localDateKey(new Date()) || (entry.private && !privateUnlocked)) return;
+    const level = entry.levels?.find(item => item.id === levelId);
+    if (levelId !== '' && !level) return;
+    history[id] ||= {};
+    // One value per local date. Keep a snapshot so edits never rewrite past states.
+    if (level) history[id][date] = { levelId: level.id, name: level.name, color: level.color };
+    else delete history[id][date];
+    saveHistory(); renderAll(); notifyChange();
+  }
+  function stateOptions(entry, date) {
+    const value = stateFor(entry.id, date);
+    const disabled = entry.archivedAt || date > localDateKey(new Date());
+    return `<div class="scale-options" role="group" aria-label="${escape(entry.name)}: состояние за ${escape(dateLabel(date))}">${(entry.levels || []).map(level => `<button type="button" class="scale-option" data-state-level="${escape(level.id)}" aria-pressed="${value?.levelId === level.id && value.name === level.name && value.color === level.color}" style="--level-color:${escape(level.color)}" ${disabled ? 'disabled' : ''}><i aria-hidden="true"></i><span>${escape(level.name)}</span></button>`).join('')}<button type="button" class="scale-clear" data-state-level="" aria-label="Очистить состояние за ${escape(dateLabel(date))}" title="Очистить отметку" ${disabled || !value ? 'disabled' : ''}>${icon('x')}</button></div>`;
+  }
+  function stateRow(entry, date, taskCard) {
+    const value = stateFor(entry.id, date);
+    return `<div class="habit-row habit-card scale-row" style="--entry-color:${escape(value?.color || entry.color)}" data-entry-id="${escape(entry.id)}" data-entry-date="${date}" ${taskCard ? 'data-today-habit' : ''}><div class="habit-card-identity"><button class="habit-name" type="button" data-open-entry title="${escape(entry.name)}">${escape(entry.name)}</button><span class="habit-status">${value ? escape(value.name) : 'Состояние не указано'}</span></div><div class="habit-card-actions">${stateOptions(entry, date)}</div></div>`;
   }
   function activeSession() { return sessions.find(session => !session.endedAt) || null; }
   function timerActive(id) { return activeSession()?.timerId === id; }
@@ -81,7 +108,7 @@
   function dateLabel(key) { return new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }).format(dateFromKey(key)); }
   function dotsForDate(key, detail) {
     const entries = detail ? [findEntry(detailId)].filter(Boolean) : visibleEntries();
-    return entries.filter(entry => entry.type === 'timer' ? timerTotal(entry.id, key) > 0 : countFor(entry.id, key) > 0).slice(0, 4).map(entry => `<i style="--dot-color:${escape(entry.color)}"></i>`).join('');
+    return entries.filter(entry => entry.type === 'scale' ? stateFor(entry.id, key) : entry.type === 'timer' ? timerTotal(entry.id, key) > 0 : countFor(entry.id, key) > 0).slice(0, 4).map(entry => `<i style="--dot-color:${escape(entry.type === 'scale' ? stateFor(entry.id, key).color : entry.color)}"></i>`).join('');
   }
   function renderCalendar(name) {
     const root = document.querySelector(`[data-calendar="${name}"]`); if (!root) return;
@@ -116,12 +143,13 @@
     }).join('');
   }
   function row(entry, date = selectedDate, taskCard = false) {
+    if (entry.type === 'scale') return stateRow(entry, date, taskCard);
     const count = countFor(entry.id, date);
     const single = isSingleHabit(entry);
     const goal = goalFor(entry);
     const completed = entry.type === 'habit' && count >= goal;
     const value = entry.type === 'habit' ? `${count}/${goal}` : String(count);
-    const caption = completed ? 'Цель достигнута' : entry.type === 'habit' ? '' : 'События за день';
+    const caption = completed ? 'Цель достигнута' : entry.type === 'habit' ? 'Цель не достигнута' : 'События за день';
     const action = single ? completed ? 'отменить выполнение' : 'выполнить' : completed ? 'цель достигнута' : 'увеличить прогресс';
     const progress = entry.type === 'habit' && !single ? `<div class="habit-card-progress" role="progressbar" aria-label="Прогресс привычки ${escape(entry.name)}" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${count}"><span style="width:${count / goal * 100}%"></span></div>` : '';
     const minus = single ? '' : `<button class="habit-minus" type="button" data-count-change="-1" ${count ? '' : 'disabled'} aria-label="${escape(entry.name)}: уменьшить прогресс">${icon('minus')}</button>`;
@@ -129,7 +157,7 @@
     return `<div class="habit-row habit-card ${single ? 'habit-single' : ''} ${completed ? 'completed' : ''} ${entry.type === 'event' && count > 0 ? 'marked' : ''}" style="--entry-color:${escape(entry.color)}" data-entry-id="${escape(entry.id)}" data-entry-date="${date}" ${taskCard ? 'data-today-habit' : ''}><div class="habit-card-identity"><button class="habit-name" type="button" data-open-entry title="${escape(entry.name)}">${escape(entry.name)}</button><span class="habit-status">${caption}</span></div>${content}<div class="habit-card-actions">${minus}<button class="habit-check" type="button" data-count-change="${single && completed ? -1 : 1}" ${completed && !single ? 'disabled' : ''} ${single ? `aria-pressed="${completed}"` : ''} aria-label="${escape(entry.name)}: ${action}" ${entry.type === 'habit' ? `aria-description="Прогресс: ${count} из ${goal}"` : ''}>${icon(single || completed ? 'check' : 'plus')}</button></div></div>`;
   }
   function archivedEntries() { return allEntries().filter(entry => entry.archivedAt && !entry.archiveClearedAt && (!entry.private || (showHiddenInToday && privateUnlocked))); }
-  function archiveRow(entry) { return `<article class="task archived-habit" style="--entry-color:${escape(entry.color)}" data-entry-id="${escape(entry.id)}"><span class="archive-habit-icon" aria-hidden="true">${icon(entry.type === 'timer' ? 'clock' : entry.type === 'event' ? 'plus' : 'repeat')}</span><div class="task-body"><div class="task-heading"><button class="habit-name" type="button" data-open-entry>${escape(entry.name)}</button></div><div class="task-meta">${entry.type === 'habit' ? 'Привычка' : entry.type === 'timer' ? 'Таймер' : 'Событие'}</div></div><button class="habit-restore" type="button" data-restore-entry aria-label="Восстановить запись ${escape(entry.name)}" title="Вернуть из архива">${icon('rotate-ccw')}</button></article>`; }
+  function archiveRow(entry) { return `<article class="task archived-habit" style="--entry-color:${escape(entry.color)}" data-entry-id="${escape(entry.id)}"><span class="archive-habit-icon" aria-hidden="true">${icon(entry.type === 'timer' ? 'clock' : entry.type === 'event' ? 'plus' : 'repeat')}</span><div class="task-body"><div class="task-heading"><button class="habit-name" type="button" data-open-entry>${escape(entry.name)}</button></div><div class="task-meta">${entryTypeName(entry.type)}</div></div><button class="habit-restore" type="button" data-restore-entry aria-label="Восстановить запись ${escape(entry.name)}" title="Вернуть из архива">${icon('rotate-ccw')}</button></article>`; }
   function timerRow(entry, date = selectedDate, todayCard = false) {
     const active = timerActive(entry.id);
     const total = timerTotal(entry.id, date);
@@ -153,7 +181,8 @@
     const nodes = [...template.content.children].map(next => {
       let node = next;
       const current = previous.get(next.dataset.entryId);
-      const compatible = current?.classList.contains('habit-card') && ['timer-row', 'habit-single'].every(name => current.classList.contains(name) === next.classList.contains(name))
+      const compatible = current?.classList.contains('habit-card') && ['timer-row', 'habit-single', 'scale-row'].every(name => current.classList.contains(name) === next.classList.contains(name))
+        && (!next.classList.contains('scale-row') || [...current.querySelectorAll('[data-state-level]')].map(button => button.dataset.stateLevel).join('|') === [...next.querySelectorAll('[data-state-level]')].map(button => button.dataset.stateLevel).join('|'))
         && Boolean(current.querySelector('.habit-card-progress')) === Boolean(next.querySelector('.habit-card-progress'));
       if (compatible) {
         node = current;
@@ -200,7 +229,7 @@
     $('today-habits-label').textContent = 'Привычки';
     const todayRows = [...activeHabits, ...visibleEvents].map(entry => row(entry, taskDate, true));
     const timerRows = visibleTimers.map(entry => timerRow(entry, today, true));
-    renderTodayRows([...todayRows, ...timerRows].length ? [...todayRows, ...timerRows].join('') : '<div class="stats-empty">Добавьте первую привычку, событие или таймер</div>');
+    renderTodayRows([...todayRows, ...timerRows].length ? [...todayRows, ...timerRows].join('') : '<div class="stats-empty">Добавьте привычку, событие, таймер или состояние</div>');
     renderActiveTimer();
   }
   function hideActiveTimerIndicator() {
@@ -253,7 +282,7 @@
     window.letsTodoCompletionEffects?.refresh();
     const count = countFor(entry.id);
     const isTimer = entry.type === 'timer';
-    $('habit-detail-kind').textContent = entry.type === 'habit' ? 'ПРИВЫЧКА' : entry.type === 'event' ? 'СОБЫТИЕ' : 'ТАЙМЕР';
+    $('habit-detail-kind').textContent = entryTypeName(entry.type).toUpperCase();
     $('habit-detail-title').innerHTML = `<span class="detail-color" style="--entry-color:${escape(entry.color)}"></span>${escape(entry.name)}`;
     $('habit-detail-date-label').textContent = dateLabel(selectedDate);
     const content = $('habit-detail-content');
@@ -265,7 +294,12 @@
     completion.style.setProperty('--entry-color', entry.color);
     content.hidden = !isTimer;
     document.querySelector('[data-calendar="detail"]').hidden = true;
-    if (!isTimer) {
+    completion.classList.toggle('scale-completion', entry.type === 'scale');
+    if (entry.type === 'scale') {
+      const markup = `<span class="scale-detail-value" aria-live="polite">${escape(stateFor(entry.id)?.name || 'Состояние не указано')}</span>${stateOptions(entry, selectedDate)}`;
+      if (completion.innerHTML !== markup) completion.innerHTML = markup;
+      content.innerHTML = '';
+    } else if (!isTimer) {
       const completed = isHabit && count >= goalFor(entry);
       const single = isSingleHabit(entry);
       const undo = single && completed;
@@ -321,6 +355,8 @@
     const offset = (new Date(first * 86400000).getUTCDay() + 6) % 7;
     const weeks = Math.ceil((last - first + 1 + offset) / 7);
     const counts = new Map(records.map(record => [record.day, record.count]));
+    const states = new Map(records.map(record => [record.day, record.state]));
+    const isState = entry.type === 'scale';
     const isTimer = entry.type === 'timer';
     const maximum = isTimer ? Math.max(0, ...records.filter(record => record.day >= first && record.day <= Math.min(last, today)).map(record => record.count)) : goalFor(entry);
     const scale = maximum || 1;
@@ -329,6 +365,7 @@
     const description = day => {
       const count = counts.get(day) || 0;
       const date = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).format(dateFromKey(statisticsDate(day)));
+      if (isState) return `${date}: ${states.get(day)?.name || 'Состояние не указано'}`;
       return isTimer ? `${date}: ${formatClock(count)}${count ? ' · Время за день' : ' · Нет сессий'}` : `${date}: ${count} из ${scale} · ${Math.round(count / scale * 100)}%${count >= scale ? ' · Цель достигнута' : ''}`;
     };
     const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
@@ -343,7 +380,8 @@
       const future = day > today;
       const label = future ? `${dateLabel(date)}: будущий день` : description(day);
       const level = future ? 0 : Math.ceil(Math.min(1, count / scale) * 4);
-      return `<button type="button" class="habit-activity-cell ${future ? 'is-future' : ''} ${day === today ? 'is-today' : ''}" data-activity-date="${date}" data-level="${level}" aria-label="${escape(label)}" title="${escape(label)}" aria-pressed="${date === selectedDate}" ${day === today ? 'aria-current="date"' : ''} tabindex="${day === focusDay ? 0 : -1}" ${future ? 'disabled' : ''}></button>`;
+      const state = !future && states.get(day);
+      return `<button type="button" class="habit-activity-cell ${future ? 'is-future' : ''} ${day === today ? 'is-today' : ''}" data-activity-date="${date}" data-level="${level}" ${isState && state ? `data-state-color="${escape(state.color)}" style="background:${escape(state.color)}"` : ''} aria-label="${escape(label)}" title="${escape(label)}" aria-pressed="${date === selectedDate}" ${day === today ? 'aria-current="date"' : ''} tabindex="${day === focusDay ? 0 : -1}" ${future ? 'disabled' : ''}></button>`;
     };
     const calendar = activityCompactLayout.matches ? `<div class="habit-activity-calendar habit-activity-calendar--months">${monthNames.map((name, month) => {
       const start = statisticsDay(`${year}-${String(month + 1).padStart(2, '0')}-01`);
@@ -352,13 +390,61 @@
       return `<section class="habit-activity-month" aria-label="${name} ${activityYear}"><h4>${name}</h4><div class="habit-activity-month-weekdays" aria-hidden="true">${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(day => `<span>${day}</span>`).join('')}</div><div class="habit-activity-month-days">${Array.from({ length: end - start + padding }, (_, index) => index < padding ? '<span aria-hidden="true"></span>' : cell(start + index - padding)).join('')}</div></section>`;
     }).join('')}</div>` : `<div class="habit-activity-calendar"><div class="habit-activity-months" aria-hidden="true">${months}</div><div class="habit-activity-weekdays" aria-hidden="true">${['Пн', '', 'Ср', '', 'Пт', '', ''].map(day => `<span>${day}</span>`).join('')}</div><div class="habit-activity-days" role="group" aria-label="Активность по дням за ${activityYear} год">${Array.from({ length: weeks * 7 }, (_, index) => cell(first - offset + index)).join('')}</div></div>`;
     return `<section class="habit-activity" data-activity-type="${entry.type}" aria-labelledby="habit-activity-heading" style="--activity-weeks:${weeks}">
-      <header class="habit-activity-header"><h3 id="habit-activity-heading">${isTimer ? 'Карта времени' : 'Календарь выполнений'}</h3><div class="habit-activity-year" role="group" aria-label="Год календаря"><button type="button" data-activity-year-change="-1" aria-label="Предыдущий год" ${activityYear <= 1 ? 'disabled' : ''}>${icon('chevron-left')}</button><strong id="habit-activity-year">${activityYear}</strong><button type="button" data-activity-year-change="1" aria-label="Следующий год" ${activityYear >= new Date().getFullYear() ? 'disabled' : ''}>${icon('chevron-right')}</button></div></header>
+      <header class="habit-activity-header"><h3 id="habit-activity-heading">${isState ? 'Календарь состояний' : isTimer ? 'Карта времени' : 'Календарь выполнений'}</h3><div class="habit-activity-year" role="group" aria-label="Год календаря"><button type="button" data-activity-year-change="-1" aria-label="Предыдущий год" ${activityYear <= 1 ? 'disabled' : ''}>${icon('chevron-left')}</button><strong id="habit-activity-year">${activityYear}</strong><button type="button" data-activity-year-change="1" aria-label="Следующий год" ${activityYear >= new Date().getFullYear() ? 'disabled' : ''}>${icon('chevron-right')}</button></div></header>
       <div class="habit-activity-scroll" data-activity-year="${activityYear}">${calendar}</div>
-      <footer class="habit-activity-footer"><p id="habit-activity-selection" aria-live="${isTimer ? 'off' : 'polite'}">${escape(description(focusDay))}</p><div class="habit-activity-legend" aria-label="${isTimer ? 'Яркость клетки: от нуля до максимального времени за день в этом году' : 'Яркость клетки: от нуля до ста процентов дневной цели'}"><span>${isTimer ? '0' : '0%'}</span>${[0, 1, 2, 3, 4].map(level => `<span class="habit-activity-cell" data-level="${level}" aria-hidden="true"></span>`).join('')}<span>${isTimer ? formatClock(maximum) : '100%'}</span></div></footer>
-      <p class="habit-activity-note">${isTimer ? 'Яркость — время за день относительно максимума в этом году. Выберите день, чтобы посмотреть сессии.' : `Яркость — доля дневной цели. ${entry.archivedAt ? 'Выберите день, чтобы посмотреть выполнение.' : 'Выберите день, чтобы посмотреть или изменить отметку.'}`}</p>
+      <footer class="habit-activity-footer"><p id="habit-activity-selection" aria-live="${isTimer ? 'off' : 'polite'}">${escape(description(focusDay))}</p>${isState ? '<span class="scale-calendar-empty"><i class="habit-activity-cell" aria-hidden="true"></i>Нет отметки</span>' : `<div class="habit-activity-legend" aria-label="${isTimer ? 'Яркость клетки: от нуля до максимального времени за день в этом году' : 'Яркость клетки: от нуля до ста процентов дневной цели'}"><span>${isTimer ? '0' : '0%'}</span>${[0, 1, 2, 3, 4].map(level => `<span class="habit-activity-cell" data-level="${level}" aria-hidden="true"></span>`).join('')}<span>${isTimer ? formatClock(maximum) : '100%'}</span></div>`}</footer>
+      <p class="habit-activity-note">${isState ? `Цвет клетки — выбранное состояние. ${entry.archivedAt ? 'Выберите день для просмотра.' : 'Выберите день, чтобы посмотреть или изменить отметку.'}` : isTimer ? 'Яркость — время за день относительно максимума в этом году. Выберите день, чтобы посмотреть сессии.' : `Яркость — доля дневной цели. ${entry.archivedAt ? 'Выберите день, чтобы посмотреть выполнение.' : 'Выберите день, чтобы посмотреть или изменить отметку.'}`}</p>
     </section>`;
   }
+  function renderStateStatistics(entry) {
+    const root = $('habit-statistics');
+    const today = statisticsDay(localDateKey(new Date()));
+    const records = Object.keys(history[entry.id] || {}).flatMap(date => {
+      const day = statisticsDay(date); const state = stateFor(entry.id, date);
+      return day !== null && day <= today && state ? [{ day, count: 1, state }] : [];
+    }).sort((a, b) => a.day - b.day);
+    const created = statisticsDay(entry.createdAt);
+    const first = Math.min(created ?? today, records[0]?.day ?? today, today);
+    const start = statisticsPeriod === 'all' ? first : Math.max(first, today - (statisticsPeriod === 'week' ? 6 : 29));
+    const period = records.filter(record => record.day >= start);
+    const groups = new Map();
+    const addGroup = state => {
+      const key = JSON.stringify([state.levelId, state.name, state.color]);
+      if (!groups.has(key)) groups.set(key, { ...state, days: 0 });
+      return groups.get(key);
+    };
+    (entry.levels || []).forEach(level => addGroup({ levelId: level.id, name: level.name, color: level.color }));
+    period.forEach(record => addGroup(record.state).days++);
+    const formatDate = day => new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).format(dateFromKey(statisticsDate(day)));
+    const focused = document.activeElement;
+    const focusAttribute = root.contains(focused) ? ['data-habit-period', 'data-activity-date', 'data-activity-year-change'].find(name => focused.hasAttribute(name)) : null;
+    const focusValue = focusAttribute && focused.getAttribute(focusAttribute);
+    const previousCalendar = root.querySelector('.habit-activity-scroll');
+    const scrollPosition = root.dataset.statisticsEntryId === entry.id && previousCalendar?.dataset.activityYear === String(activityYear) ? previousCalendar.scrollLeft : null;
+    root.hidden = false; root.dataset.entryType = 'scale'; root.dataset.statisticsEntryId = entry.id;
+    root.style.setProperty('--entry-color', entry.color);
+    root.innerHTML = `<header class="habit-statistics-header"><h2 id="habit-statistics-heading">История состояний</h2><span class="muted">За всё время</span></header>
+      <dl class="habit-statistics-info"><div><dt>Тип</dt><dd>Состояние</dd></div><div><dt>Частота</dt><dd>Одна отметка в день</dd></div><div><dt>Дата создания</dt><dd>${created === null ? 'Не указана' : formatDate(created)}</dd></div><div><dt>Статус</dt><dd>${entry.archivedAt ? 'В архиве' : 'Активно'}${entry.private ? ' · Личная запись' : ''}</dd></div></dl>
+      <dl class="habit-statistics-metrics"><div><dt>Дней с отметкой</dt><dd id="state-stats-days">${records.length}</dd></div><div><dt>Последняя отметка</dt><dd id="state-stats-latest">${records.length ? escape(records.at(-1).state.name) : 'Нет отметок'}</dd></div></dl>
+      ${entryActivity(entry, records, today)}
+      <div class="habit-chart-header"><h3>Распределение состояний</h3><div class="habit-chart-periods" role="group" aria-label="Период статистики">${[['week', '7 дней'], ['month', '30 дней'], ['all', 'Всё время']].map(([value, label]) => `<button type="button" data-habit-period="${value}" aria-pressed="${statisticsPeriod === value}">${label}</button>`).join('')}</div></div>
+      <p class="habit-chart-summary">${formatDate(start)} — ${formatDate(today)} · Дней с отметкой: <strong>${period.length}</strong> · Без отметки: ${today - start + 1 - period.length}</p>
+      <ul class="scale-distribution">${[...groups.values()].map(group => `<li data-state-days="${group.days}" style="--level-color:${escape(group.color)}"><span class="scale-distribution-label"><i aria-hidden="true"></i>${escape(group.name)}</span><strong>${group.days} дн. · ${period.length ? Math.round(group.days / period.length * 100) : 0}%</strong><span class="scale-distribution-track" aria-hidden="true"><span style="width:${period.length ? group.days / period.length * 100 : 0}%"></span></span></li>`).join('')}</ul>
+      <p class="habit-chart-note">Доля среди дней с отметкой. Пустой день отличается от любого уровня шкалы. Старые названия и цвета сохраняются в истории.</p>
+      ${period.length ? '' : '<p class="habit-chart-empty" role="status">За этот период отметок пока нет. Выберите состояние в карточке или для нужного дня календаря.</p>'}`;
+    if (focusAttribute) {
+      const target = [...root.querySelectorAll(`[${focusAttribute}]`)].find(node => node.getAttribute(focusAttribute) === focusValue);
+      (target?.disabled ? root.querySelector('[data-activity-year-change]:not(:disabled)') : target)?.focus({ preventScroll: true });
+    }
+    const calendar = root.querySelector('.habit-activity-scroll');
+    if (scrollPosition !== null) calendar.scrollLeft = scrollPosition;
+    else {
+      const selectedCell = calendar.querySelector('[aria-pressed="true"]');
+      if (selectedCell && !activityCompactLayout.matches) calendar.scrollLeft = selectedCell.getBoundingClientRect().left - calendar.getBoundingClientRect().left - calendar.clientWidth / 2;
+    }
+  }
   function renderEntryStatistics(entry) {
+    if (entry.type === 'scale') { renderStateStatistics(entry); return; }
     const root = $('habit-statistics');
     root.hidden = false;
     root.dataset.entryType = entry.type;
@@ -461,6 +547,12 @@
   });
   function listClick(event) {
     const row = event.target.closest('[data-entry-id]'); if (!row) return;
+    const state = event.target.closest('[data-state-level]');
+    if (state) {
+      setState(row.dataset.entryId, state.dataset.stateLevel, row.dataset.entryDate);
+      if (!state.dataset.stateLevel) row.querySelector('[data-state-level]:not(:disabled)')?.focus({ preventScroll: true });
+      return;
+    }
     if (event.target.closest('[data-timer-toggle]')) { toggleTimer(row.dataset.entryId); return; }
     const change = event.target.closest('[data-count-change]'); if (change) { changeCount(row.dataset.entryId, Number(change.dataset.countChange), row.hasAttribute('data-today-habit') ? taskDate : selectedDate); return; }
     if (event.target.closest('[data-open-entry]') || !event.target.closest('button')) { if (row.hasAttribute('data-today-habit') || row.hasAttribute('data-today-timer')) selectedDate = taskDate; navigateDetail(row.dataset.entryId); }
@@ -474,6 +566,12 @@
 
   const modal = $('habit-editor-modal');
   const editorContent = $('habit-editor-content');
+  function entryTypeName(type) { return ({ habit: 'Привычка', event: 'Событие', timer: 'Таймер', scale: 'Состояние' })[type] || 'Запись'; }
+  function defaultLevels() { return [['Низкое', '#89939d'], ['Среднее', '#ffd43b'], ['Высокое', '#35c78a']].map(([name, color]) => ({ id: uid(), name, color })); }
+  function renderLevelEditor() {
+    $('scale-level-list').innerHTML = editorLevels.map((level, index) => `<div class="scale-level-row" data-level-id="${escape(level.id)}"><label class="scale-level-color"><span class="sr-only">Цвет уровня ${index + 1}</span><input type="color" data-level-color value="${escape(level.color)}" ${editorType !== 'scale' ? 'disabled' : ''}></label><label class="scale-level-name"><span class="sr-only">Название уровня ${index + 1}</span><input class="ui-input" data-level-name value="${escape(level.name)}" maxlength="40" required ${editorType !== 'scale' ? 'disabled' : ''}></label><div class="scale-level-actions"><button type="button" data-level-move="-1" aria-label="Переместить уровень ${index + 1} вверх" ${index === 0 ? 'disabled' : ''}>${icon('chevron-up')}</button><button type="button" data-level-move="1" aria-label="Переместить уровень ${index + 1} вниз" ${index === editorLevels.length - 1 ? 'disabled' : ''}>${icon('chevron-down')}</button><button type="button" data-level-remove aria-label="Удалить уровень ${index + 1}" ${editorLevels.length <= 2 ? 'disabled' : ''}>${icon('x')}</button></div></div>`).join('');
+    $('scale-add-level').disabled = editorLevels.length >= 5;
+  }
   function renderColors() { $('habit-color-options').innerHTML = colors.map(color => `<button type="button" data-color="${color}" class="${color === editorColor ? 'selected' : ''}" style="--entry-color:${color}" aria-label="Выбрать цвет"></button>`).join(''); }
   function updateGoalFields() {
     const isHabit = editorType === 'habit';
@@ -481,22 +579,26 @@
     $('habit-goal-mode-field').hidden = !isHabit;
     $('habit-goal-field').hidden = !isHabit || !counted;
     $('habit-goal').disabled = !isHabit || !counted;
+    $('scale-editor').hidden = editorType !== 'scale';
+    $('scale-editor').querySelectorAll('input').forEach(input => { input.disabled = editorType !== 'scale'; });
   }
   function setEditorType(type) {
     editorType = type;
-    const typeName = type === 'habit' ? 'Привычка' : type === 'event' ? 'Событие' : 'Таймер';
-    editorContent.querySelectorAll('[data-entry-type]').forEach(button => button.classList.toggle('active', button.dataset.entryType === type));
+    const typeName = entryTypeName(type);
+    editorContent.querySelectorAll('[data-entry-type]').forEach(button => { button.classList.toggle('active', button.dataset.entryType === type); button.setAttribute('aria-pressed', String(button.dataset.entryType === type)); });
     updateGoalFields();
     const heading = $('habit-editor-heading'); if (heading && !editingId) heading.textContent = typeName;
   }
   function renderEditorForm(entry = null) {
     const type = entry?.type || editorType;
-    const typeName = type === 'habit' ? 'Привычка' : type === 'event' ? 'Событие' : 'Таймер';
-    const typeTabs = entry ? '' : `<fieldset class="habit-type-field"><legend>Тип записи</legend><div class="habit-type-switch">${['habit', 'event', 'timer'].map(value => `<button type="button" data-entry-type="${value}">${value === 'habit' ? 'Привычка' : value === 'event' ? 'Событие' : 'Таймер'}</button>`).join('')}</div></fieldset>`;
+    const typeName = entryTypeName(type);
+    const typeTabs = entry ? '' : `<fieldset class="habit-type-field"><legend>Тип записи</legend><div class="habit-type-switch">${['habit', 'event', 'timer', 'scale'].map(value => `<button type="button" data-entry-type="${value}">${entryTypeName(value)}</button>`).join('')}</div></fieldset>`;
     const goalMode = entry && !isSingleHabit(entry) && entry.type === 'habit' ? 'count' : 'single';
     const goalModes = [['single', 'Одно выполнение'], ['count', 'Количество в день']].map(([value, label]) => `<label><input type="radio" name="habit-goal-mode" value="${value}" ${goalMode === value ? 'checked' : ''}><span>${label}</span></label>`).join('');
     editorContent.innerHTML = `<form id="habit-editor-form" class="quick-add-sheet habit-editor-sheet" role="dialog" aria-modal="true" aria-labelledby="habit-editor-heading"><header><div><p class="eyebrow">${entry ? 'ИЗМЕНЕНИЕ ЗАПИСИ' : 'НОВАЯ ЗАПИСЬ'}</p><h2 id="habit-editor-heading">${entry ? `Изменить ${type === 'habit' ? 'привычку' : type === 'event' ? 'событие' : 'таймер'}` : typeName}</h2></div><button class="dialog-close" data-editor-close type="button" aria-label="Закрыть">${icon('x')}</button></header><div class="habit-editor-fields">${typeTabs}<label class="habit-form-field"><span>Название</span><input id="habit-name" class="ui-input" maxlength="80" value="${escape(entry?.name || '')}" required></label><fieldset class="habit-colors"><legend>Цвет</legend><div id="habit-color-options"></div></fieldset><fieldset id="habit-goal-mode-field" class="habit-type-field"><legend>Дневная цель</legend><div class="habit-goal-mode-switch">${goalModes}</div></fieldset><label id="habit-goal-field" class="habit-form-field"><span>Количество в день</span><input id="habit-goal" class="ui-input" type="number" min="1" max="99" step="1" value="${entry ? goalFor(entry) : 2}" required></label><label class="privacy-option"><span>Личная запись<br><small>Скрыть из общего списка и календаря</small></span><input id="habit-private" type="checkbox" ${entry?.private || (!entry && privateUnlocked) ? 'checked' : ''}></label></div><footer><button class="ui-button ui-button--primary" type="submit">Сохранить</button></footer></form>`;
-    renderColors(); setEditorType(type);
+    $('habit-goal-mode-field').insertAdjacentHTML('beforebegin', '<fieldset id="scale-editor" class="habit-type-field scale-editor"><legend>Шкала состояний</legend><p class="muted">От 2 до 5 уровней. Одна отметка в день — её можно изменить или очистить.</p><div id="scale-level-list"></div><button id="scale-add-level" class="ui-button ui-button--secondary" type="button">Добавить уровень</button><p class="muted">Изменения шкалы применяются к новым отметкам. История сохраняет названия и цвета.</p></fieldset>');
+    if (entry?.type === 'scale') $('habit-editor-heading').textContent = 'Изменить состояние';
+    renderLevelEditor(); renderColors(); setEditorType(type);
     const nameInput = $('habit-name');
     setTimeout(() => { if (modal.classList.contains('is-open') && nameInput.isConnected) nameInput.focus(); }, 40);
   }
@@ -505,6 +607,7 @@
     document.querySelector('.today-habits').classList.remove('collapsed');
     $('today-habits-toggle').setAttribute('aria-expanded', 'true');
     editingId = entry?.id || null; editorColor = entry?.color || colors[0]; editorType = entry?.type || 'habit';
+    editorLevels = entry?.type === 'scale' ? entry.levels.map(level => ({ ...level })) : defaultLevels();
     modal.classList.add('is-open'); modal.setAttribute('aria-hidden', 'false');
     renderEditorForm(entry);
   }
@@ -545,18 +648,52 @@
   window.addEventListener('lets-todo:show-hidden-changed', async event => { showHiddenInToday = Boolean(event.detail); if (!showHiddenInToday) { hiddenUnlockPending = false; renderAll(); return; } if (privateUnlocked) { renderAll(); return; } hiddenUnlockPending = true; await openPrivateEntries(true); if (privateUnlocked) hiddenUnlockPending = false; renderAll(); });
   $('add-habit-entry').addEventListener('click', () => openEditor());
   $('edit-habit-entry').addEventListener('click', () => { const entry = findEntry(detailId); if (entry) openEditor(entry); });
-  modal.addEventListener('click', event => { if (event.target === modal || event.target.closest('[data-editor-close]')) { closeEditor(); return; } const type = event.target.closest('[data-entry-type]'); if (type && !type.disabled) { setEditorType(type.dataset.entryType); return; } const color = event.target.closest('[data-color]'); if (color) { editorColor = color.dataset.color; renderColors(); } });
+  modal.addEventListener('click', event => {
+    if (event.target === modal || event.target.closest('[data-editor-close]')) { closeEditor(); return; }
+    const type = event.target.closest('[data-entry-type]'); if (type && !type.disabled) { setEditorType(type.dataset.entryType); return; }
+    const color = event.target.closest('[data-color]'); if (color) { editorColor = color.dataset.color; renderColors(); return; }
+    if (event.target.closest('#scale-add-level') && editorLevels.length < 5) {
+      editorLevels.push({ id: uid(), name: `Уровень ${editorLevels.length + 1}`, color: colors[editorLevels.length % colors.length] });
+      renderLevelEditor(); $('scale-level-list').lastElementChild.querySelector('[data-level-name]').focus(); return;
+    }
+    const row = event.target.closest('[data-level-id]'); if (!row) return;
+    const index = editorLevels.findIndex(level => level.id === row.dataset.levelId);
+    if (event.target.closest('[data-level-remove]') && editorLevels.length > 2) { editorLevels.splice(index, 1); renderLevelEditor(); $('scale-add-level').focus(); return; }
+    const move = event.target.closest('[data-level-move]');
+    if (move && !move.disabled) {
+      const next = index + Number(move.dataset.levelMove);
+      if (next < 0 || next >= editorLevels.length) return;
+      [editorLevels[index], editorLevels[next]] = [editorLevels[next], editorLevels[index]];
+      renderLevelEditor(); $('scale-level-list').children[next].querySelector('[data-level-name]').focus();
+    }
+  });
+  modal.addEventListener('input', event => {
+    const row = event.target.closest('[data-level-id]'); if (!row) return;
+    const level = editorLevels.find(item => item.id === row.dataset.levelId); if (!level) return;
+    if (event.target.matches('[data-level-name]')) { level.name = event.target.value; event.target.setCustomValidity(level.name.trim() ? '' : 'Введите название уровня.'); }
+    if (event.target.matches('[data-level-color]')) level.color = event.target.value;
+  });
   modal.addEventListener('change', event => { if (event.target.name === 'habit-goal-mode') updateGoalFields(); });
   modal.addEventListener('submit', event => {
     if (event.target.id !== 'habit-editor-form') return;
     event.preventDefault(); const name = $('habit-name').value.trim(); if (!name) return;
+    if (editorType === 'scale') {
+      // Read fields again to include autofill and programmatic form updates.
+      editorContent.querySelectorAll('[data-level-id]').forEach(row => {
+        const level = editorLevels.find(item => item.id === row.dataset.levelId);
+        level.name = row.querySelector('[data-level-name]').value.trim(); level.color = row.querySelector('[data-level-color]').value;
+        row.querySelector('[data-level-name]').setCustomValidity(level.name ? '' : 'Введите название уровня.');
+      });
+      if (editorLevels.length < 2 || editorLevels.length > 5 || !$('habit-editor-form').reportValidity()) return;
+    }
     const existing = findEntry(editingId); const entry = existing || { id: uid(), type: editorType, createdAt: localDateKey(new Date()) };
     entry.name = name; entry.color = editorColor; entry.private = $('habit-private').checked;
     if (entry.type === 'habit') {
       entry.goalMode = editorContent.querySelector('[name="habit-goal-mode"]:checked').value;
       entry.goal = entry.goalMode === 'single' ? 1 : Math.min(99, Math.max(1, Math.floor(Number($('habit-goal').value) || 1)));
     }
-    if (!existing) { if (entry.type === 'habit') habits.push(entry); else if (entry.type === 'event') events.push(entry); else timers.push(entry); }
+    if (entry.type === 'scale') entry.levels = editorLevels.map(level => ({ ...level }));
+    if (!existing) { if (entry.type === 'habit') habits.push(entry); else if (entry.type === 'event' || entry.type === 'scale') events.push(entry); else timers.push(entry); }
     saveDefinitions(); closeEditor(); if (entry.private && !privateUnlocked) { detailId = null; window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'habits' })); } renderAll(); notifyChange();
   });
   const detailMenu = $('habit-detail-menu');
@@ -605,12 +742,20 @@
     selectActivityDate(statisticsDate(next), true);
   });
   $('habit-detail-page').addEventListener('click', event => {
+    const state = event.target.closest('[data-state-level]');
+    if (state) {
+      const levelId = state.dataset.stateLevel;
+      setState(detailId, levelId);
+      const buttons = [...$('habit-detail-completion').querySelectorAll('[data-state-level]')];
+      (buttons.find(button => button.dataset.stateLevel === levelId && !button.disabled) || buttons.find(button => !button.disabled))?.focus({ preventScroll: true });
+      return;
+    }
     const activityDate = event.target.closest('[data-activity-date]');
     if (activityDate && !activityDate.disabled) { selectActivityDate(activityDate.dataset.activityDate); return; }
     const activityYearButton = event.target.closest('[data-activity-year-change]');
     if (activityYearButton && !activityYearButton.disabled) {
       activityYear = Math.max(1, Math.min(new Date().getFullYear(), activityYear + Number(activityYearButton.dataset.activityYearChange)));
-      const entry = findEntry(detailId); if (entry && ['habit', 'timer'].includes(entry.type)) renderEntryStatistics(entry);
+      const entry = findEntry(detailId); if (entry && ['habit', 'timer', 'scale'].includes(entry.type)) renderEntryStatistics(entry);
       return;
     }
     const period = event.target.closest('[data-habit-period]');
