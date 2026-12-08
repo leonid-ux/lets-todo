@@ -1,0 +1,147 @@
+# Changelog
+
+The complete release history of Lets Todo, kept independently of installers and build folders.
+
+## 0.1.8
+
+### State tracking
+
+- Added a new entry type, State, with a custom scale of 2–5 levels, each with its own name and color.
+- Each day stores one selection, which can be changed or cleared.
+- Added a state calendar and a distribution of selected levels. Historical entries retain the names and colors recorded at the time, even after the scale is edited.
+- States support private entries, archiving, and restoration.
+
+### Creating and editing tasks
+
+- Quick entry expands to show settings for dates, times, recurrence, priority, tags, subtasks, and reminders.
+- Added task descriptions: enter a description when creating a task, including by pressing Tab, or edit it in the task details. Descriptions appear in task lists.
+- Existing tags can be selected from a list when creating or editing a task.
+- Improved draft handling, preservation of manually selected properties, and keyboard input.
+
+### Undo and navigation
+
+- Added undo for recent changes through a notification with an Undo button and Ctrl+Z outside text fields.
+- The notification countdown pauses while it is hovered or focused.
+- With the calendar hidden, the arrows switch days; with the calendar open, they switch weeks or months.
+- Improved form layout and controls in narrow windows.
+
+### Release history
+
+- The complete release history is available in separate Russian and English files, CHANGELOG.ru.md and CHANGELOG.eng.md, in the repository.
+- Copies of both files accompany each Windows build and are attached to GitHub releases. Old builds can be deleted while preserving the project's history.
+
+## 0.1.7
+
+### A week in one list
+
+- Added **Running list**, a weekly table of tasks, subtasks, and habits.
+- Click a day to mark completion; Shift + click moves a task to the selected day.
+- Names can be edited directly in the table, and new tasks and habits can be added from this view.
+- Updated the calendar with week and month views, day selection, and smooth expansion.
+
+### Faster task management
+
+- Smart entry highlights recognized dates, times, recurrence, priorities, and tags. Click a highlight to edit its value or keep the fragment as plain text.
+- Quoted text and links are protected from accidental recognition; improved parsing of dates, times, and recurrence.
+- Task dates, times, urgency, and tags can be changed directly in the list using small popovers.
+- Upcoming tasks are grouped by day and loaded progressively. A Show more button also supports manual loading.
+- Improved completion and undo, including recurring tasks. Completed rows stay in place until the context changes.
+
+### Habits and time tracking
+
+- Updated habit cards with either a single daily completion or a daily goal with a counter and progress bar.
+- Habit, event, and timer details now include statistics for a selected period and a yearly activity calendar.
+- Select a day in the activity calendar to view its data; active habits also allow editing that day's progress.
+- Added a compact indicator for the current timer with pause and resume controls. Improved daily time totals and session history.
+
+### Archive and interface
+
+- Tasks, habits, events, and timers share a common archive. Clearing the archive preserves data used for statistics.
+- Added animations for completing tasks and reaching habit goals, respecting the system's reduced motion setting.
+- Updated icons, keyboard controls, and layouts for narrow windows.
+
+## 0.1.6
+
+### Creating tasks
+
+- The Today section is always visible, even when there are no tasks for today.
+- Added an Add task button directly in the Today section.
+- Quick entry previews recognized dates, times, importance, and tags before the task is created.
+- Submitting an empty quick entry opens the detailed task creation form.
+
+### New task form
+
+- Added separate date, time, and reminder fields.
+- Tasks can be created for a selected day without typing the date into the title.
+- Updated the full-screen task creation interface.
+
+### Improvements
+
+- Refined task grouping, including overdue and completed entries.
+- Updated the appearance of quick task entry.
+
+## 0.1.5
+
+### Tasks
+
+- Added filters for tags and importance: Urgent, Important, and Not urgent.
+- Tasks are grouped by time: today, overdue, upcoming, and hidden.
+- Completed tasks can be shown separately in the active list.
+- Updated the day heading and quick entry for new tasks.
+
+### Habits and private entries
+
+- Habits, events, and timers now appear in a unified list of entries.
+- Private entries can be shown on the main page using the Show hidden filter; PIN confirmation is required when PIN protection is enabled.
+- Updated the entry creation and editing window.
+
+### App behavior
+
+- With the tray setting enabled, clicking the close button hides Lets Todo in the system tray instead of quitting.
+- Development mode uses the same data as the installed app; use `--isolated-profile` to launch with a separate profile.
+- Updated the visual style and interface icons.
+
+### Builds
+
+- Local Windows builds are saved to `build/0.1.5`; previous versions are not overwritten.
+
+## 0.1.4
+
+- Test release for silent Windows updates from an existing 0.1.3 installation.
+
+## 0.1.3
+
+- Added automatic background update checks at startup.
+- After downloading, updates install silently when Restart is clicked, without displaying the NSIS installer window.
+
+## 0.1.2
+
+### Private entries and PIN
+
+- Added private habits, events, and timers, excluded from the public list, calendar, and statistics.
+- Added an Open private entries button in settings.
+- Without a configured PIN, the private section opens immediately.
+- With protection enabled, the app requests a PIN; with protection disabled, the section opens without a prompt.
+- An incorrect PIN shows an error and the number of remaining attempts. Five failed attempts lock access for 30 seconds.
+
+### Other changes
+
+- Added settings for system notifications and minimizing to the tray.
+- Added profile editing, an avatar, and JSON export for tasks or statistics.
+- Tasks support Important, Urgent, and Not urgent priorities, as well as `#` tags.
+- Improved parsing of Russian dates and recurrence in task text.
+- Improved the interface and local device synchronization.
+
+### Builds
+
+- Local Windows builds are now saved to `build/0.1.2`; previous version folders are not overwritten.
+
+## 0.1.1
+
+- Update test release.
+
+## 0.1.0
+
+- First public release of Lets Todo.
+- Tasks, habits, events, timers, and local synchronization with Android.
+- Update checks and installation through GitHub Releases.
