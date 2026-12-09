@@ -41,6 +41,8 @@ app.whenReady().then(async () => {
       const search = text => { const input = menu().querySelector('[data-tag-search]'); input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); };
       const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       assert(!document.querySelector('[data-action="remove-tag"], .task-tag-remove'), 'No removal controls in task rows');
+      for (const badge of document.querySelectorAll('#task-list .due-badge, #task-list .task-tag')) assert(getComputedStyle(badge).backgroundColor === 'rgba(0, 0, 0, 0)', 'Task date, overdue and tag badges have no background');
+
       const pick = tag => [...document.querySelectorAll('#task-detail-tags input')].find(input => input.dataset.pickTag === tag);
       click('#task-list [data-id="remove"] .task-title');
       assert(pick('работа').checked && pick('только').checked, 'Editor shows selected tags');
@@ -75,7 +77,7 @@ app.whenReady().then(async () => {
       assert(stored('inline').reminderSentFor === null && stored('inline').reminderMinutes === 10, 'Schedule rearms existing reminder');
       click(trigger('date')); click('#task-property-popover [data-property-clear]');
       assert(stored('inline').dueDate === null && stored('inline').dueTime === '13:00', 'Date removal works with time set');
-      assert($(trigger('date')).textContent === 'Без срока', 'Removed date stays editable');
+      assert(!$(trigger('date')) && !document.querySelector('.due-badge--undated'), 'Undated task has no date badge');
       click(trigger('time'));
       const input = menu().querySelector('input[type="time"]'); input.value = '15:45'; input.dispatchEvent(new Event('change', { bubbles: true }));
       assert(!isOpen() && stored('inline').dueTime === '15:45' && stored('inline').dueDate, 'Time autosaves with existing date fallback');
@@ -146,7 +148,7 @@ app.whenReady().then(async () => {
     win.webContents.debugger.detach();
     // Check placement in a compact viewport.
     win.setSize(420, 800);
-    await run(`document.querySelector('#task-list [data-id="other"] [data-action="date"]').click()`);
+    await run(`document.querySelector('#task-list [data-id="other"] [data-action="priority"]').click()`);
     await new Promise(resolve => setTimeout(resolve, 200));
     await run(`(() => { const rect = document.querySelector('#task-property-popover').getBoundingClientRect(); if (rect.left < 8 || rect.right > innerWidth - 7 || rect.top < 8 || rect.bottom > innerHeight - 7) throw new Error('Compact viewport overflow'); })()`);
     if (process.argv.includes('--screenshots')) {

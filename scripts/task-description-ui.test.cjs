@@ -60,6 +60,13 @@ app.whenReady().then(async () => {
       document.getElementById('quick-add').requestSubmit();
       const quick = document.getElementById('quick-task-title');
       document.getElementById('quick-add-modal').classList.add('is-open');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      assert(!document.getElementById('quick-add-modal').classList.contains('is-open'), 'Escape closes task creation');
+      document.getElementById('quick-add-modal').classList.add('is-open');
+
+      const createBounds = document.getElementById('quick-add-modal').getBoundingClientRect();
+      assert(createBounds.left === 0 && createBounds.top === 38 && createBounds.right === innerWidth && createBounds.bottom === innerHeight, 'Task creation fills work area');
+
       quick.textContent = 'Задача из формы'; quick.dispatchEvent(new Event('input', { bubbles: true }));
       quick.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
       const quickDescription = document.getElementById('quick-task-description');
@@ -80,6 +87,41 @@ app.whenReady().then(async () => {
       document.querySelector('#task-list [data-id="legacy"]').click();
       const input = document.getElementById('task-detail-description');
       assert(input.value === '', 'Legacy task opens with empty description');
+      const name = document.getElementById('task-detail-name');
+      const detailBounds = document.getElementById('task-detail-modal').getBoundingClientRect();
+      assert(detailBounds.left === 0 && detailBounds.top === 38 && detailBounds.right === innerWidth && detailBounds.bottom === innerHeight, 'Task detail fills work area');
+      assert(getComputedStyle(document.querySelector('.task-detail-sheet')).borderRadius === '0px', 'Task detail has no floating card corners');
+      const taskBack = document.querySelector('#task-detail-close');
+      assert(taskBack.getBoundingClientRect().bottom <= name.getBoundingClientRect().top && taskBack.querySelector('[data-icon="arrow-left"], .icon--arrow-left'), 'Task back arrow occupies the row above heading');
+
+
+      assert(name.closest('header') && name.isContentEditable, 'Title edits directly in header');
+      assert(getComputedStyle(input).resize === 'none' && input.getBoundingClientRect().height <= 64, 'Description is compact and cannot be stretched');
+      const subtasks = document.querySelector('.task-detail-sheet .subtasks');
+      const properties = document.querySelector('.task-detail-sheet .task-properties');
+      assert(subtasks.compareDocumentPosition(properties) & Node.DOCUMENT_POSITION_FOLLOWING, 'Subtasks precede properties');
+      const tags = document.getElementById('task-detail-tag-picker');
+      assert(properties.contains(tags) && !tags.open && tags.querySelector('summary.task-property'), 'Tags share property row style and picker starts closed');
+      assert(document.getElementById('subtask-add-form').hidden && !document.getElementById('subtask-add-toggle').hidden && !subtasks.querySelector('h3'), 'Empty subtasks use a single add link');
+      document.getElementById('subtask-add-toggle').click();
+      const step = document.getElementById('subtask-title');
+      assert(document.activeElement === step, 'Add link focuses inline subtask entry');
+      step.value = 'Первый шаг'; step.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      assert(JSON.parse(localStorage.getItem('lets-todo.tasks.v1'))[0].subtasks[0].title === 'Первый шаг', 'Inline subtask saves on Enter');
+      step.blur();
+      assert(document.getElementById('subtask-add-form').hidden && !document.getElementById('subtask-add-toggle').hidden, 'Leaving entry restores add link');
+      const repeat = document.getElementById('task-repeat-label');
+      repeat.value = 'каждый день'; repeat.dispatchEvent(new Event('change', { bubbles: true }));
+      assert(JSON.parse(localStorage.getItem('lets-todo.tasks.v1'))[0].recurrence.type === 'daily', 'Repeat selection saves rule');
+      repeat.value = ''; repeat.dispatchEvent(new Event('change', { bubbles: true }));
+      assert(JSON.parse(localStorage.getItem('lets-todo.tasks.v1'))[0].recurrence === null && repeat.value === '', 'No repeat clears rule');
+      const reminder = document.getElementById('task-reminder');
+      reminder.value = '30'; reminder.dispatchEvent(new Event('change', { bubbles: true }));
+      assert(JSON.parse(localStorage.getItem('lets-todo.tasks.v1'))[0].reminderMinutes === 30, 'Reminder saves');
+      assert(getComputedStyle(reminder).backgroundColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(repeat).backgroundColor === 'rgba(0, 0, 0, 0)', 'Repeat and reminder have no fill');
+      name.textContent = 'Обновлённое название'; name.dispatchEvent(new FocusEvent('blur'));
+      assert(JSON.parse(localStorage.getItem('lets-todo.tasks.v1'))[0].title === 'Обновлённое название', 'Header title saves');
+
       const description = 'Контекст большой задачи\\n<img src=x onerror="window.descriptionInjected=true">\\nОжидаемый результат: готовый макет';
       input.focus(); input.value = description; input.dispatchEvent(new Event('input', { bubbles: true }));
       assert(document.activeElement === input, 'Autosave preserves editor focus');
@@ -112,6 +154,8 @@ app.whenReady().then(async () => {
         await run(`(() => { if (!document.getElementById('task-detail-modal').classList.contains('is-open')) document.querySelector('#task-list [data-id="legacy"]').click(); })()`);
         await new Promise(resolve => setTimeout(resolve, 300));
         await run(`(() => { const sheet = document.querySelector('.task-detail-sheet'); if (sheet.scrollWidth > sheet.clientWidth) throw new Error('Description editor overflows: ' + sheet.scrollWidth + '/' + sheet.clientWidth); })()`);
+        await win.webContents.capturePage();
+        await new Promise(resolve => setTimeout(resolve, 150));
         fs.writeFileSync(path.join(__dirname, '../build/task-description-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
       }
     }
@@ -121,6 +165,14 @@ app.whenReady().then(async () => {
       document.getElementById('task-detail-close').click();
       if (document.querySelector('#task-list [data-id="legacy"] .task-description')) throw new Error('Cleared description still visible');
       if (JSON.parse(localStorage.getItem('lets-todo.tasks.v1'))[0].description !== '') throw new Error('Clearing not saved');
+
+      document.querySelector('#task-list [data-id="legacy"]').click();
+      document.getElementById('task-detail-tag-picker').open = true;
+      const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      esc();
+      if (document.getElementById('task-detail-tag-picker').open || !document.getElementById('task-detail-modal').classList.contains('is-open')) throw new Error('Escape must first close tag picker');
+      esc();
+      if (document.getElementById('task-detail-modal').classList.contains('is-open')) throw new Error('Escape must leave task detail');
       return 'PASS: description can be removed';
     })()`));
     if (errors.length) throw new Error(errors.join('\n'));

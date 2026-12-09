@@ -2,6 +2,29 @@
 
 The complete release history of Lets Todo, kept independently of installers and build folders.
 
+## 0.1.9
+
+### Updated screens
+
+- Task, habit, and other entry creation and editing now use full screens with a consistent style.
+- Updated settings and habit details, with clearly visible Back buttons above headings.
+- Improved Escape navigation, nested form behavior, and layouts in narrow windows.
+
+### Working with tasks
+
+- Simplified task details by removing unnecessary labels for empty subtasks and tasks without a due date.
+- Recurrence can be changed directly in task details; changing a reminder resets its previously sent notification marker.
+- Press Enter to save a task title. Subtask entry expands on demand and saves on Enter or when leaving the field; Escape cancels the entry.
+- Tag lists open on demand, while selected tags appear compactly in task forms and details.
+- Improved description editing and long text layouts.
+
+### Undo deletion
+
+- Undo notifications now appear for deletions; normal edits and completion marks no longer trigger unnecessary notifications.
+- Deleted data can still be restored, including with Ctrl+Z outside text fields.
+
+The complete release history is attached as CHANGELOG.ru.md and CHANGELOG.eng.md.
+
 ## 0.1.8
 
 ### State tracking

@@ -59,6 +59,9 @@ app.whenReady().then(async () => {
       setDate('2026-11-30');
       row('legacy-count').querySelector('[data-open-entry]').click();
       assert($('#habit-detail-completion').textContent.includes('Выполнено'), 'Detail completion status');
+      const detailBounds = $('#habit-detail-page').getBoundingClientRect();
+      assert(detailBounds.left === 0 && detailBounds.top === 38 && detailBounds.right === innerWidth && detailBounds.bottom === innerHeight, 'Habit detail fills work area');
+
       $('#habit-detail-minus').click();
       assert(JSON.parse(localStorage.getItem('lets-todo.habit-history.v1'))['legacy-count']['2026-11-30'] === 2, 'Detail decrement');
       $('#habit-detail-plus').click();
@@ -125,8 +128,40 @@ app.whenReady().then(async () => {
         document.querySelector('[name="habit-goal-mode"][value="count"]').click();
         const sheet = document.querySelector('#habit-editor-form');
         if (sheet.scrollWidth > sheet.clientWidth) throw new Error('Editor overflow at ${width}px');
-        document.querySelector('[data-editor-close]').click();
-        return 'PASS: content and composer aligned; editor fits at ${width}px';
+        const screen = document.querySelector('#habit-editor-modal').getBoundingClientRect();
+        if (screen.left !== 0 || screen.right !== innerWidth || screen.top !== 38 || screen.bottom !== innerHeight) throw new Error('Habit editor is not fullscreen');
+        if (Math.abs(sheet.getBoundingClientRect().width - innerWidth) > 1 || getComputedStyle(sheet).borderRadius !== '0px') throw new Error('Habit panel has floating card geometry');
+
+        const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        const checkBack = header => {
+          const back = header.querySelector('.record-back');
+          const bounds = back.getBoundingClientRect();
+          const title = header.querySelector('h1, h2').getBoundingClientRect();
+          if (bounds.left < 0 || bounds.right > innerWidth || bounds.bottom > title.top + 1 || Math.abs(bounds.left - title.left) > 1 || back.textContent.trim() !== 'Назад') throw new Error('Back button must occupy its own row above the heading without overflowing');
+          if (getComputedStyle(back).backgroundColor === 'rgba(0, 0, 0, 0)') throw new Error('Back button needs a visible background');
+        };
+        checkBack(sheet.querySelector('header'));
+        esc();
+        if (document.querySelector('#habit-editor-modal').classList.contains('is-open')) throw new Error('Escape did not close habit creation');
+        document.querySelector('#today-habit-list [data-open-entry]').click();
+        const detail = document.querySelector('#habit-detail-page');
+        checkBack(detail.querySelector('header'));
+        const actions = detail.querySelector('.habit-detail-header-actions').getBoundingClientRect();
+        if (detail.scrollWidth > detail.clientWidth || actions.right > innerWidth || actions.left < 0) throw new Error('Habit header actions overflow');
+        document.querySelector('#edit-habit-entry').click();
+        esc();
+        if (document.querySelector('#habit-editor-modal').classList.contains('is-open') || detail.hidden) throw new Error('Escape must close only the nested editor');
+        esc();
+        if (!detail.hidden) throw new Error('Escape did not leave habit detail');
+        document.querySelector('#header-settings').click();
+        const settings = document.querySelector('#workspace-dialog');
+        const bounds = settings.getBoundingClientRect();
+        if (!settings.open || bounds.left !== 0 || bounds.top !== 38 || bounds.right !== innerWidth || bounds.bottom !== innerHeight) throw new Error('Settings must fill work area');
+        checkBack(document.querySelector('#settings-page > header'));
+        if (settings.scrollWidth > settings.clientWidth) throw new Error('Settings overflow');
+        esc();
+        if (settings.open) throw new Error('Escape did not leave settings');
+        return 'PASS: fullscreen screens, back arrows above headings and Escape navigation at ${width}px';
       })()`));
       if (process.argv.includes('--screenshots') && [1180, 390].includes(width)) {
         const output = path.join(__dirname, '..', 'build');
@@ -137,6 +172,16 @@ app.whenReady().then(async () => {
         await run('new Promise(resolve => setTimeout(resolve, 300))');
         fs.writeFileSync(path.join(output, `habit-editor-tests-${width}.png`), (await window.webContents.capturePage()).toPNG());
         await run(`document.querySelector('[data-editor-close]').click()`);
+        await run(`document.querySelector('#header-settings').click()`);
+        await run('new Promise(resolve => setTimeout(resolve, 200))');
+        await window.webContents.capturePage();
+        fs.writeFileSync(path.join(output, `settings-tests-${width}.png`), (await window.webContents.capturePage()).toPNG());
+        await run(`document.querySelector('#workspace-dialog-close').click(); document.querySelector('#today-habit-list [data-open-entry]').click()`);
+        await run('new Promise(resolve => setTimeout(resolve, 200))');
+        await window.webContents.capturePage();
+        fs.writeFileSync(path.join(output, `habit-detail-tests-${width}.png`), (await window.webContents.capturePage()).toPNG());
+        await run(`document.querySelector('#habit-detail-page .record-back').click()`);
+
       }
     }
     app.exit(0);
