@@ -9,27 +9,27 @@
 Распакуйте архив в отдельную папку, откройте в ней терминал и выполните:
 
 ```bash
-chmod +x Lets-Todo-0.1.8-linux.1-x64.AppImage
-./Lets-Todo-0.1.8-linux.1-x64.AppImage --ozone-platform=wayland
+chmod +x Lets-Todo-0.1.8-linux.1-x86_64.AppImage
+./Lets-Todo-0.1.8-linux.1-x86_64.AppImage --ozone-platform=wayland
 ```
 
 Если окно не открывается или отображается неправильно, полностью закройте приложение
 и попробуйте XWayland (он должен быть установлен и включён):
 
 ```bash
-./Lets-Todo-0.1.8-linux.1-x64.AppImage --ozone-platform=x11
+./Lets-Todo-0.1.8-linux.1-x86_64.AppImage --ozone-platform=x11
 ```
 
 Если AppImage сообщает об отсутствии FUSE, добавьте `--appimage-extract-and-run`:
 
 ```bash
-./Lets-Todo-0.1.8-linux.1-x64.AppImage --appimage-extract-and-run --ozone-platform=wayland
+./Lets-Todo-0.1.8-linux.1-x86_64.AppImage --appimage-extract-and-run --ozone-platform=wayland
 ```
 
 Для записи ошибки запуска:
 
 ```bash
-./Lets-Todo-0.1.8-linux.1-x64.AppImage --ozone-platform=wayland --enable-logging=stderr 2>&1 | tee lets-todo-test.log
+./Lets-Todo-0.1.8-linux.1-x86_64.AppImage --ozone-platform=wayland --enable-logging=stderr 2>&1 | tee lets-todo-test.log
 ```
 
 ## Что проверить
