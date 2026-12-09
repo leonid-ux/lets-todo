@@ -210,8 +210,8 @@ app.whenReady().then(async () => {
       window.confirm = originalConfirm;
       $('#edit-habit-entry').click(); await tick();
       const modal = $('#habit-editor-modal');
-      const backdrop = getComputedStyle(modal).backgroundColor.match(/[\\d.]+/g).map(Number);
-      assert(backdrop.length === 4 && backdrop[3] >= .5, 'Editor darkens background');
+      const bounds = modal.getBoundingClientRect();
+      assert(bounds.left === 0 && bounds.top === 38 && bounds.right === innerWidth && bounds.bottom === innerHeight, 'Editor fills the work area below the title bar');
       assert(!modal.querySelector('[data-entry-type]') && !modal.textContent.includes('Тип записи'), 'Immutable type selector removed from editing');
       assert($('#habit-name').value === 'Пить воду каждый день' && $('#habit-goal').value === '4', 'Editable name and goal restored');
       const last = modal.querySelector('[type="submit"]'); last.focus();
@@ -234,7 +234,7 @@ app.whenReady().then(async () => {
       window.confirm = () => true; toggle.click(); $('#delete-habit-entry').click(); window.confirm = originalConfirm;
       assert($('#habit-detail-page').hidden && !document.querySelector('[data-entry-id="empty"]'), 'Confirmed menu deletion removes entry and returns to list');
       document.querySelector('[data-entry-id="counted"] [data-open-entry]').click();
-      return 'PASS: header menu, keyboard navigation, delete confirmation, dark backdrop, editing immutable type and preserving history';
+      return 'PASS: header menu, keyboard navigation, delete confirmation, full-screen editor, editing immutable type and preserving history';
     })()`));
     for (const width of [1180, 680, 390, 320]) {
       window.setContentSize(width, 1100);
