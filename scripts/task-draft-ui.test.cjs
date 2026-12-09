@@ -67,15 +67,18 @@ app.whenReady().then(async () => {
     })()`));
     console.log(await run(`(() => {
       const assert = (value, message) => { if (!value) throw new Error(message); };
-      const choices = document.getElementById('draft-tag-choices');
-      assert(!document.getElementById('draft-tag-list').hidden && [...choices.querySelectorAll('input')].some(input => input.dataset.pickTag === 'работа'), 'Existing tags visible immediately in expanded creation');
+      assert(!document.getElementById('draft-tag-list'), 'No duplicate checkbox list below expanded creation');
+      document.querySelector('[data-draft-option="tags"]').click();
+      const choices = document.getElementById('draft-editor-tag-choices');
+      assert(document.getElementById('draft-property-editor').matches(':popover-open') && [...choices.querySelectorAll('input')].some(input => input.dataset.pickTag === 'работа'), 'Existing tags available inside tag picker');
+      assert(getComputedStyle(choices).display === 'grid' && getComputedStyle(choices).gridTemplateColumns.split(' ').length === 1, 'Tag choices form a single table column');
       const pick = [...choices.querySelectorAll('input')].find(input => input.dataset.pickTag === 'работа'); pick.click();
       assert(!document.getElementById('task-draft-options').hidden && document.getElementById('draft-tags').value.includes('работа'), 'Selection updates draft without closing it');
       document.getElementById('quick-add').requestSubmit();
       const task = JSON.parse(localStorage.getItem('lets-todo.tasks.v1')).at(-1);
-      assert(task.tags.join() === 'работа', 'Visible tag selection saved with task');
+      assert(task.tags.join() === 'работа', 'Tag picker selection saved with task');
       document.getElementById('task-title').click();
-      return 'PASS: visible tag choices in creation and selection persistence';
+      return 'PASS: tag table opens on demand and selection persists';
     })()`));
     for (const width of [1100, 390]) {
       win.setSize(width, 900);

@@ -453,7 +453,7 @@
     const subtaskMeta = subtasks.length ? `<span class="subtask-status">${icon('list-checks')} ${completedSubtasks}/${subtasks.length} подзадач</span>` : '';
     const editAttributes = field => `data-action="${field}" aria-label="Изменить ${field === 'date' ? 'дату' : field === 'time' ? 'время' : field === 'priority' ? 'срочность' : 'тег'}" aria-haspopup="dialog" aria-controls="task-property-popover" aria-expanded="false"`;
     const dateMeta = !task.dueDate
-      ? `<button class="due-badge due-badge--undated" ${editAttributes('date')} type="button">Без срока</button>`
+      ? ''
       : task.dueDate < todayKey
         ? `<button class="due-badge due-badge--date${overdue(task) ? ' overdue' : ''}" ${editAttributes('date')} type="button">${icon('calendar')} ${escape(formatDate(task.dueDate))}</button>`
         : compactDate ? `<button class="due-badge due-badge--date" ${editAttributes('date')} type="button" title="Изменить дату: ${escape(formatDate(task.dueDate))}" aria-description="${escape(formatDate(task.dueDate))}">${icon('calendar')} ${escape(formatTaskDate(task.dueDate))}</button>` : '';
@@ -526,7 +526,7 @@
       const completions = runningCompletions(raw);
       const moves = new Map((raw.runningMoves || []).map(move => [move.from, move.to]));
       completions.forEach(record => { const from = record.fromDate || raw.dueDate; if (from && from !== record.date) moves.set(from, record.date); });
-      const meta = !task.dueDate ? 'Без срока' : task.dueDate < first ? `Просрочено · ${formatTaskDate(task.dueDate)}` : task.dueTime || '';
+      const meta = !task.dueDate ? '' : task.dueDate < first ? `Просрочено · ${formatTaskDate(task.dueDate)}` : task.dueTime || '';
       const cells = days.map(day => {
         const completed = completions.some(record => record.date === day.key);
         const planned = !raw.completed && raw.dueDate === day.key;
@@ -819,7 +819,7 @@
   });
   function renderQuickTaskList(activeTasks) {
     $('quick-active-count').textContent = activeTasks.length;
-    $('quick-task-list').innerHTML = activeTasks.length ? activeTasks.slice(0, 8).map(task => `<div class="quick-task-row" data-quick-task-id="${escape(task.id)}">${renderTaskCheck(task, 'quick-task-check')}<span class="quick-task-title">${renderTaskText(task.title)}</span>${renderTaskRecurrence(task)}${task.dueDate ? `<small>${escape(overdue(task) ? formatDate(task.dueDate) : formatTaskDate(task.dueDate))}${task.dueTime ? ` · ${escape(task.dueTime)}` : ''}</small>` : '<small class="due-badge--undated">Без срока</small>'}</div>${(task.subtasks || []).map(subtask => `<label class="quick-subtask-row ${subtask.completed ? 'is-completed' : ''}" data-quick-task-id="${escape(task.id)}" data-quick-subtask-id="${escape(subtask.id)}"><input type="checkbox" ${subtask.completed ? 'checked' : ''}><span>${escape(subtask.title)}</span></label>`).join('')}`).join('') : '<div class="empty">Активных задач нет</div>';
+    $('quick-task-list').innerHTML = activeTasks.length ? activeTasks.slice(0, 8).map(task => `<div class="quick-task-row" data-quick-task-id="${escape(task.id)}">${renderTaskCheck(task, 'quick-task-check')}<span class="quick-task-title">${renderTaskText(task.title)}</span>${renderTaskRecurrence(task)}${task.dueDate ? `<small>${escape(overdue(task) ? formatDate(task.dueDate) : formatTaskDate(task.dueDate))}${task.dueTime ? ` · ${escape(task.dueTime)}` : ''}</small>` : ''}</div>${(task.subtasks || []).map(subtask => `<label class="quick-subtask-row ${subtask.completed ? 'is-completed' : ''}" data-quick-task-id="${escape(task.id)}" data-quick-subtask-id="${escape(subtask.id)}"><input type="checkbox" ${subtask.completed ? 'checked' : ''}><span>${escape(subtask.title)}</span></label>`).join('')}`).join('') : '<div class="empty">Активных задач нет</div>';
   }
   $('task-week-days').addEventListener('click', event => {
     const button = event.target.closest('[data-task-date]');
@@ -902,10 +902,9 @@
   };
   const renderDraftTags = () => {
     const selected = parseTagText(draftFields.tags.value);
-    renderTagChoices('draft-tag-choices', selected);
     renderTagChoices('draft-editor-tag-choices', selected);
   };
-  ['draft-tag-choices', 'draft-editor-tag-choices'].forEach(id => $(id).addEventListener('change', event => {
+  ['draft-editor-tag-choices'].forEach(id => $(id).addEventListener('change', event => {
     const input = event.target.closest('[data-pick-tag]');
     if (!input) return;
     draftFields.tags.value = toggleTag(parseTagText(draftFields.tags.value), input.dataset.pickTag, input.checked).map(tag => `#${tag}`).join(', ');
@@ -948,10 +947,11 @@
   const mainInput = window.letsTodoTaskComposer.attach(composer, { fallbackDate: inputFallbackDate, onChange: renderDraftPreview });
   let quickSelectedTags = [];
   let quickTagsEdited = false;
-  const renderQuickTags = () => renderTagChoices('quick-task-tags', quickSelectedTags);
+  const refreshQuickTagLabel = () => { $('quick-task-tag-value').textContent = quickSelectedTags.length ? quickSelectedTags.map(tag => `#${tag}`).join(', ') : 'Добавить теги'; };
+  const renderQuickTags = () => { renderTagChoices('quick-task-tags', quickSelectedTags); refreshQuickTagLabel(); };
   $('quick-task-tags').addEventListener('change', event => {
     const input = event.target.closest('[data-pick-tag]');
-    if (input) { quickTagsEdited = true; quickSelectedTags = toggleTag(quickSelectedTags, input.dataset.pickTag, input.checked); }
+    if (input) { quickTagsEdited = true; quickSelectedTags = toggleTag(quickSelectedTags, input.dataset.pickTag, input.checked); refreshQuickTagLabel(); }
   });
   const addQuickTag = () => {
     quickTagsEdited = true;
@@ -981,7 +981,6 @@
   const expandQuickAdd = () => {
     $('quick-add').classList.add('is-expanded');
     $('task-draft-options').hidden = false;
-    $('draft-tag-list').hidden = false;
     renderDraftTags();
     $('task-draft-description').hidden = false;
     composer.setAttribute('aria-expanded', 'true');
@@ -1039,7 +1038,6 @@
     $('draft-subtasks').value = '';
     refreshDraftOptionLabels();
     $('task-draft-options').hidden = true;
-    $('draft-tag-list').hidden = true;
     $('quick-add').classList.remove('is-expanded');
     composer.setAttribute('aria-expanded', 'false');
     openCreatedTask = false;
@@ -1129,24 +1127,29 @@
   const renderTaskDetail = () => {
     const task = tasks.find(item => item.id === detailTaskId); if (!task) return closeTaskDetail();
     const subtasks = task.subtasks || []; const done = subtasks.filter(item => item.completed).length;
-    $('task-detail-title').innerHTML = renderTaskText(task.title);
     $('task-detail-name').innerHTML = renderTaskEditor(task.title);
     $('task-detail-description').value = taskDescription(task);
-    $('task-detail-progress').textContent = subtasks.length ? `${done} из ${subtasks.length} подзадач выполнено` : 'Нет подзадач';
+    $('task-detail-progress').textContent = subtasks.length ? `${done} из ${subtasks.length} подзадач выполнено` : '';
+    $('task-detail-progress').hidden = !subtasks.length;
     $('task-detail-date').value = task.dueDate || '';
     $('task-detail-time').value = task.dueTime || '';
     $('task-reminder').value = String(task.reminderMinutes || 0);
     renderTagChoices('task-detail-tags', task.tags || []);
-    $('task-repeat-label').textContent = task.recurrence?.label || 'Не повторяется';
-    $('subtask-list').innerHTML = subtasks.length ? subtasks.map(subtask => `<label class="subtask-row ${subtask.completed ? 'is-completed' : ''}" data-subtask-id="${escape(subtask.id)}"><input type="checkbox" ${subtask.completed ? 'checked' : ''}><span>${escape(subtask.title)}</span><button class="subtask-delete" type="button" data-subtask-action="delete">Удалить</button></label>`).join('') : '<div class="empty">Добавьте первый шаг к задаче</div>';
+    $('task-detail-tag-value').textContent = task.tags?.length ? task.tags.map(tag => `#${tag}`).join(', ') : 'Добавить теги';
+    const repeat = $('task-repeat-label');
+    const repeatLabel = task.recurrence?.label || '';
+    repeat.querySelector('[value="custom"]').textContent = repeatLabel || 'Другой повтор';
+    repeat.value = !task.recurrence ? '' : [...repeat.options].some(option => option.value === repeatLabel) ? repeatLabel : 'custom';
+    $('subtask-list').innerHTML = subtasks.length ? subtasks.map(subtask => `<label class="subtask-row ${subtask.completed ? 'is-completed' : ''}" data-subtask-id="${escape(subtask.id)}"><input type="checkbox" ${subtask.completed ? 'checked' : ''}><span>${escape(subtask.title)}</span><button class="subtask-delete" type="button" data-subtask-action="delete">Удалить</button></label>`).join('') : '';
   };
-  function openTaskDetail(task, focusSubtask = false) { taskDetailFromArchive = workspaceDialog.open && !$('archive-page').hidden; if (taskDetailFromArchive) workspaceDialog.close(); detailTaskId = task.id; detailModal.classList.add('is-open'); detailModal.setAttribute('aria-hidden', 'false'); renderTaskDetail(); if (focusSubtask) setTimeout(() => $('subtask-title').focus(), 50); }
+  function openTaskDetail(task, focusSubtask = false) { taskDetailFromArchive = workspaceDialog.open && !$('archive-page').hidden; if (taskDetailFromArchive) workspaceDialog.close(); detailTaskId = task.id; $('task-detail-tag-picker').open = false; detailModal.classList.add('is-open'); detailModal.setAttribute('aria-hidden', 'false'); renderTaskDetail(); $('subtask-title').value = ''; $('subtask-add-form').hidden = true; $('subtask-add-toggle').hidden = false; if (focusSubtask) setTimeout(() => $('subtask-add-toggle').click(), 50); }
   const saveDetailTags = tags => {
     const task = tasks.find(item => item.id === detailTaskId);
     if (!task) return;
     task.tags = tags;
     for (const tag of selectedTaskTags) if (!tasks.some(item => !item.archiveClearedAt && item.tags?.includes(tag))) selectedTaskTags.delete(tag);
     save(); render(); renderTagChoices('task-detail-tags', task.tags);
+    $('task-detail-tag-value').textContent = task.tags.length ? task.tags.map(tag => `#${tag}`).join(', ') : 'Добавить теги';
   };
   $('task-detail-tags').addEventListener('change', event => {
     const input = event.target.closest('[data-pick-tag]');
@@ -1167,6 +1170,9 @@
   $('task-detail-delete').addEventListener('click', () => { const task = tasks.find(item => item.id === detailTaskId); if (!task || !confirm(`Удалить задачу «${task.title}»?`)) return; tasks = tasks.filter(item => item.id !== task.id); save(); render(); closeTaskDetail(); });
   detailModal.addEventListener('click', event => { if (event.target === detailModal) closeTaskDetail(); });
   pastePlainTextOnly($('task-detail-name'));
+  $('task-detail-name').addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); event.currentTarget.blur(); }
+  });
   $('task-detail-description').addEventListener('input', event => {
     const task = tasks.find(item => item.id === detailTaskId);
     if (!task || taskDescription(task) === event.target.value) return;
@@ -1174,18 +1180,40 @@
     save(); render();
   });
   $('task-detail-name').addEventListener('blur', event => { const task = tasks.find(item => item.id === detailTaskId); const title = composerValue(event.target).trim(); if (!task || !title) return renderTaskDetail(); task.title = title; save(); render(); renderTaskDetail(); });
-  $('task-reminder').addEventListener('change', event => { const task = tasks.find(item => item.id === detailTaskId); if (!task) return; task.reminderMinutes = Number(event.target.value) || 0; save(); renderTaskDetail(); });
+  $('task-reminder').addEventListener('change', event => { const task = tasks.find(item => item.id === detailTaskId); if (!task) return; task.reminderMinutes = Number(event.target.value) || 0; task.reminderSentFor = null; save(); renderTaskDetail(); });
+  $('task-repeat-label').addEventListener('change', event => {
+    const task = tasks.find(item => item.id === detailTaskId);
+    if (!task || event.target.value === 'custom') return;
+    const parsed = event.target.value ? window.letsTodoTaskLanguage.parse(event.target.value, { fallbackDate: task.dueDate || today() }) : null;
+    task.recurrence = parsed?.recurrence || null;
+    if (task.recurrence) task.dueDate = parsed.dueDate;
+    task.reminderSentFor = null;
+    save(); render(); renderTaskDetail();
+  });
+  $('subtask-add-toggle').addEventListener('click', () => {
+    $('subtask-add-form').hidden = false;
+    $('subtask-add-toggle').hidden = true;
+    $('subtask-title').focus();
+  });
+  $('subtask-title').addEventListener('blur', () => {
+    if ($('subtask-title').value.trim()) $('subtask-add-form').requestSubmit();
+    $('subtask-add-form').hidden = true;
+    $('subtask-add-toggle').hidden = false;
+  });
+  $('subtask-title').addEventListener('keydown', event => {
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); $('subtask-title').value = ''; $('subtask-title').blur(); $('subtask-add-toggle').focus(); }
+  });
   $('task-detail-date').addEventListener('change', event => updateTaskProperty(detailTaskId, 'date', event.target.value));
   $('task-detail-time').addEventListener('change', event => updateTaskProperty(detailTaskId, 'time', event.target.value));
-  $('subtask-add-form').addEventListener('submit', event => { event.preventDefault(); const title = $('subtask-title').value.trim(); const task = tasks.find(item => item.id === detailTaskId); if (!task || !title) return $('subtask-title').focus(); task.subtasks.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, title, completed: false }); save(); $('subtask-title').value = ''; render(); renderTaskDetail(); $('subtask-title').focus(); });
-  $('subtask-title').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); $('subtask-add-form').requestSubmit(); } });
+  $('subtask-add-form').addEventListener('submit', event => { event.preventDefault(); const title = $('subtask-title').value.trim(); const task = tasks.find(item => item.id === detailTaskId); if (!task || !title) return $('subtask-title').focus(); task.subtasks.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, title, completed: false }); save(); $('subtask-title').value = ''; render(); renderTaskDetail(); $('subtask-add-form').hidden = true; $('subtask-add-toggle').hidden = false; });
+  $('subtask-title').addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); $('subtask-add-form').requestSubmit(); $('subtask-add-toggle').focus(); } });
   $('subtask-list').addEventListener('change', event => { const row = event.target.closest('[data-subtask-id]'); const task = tasks.find(item => item.id === detailTaskId); const subtask = task?.subtasks.find(item => item.id === row?.dataset.subtaskId); if (!subtask) return; subtask.completed = event.target.checked; save(); render(); renderTaskDetail(); });
   $('subtask-list').addEventListener('click', event => { if (event.target.dataset.subtaskAction !== 'delete') return; const row = event.target.closest('[data-subtask-id]'); const task = tasks.find(item => item.id === detailTaskId); if (!task || !row) return; task.subtasks = task.subtasks.filter(item => item.id !== row.dataset.subtaskId); save(); render(); renderTaskDetail(); });
   onTaskList('click', event => { const row = event.target.closest('[data-id]'); if (!row || event.target.closest('.task-check') || event.target.closest('.subtask-check') || event.target.closest('[data-subtask-id]') || event.target.closest('[data-action]') || event.target.closest('a')) return; const task = tasks.find(t => t.id === row.dataset.id); if (task) openTaskDetail(task); });
   onTaskList('keydown', event => { if (event.key !== 'Enter' && event.key !== ' ') return; const row = event.target.closest('[data-id]'); if (!row || event.target.closest('button, input, a')) return; event.preventDefault(); const task = tasks.find(t => t.id === row.dataset.id); if (task) openTaskDetail(task); });
   onTaskList('click', event => { const anchor = event.target.closest('[data-action]'), action = anchor?.dataset.action, row = event.target.closest('[data-id]'); if (!action || !row) return; const task = tasks.find(t => t.id === row.dataset.id); if (!task) return; if (['date', 'time', 'priority', 'tag'].includes(action)) taskPropertyPopover.open(task, action, anchor); if (action === 'delete' && confirm(`Удалить задачу «${task.title}»?`)) { tasks = tasks.filter(t => t.id !== task.id); save(); render(); } });
   const quickAddModal = $('quick-add-modal');
-  const openQuickAdd = (date = document.body.classList.contains('quick-window') ? '' : today()) => { $('quick-add-date').value = date || ''; $('quick-add-time').value = ''; $('quick-add-reminder').value = '0'; quickInput.refresh(); renderQuickTags(); quickAddModal.classList.add('is-open'); quickAddModal.setAttribute('aria-hidden', 'false'); setTimeout(() => quickComposer.focus(), 80); };
+  const openQuickAdd = (date = document.body.classList.contains('quick-window') ? '' : today()) => { $('quick-task-tag-picker').open = false; $('quick-add-date').value = date || ''; $('quick-add-time').value = ''; $('quick-add-reminder').value = '0'; quickInput.refresh(); renderQuickTags(); quickAddModal.classList.add('is-open'); quickAddModal.setAttribute('aria-hidden', 'false'); setTimeout(() => quickComposer.focus(), 80); };
   const closeQuickAdd = () => { if (!quickAddModal.classList.contains('is-open')) return; quickAddModal.classList.remove('is-open'); quickAddModal.setAttribute('aria-hidden', 'true'); window.letsTodo?.closeQuickAdd?.(); };
   quickAddModal.addEventListener('click', event => { if (event.target === quickAddModal) closeQuickAdd(); });
   $('quick-add-close').addEventListener('click', closeQuickAdd);

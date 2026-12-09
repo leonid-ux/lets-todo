@@ -8,6 +8,7 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win nsis --publish never --config electron-builder.config.cjs",
+    "dist:linux:preview": "electron-builder --linux AppImage --x64 --publish never --config electron-builder.linux.cjs",
     "release:win": "node scripts/release.cjs"
   },
   "devDependencies": {

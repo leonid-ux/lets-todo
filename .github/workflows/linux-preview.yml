@@ -1,0 +1,68 @@
+name: Linux preview
+
+on:
+  push:
+    branches: ['codex/linux-preview']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    env:
+      UPDATE_REPOSITORY: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2 libgbm1
+      - run: npm ci
+      - name: Check task parsing and Linux interface
+        run: |
+          node --test scripts/task-input.test.cjs
+          xvfb-run -a node scripts/task-draft-ui.test.cjs
+          xvfb-run -a node scripts/test-habits.cjs
+      - name: Build AppImage
+        run: npm run dist:linux:preview
+      - name: Check packaged startup under X11
+        shell: bash
+        run: |
+          xvfb-run -a bash -c '
+            build/linux-preview/linux-unpacked/lets-todo-linux-preview --ozone-platform=x11 > build/linux-preview/startup.log 2>&1 &
+            pid=$!
+            trap "kill $pid 2>/dev/null || true" EXIT
+            sleep 12
+            if ! kill -0 "$pid" 2>/dev/null; then
+              cat build/linux-preview/startup.log
+              exit 1
+            fi
+          '
+      - name: Prepare files for sharing
+        shell: bash
+        run: |
+          cp LINUX_TESTING.md CHANGELOG.ru.md CHANGELOG.eng.md build/linux-preview/
+          printf 'Source commit: %s\nBuild run: %s\n' "$GITHUB_SHA" "https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > build/linux-preview/BUILD.txt
+          cd build/linux-preview
+          sha256sum *.AppImage > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lets-Todo-Linux-Preview-x64
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            build/linux-preview/*.AppImage
+            build/linux-preview/LINUX_TESTING.md
+            build/linux-preview/CHANGELOG.*.md
+            build/linux-preview/BUILD.txt
+            build/linux-preview/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: Linux-preview-diagnostics
+          path: build/linux-preview/*.log
+          if-no-files-found: ignore

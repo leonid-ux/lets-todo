@@ -59,6 +59,9 @@ app.whenReady().then(async () => {
       setDate('2026-11-30');
       row('legacy-count').querySelector('[data-open-entry]').click();
       assert($('#habit-detail-completion').textContent.includes('Выполнено'), 'Detail completion status');
+      const detailBounds = $('#habit-detail-page').getBoundingClientRect();
+      assert(detailBounds.left === 0 && detailBounds.top === 38 && detailBounds.right === innerWidth && detailBounds.bottom === innerHeight, 'Habit detail fills work area');
+
       $('#habit-detail-minus').click();
       assert(JSON.parse(localStorage.getItem('lets-todo.habit-history.v1'))['legacy-count']['2026-11-30'] === 2, 'Detail decrement');
       $('#habit-detail-plus').click();
@@ -125,6 +128,10 @@ app.whenReady().then(async () => {
         document.querySelector('[name="habit-goal-mode"][value="count"]').click();
         const sheet = document.querySelector('#habit-editor-form');
         if (sheet.scrollWidth > sheet.clientWidth) throw new Error('Editor overflow at ${width}px');
+        const screen = document.querySelector('#habit-editor-modal').getBoundingClientRect();
+        if (screen.left !== 0 || screen.right !== innerWidth || screen.top !== 38 || screen.bottom !== innerHeight) throw new Error('Habit editor is not fullscreen');
+        if (Math.abs(sheet.getBoundingClientRect().width - innerWidth) > 1 || getComputedStyle(sheet).borderRadius !== '0px') throw new Error('Habit panel has floating card geometry');
+
         document.querySelector('[data-editor-close]').click();
         return 'PASS: content and composer aligned; editor fits at ${width}px';
       })()`));

@@ -60,31 +60,23 @@
     }
     return current;
   };
+  // Only disappearance of data needs a notice; visible edits remain editable in place.
   const describe = (before, after) => {
+    const removed = (oldItems, newItems) => oldItems.some(item => !newItems.some(next => next.id === item.id));
     const oldTasks = before[keys[0]]; const newTasks = after[keys[0]];
-    if (newTasks.length < oldTasks.length) return 'Задача удалена';
-    if (newTasks.length > oldTasks.length) return 'Задача создана';
+    if (removed(oldTasks, newTasks)) return 'Задача удалена';
     for (const task of oldTasks) {
       const next = newTasks.find(item => item.id === task.id);
-      if (next && (next.tags || []).length < (task.tags || []).length) return 'Тег снят с задачи';
-      if (next && next.archiveClearedAt && !task.archiveClearedAt) return 'Архив очищен';
+      if (!next) continue;
+      if ((task.tags || []).some(tag => !(next.tags || []).includes(tag))) return 'Тег снят с задачи';
+      if (removed(task.subtasks || [], next.subtasks || [])) return 'Подзадача удалена';
+      if (next.archiveClearedAt && !task.archiveClearedAt) return 'Архив очищен';
     }
-    return 'Изменения сохранены';
-  };
-  const textChangeKey = (before, after) => {
-    let result = null;
-    for (const key of keys.filter(key => !same(before[key], after[key]))) {
-      if (!Array.isArray(before[key]) || !Array.isArray(after[key]) || before[key].length !== after[key].length) return null;
-      for (const item of before[key]) {
-        const next = after[key].find(value => value.id === item.id);
-        if (!next) return null;
-        const fields = [...new Set([...Object.keys(item), ...Object.keys(next)])].filter(field => !same(item[field], next[field]));
-        if (!fields.length) continue;
-        if (result || fields.length !== 1 || !['title', 'name', 'description'].includes(fields[0])) return null;
-        result = `${key}:${item.id}:${fields[0]}`;
-      }
+    for (const [name, label] of [['habits', 'Привычка удалена'], ['events', 'Событие удалено'], ['timers', 'Таймер удалён'], ['timer-sessions', 'Сессия удалена']]) {
+      const key = `lets-todo.${name}.v1`;
+      if (removed(before[key], after[key])) return label;
     }
-    return result;
+    return null;
   };
   const undo = () => {
     prune(); const entry = entries.pop();
@@ -116,12 +108,10 @@
       queueMicrotask(() => {
         const change = pending; pending = null;
         if (!change || same(change.before, change.after)) return;
+        const label = describe(change.before, change.after);
+        if (!label) return;
         entries = entries.filter(entry => entry.expires > Date.now()).slice(-19);
-        const textKey = textChangeKey(change.before, change.after);
-        const last = entries.at(-1);
-        if (textKey && last?.textKey === textKey && Date.now() - last.touched < 1500) {
-          last.after = change.after; last.expires = Date.now() + duration; last.touched = Date.now();
-        } else entries.push({ ...change, textKey, touched: Date.now(), label: describe(change.before, change.after), expires: Date.now() + duration });
+        entries.push({ ...change, label, expires: Date.now() + duration });
         pausedAt = null; display();
       });
     } else pending.after = after;
