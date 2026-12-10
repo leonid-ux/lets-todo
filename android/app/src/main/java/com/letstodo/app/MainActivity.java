@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DeviceSyncPlugin.class);
         registerPlugin(PrivacyPlugin.class);
         registerPlugin(TaskCompanionPlugin.class);
+        registerPlugin(AppUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {

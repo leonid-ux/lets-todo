@@ -4,10 +4,10 @@
 
 Начиная с 0.2.0 workflow по тегу создаёт черновик с файлами Windows. Перед публикацией прикрепите подписанный Android APK и проверьте обе платформы. Затем опубликуйте общий релиз; до этого Windows-автообновление не видит черновик.
 
-Android берёт `versionName` из `package.json`; `versionCode` вычисляется как `major * 10000 + minor * 100 + patch`.
-Для подписанной сборки задайте `ANDROID_KEYSTORE_FILE` (абсолютный путь к постоянному keystore), `ANDROID_SIGNING_PASSWORD` и используйте alias `lets-todo`. С JDK 21 и установленным Android SDK выполните `npx cap sync android`, затем в `android/` — `gradlew.bat :app:testDebugUnitTest :app:assembleRelease`. Проверяйте подпись через `apksigner verify` перед публикацией. Без переменных подписи release-APK будет неподписанным и не подходит для публикации.
+Android берёт `versionName` из `package.json`; `versionCode` вычисляется как `major * 1000000 + minor * 1000 + patch + 1`.
+Для подписанной сборки задайте `ANDROID_KEYSTORE_PATH` (абсолютный путь к постоянному keystore), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` и `ANDROID_KEY_PASSWORD` и используйте alias `lets-todo`. С JDK 21 и установленным Android SDK выполните `npx cap sync android`, затем в `android/` — `gradlew.bat :app:testDebugUnitTest :app:assembleRelease`. Проверяйте подпись через `apksigner verify` перед публикацией. Без переменных подписи release-APK будет неподписанным и не подходит для публикации.
 
-Сохраните резервную копию постоянного ключа и пароля вне репозитория. Локальная папка `.release-secrets/` исключена из git; не прикладывайте её к релизу. Для последующих Android-версий используйте тот же ключ. Установка обновлений APK пока ручная.
+Сохраните резервную копию постоянного ключа и пароля вне репозитория. Локальная папка `.release-secrets/` исключена из git; не прикладывайте её к релизу. Для последующих Android-версий используйте тот же ключ. После копирования подписанного APK в `build/<версия>/Lets-Todo-<версия>-android.apk` выполните `node scripts/android-update-manifest.cjs`. Прикрепляйте `android-update.json` и контрольную сумму APK к релизу вместе с APK. Приложение использует этот файл для проверки и загрузки обновлений.
 
 Автообновление использует GitHub Releases. Текст в поле **What’s changed** у релиза показывается пользователю в окне обновления.
 

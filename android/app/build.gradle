@@ -1,17 +1,27 @@
 apply plugin: 'com.android.application'
 
-def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
-def versionParts = appVersion.tokenize('.').collect { it.toInteger() }
+def appPackage = new groovy.json.JsonSlurper().parse(file('../../package.json'))
+def versionParts = appPackage.version.toString().tokenize('.')
+if (!(appPackage.version ==~ /\d+\.\d+\.\d+/) || versionParts.size() != 3 || versionParts[1].toLong() >= 1000 || versionParts[2].toLong() >= 1000) {
+    throw new GradleException('Release version must use major.minor.patch with minor and patch below 1000')
+}
+def androidVersionCode = versionParts[0].toLong() * 1000000 + versionParts[1].toLong() * 1000 + versionParts[2].toLong() + 1
+if (androidVersionCode > 2100000000) throw new GradleException('Android versionCode is too large')
+def updateRepository = System.getenv('UPDATE_REPOSITORY') ?: 'Leonid-ux/lets-todo'
+if (!(updateRepository ==~ /[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+/)) throw new GradleException('Invalid UPDATE_REPOSITORY')
+def releaseSigningReady = ['ANDROID_KEYSTORE_PATH', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD'].every { System.getenv(it) }
 
 android {
+    buildFeatures { buildConfig = true }
     namespace = "com.letstodo.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.letstodo.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
-        versionName appVersion
+        versionCode androidVersionCode.toInteger()
+        versionName appPackage.version
+        buildConfigField 'String', 'UPDATE_REPOSITORY', '"' + updateRepository + '"'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -21,20 +31,26 @@ android {
     }
     signingConfigs {
         release {
-            if (System.getenv('ANDROID_KEYSTORE_FILE')) {
-                storeFile file(System.getenv('ANDROID_KEYSTORE_FILE'))
-                storePassword System.getenv('ANDROID_SIGNING_PASSWORD')
-                keyAlias 'lets-todo'
-                keyPassword System.getenv('ANDROID_SIGNING_PASSWORD')
+            if (releaseSigningReady) {
+                storeFile file(System.getenv('ANDROID_KEYSTORE_PATH'))
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
             }
         }
     }
     buildTypes {
         release {
-            if (System.getenv('ANDROID_KEYSTORE_FILE')) signingConfig signingConfigs.release
+            if (releaseSigningReady) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+gradle.taskGraph.whenReady { graph ->
+    if (!releaseSigningReady && graph.allTasks.any { it.path.startsWith(':app:') && it.name.toLowerCase().contains('release') }) {
+        throw new GradleException('Release signing requires ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD')
     }
 }
 

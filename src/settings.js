@@ -98,12 +98,16 @@
   api?.onStateChanged(next => { state = next; render(); });
   api?.onPairingRequest(showPairingRequest);
   const updater = window.letsTodo?.updater;
+  const androidUpdater = window.Capacitor?.getPlatform?.() === 'android';
+  const installLabel = androidUpdater ? 'Установить обновление' : 'Перезапустить и установить';
   const updateDialog = $('update-dialog');
   let updateState = { status: 'idle' };
   const updateMessages = {
     idle: '', checking: 'Ищем новую версию…', 'up-to-date': 'У вас установлена последняя версия.',
     downloading: 'Скачиваем обновление…', downloaded: 'Обновление готово к установке.',
     unavailable: 'Проверка обновлений доступна в установленной Windows-версии приложения.',
+    'install-permission': 'Разрешите установку обновлений и повторите установку.',
+    installing: 'Подтвердите установку в системном окне Android.',
   };
   function readableReleaseNotes(value) {
     const source = String(value || '').trim();
@@ -118,10 +122,10 @@
     $('update-dialog-title').textContent = `Версия ${updateState.info.version} готова`;
     $('update-dialog-summary').textContent = 'В этой версии появится:';
     $('update-release-notes').textContent = readableReleaseNotes(updateState.info.releaseNotes);
-    if (updateState.status === 'downloaded') $('update-primary-action').textContent = 'Перезапустить и установить';
+    if (['downloaded', 'install-permission', 'installing'].includes(updateState.status)) $('update-primary-action').textContent = installLabel;
     else if (updateState.status === 'downloading') $('update-primary-action').textContent = `Скачивается: ${updateState.progress || 0}%`;
     else $('update-primary-action').textContent = 'Скачать обновление';
-    $('update-primary-action').disabled = updateState.status === 'downloading';
+    $('update-primary-action').disabled = ['downloading', 'installing'].includes(updateState.status);
     updateDialog.showModal();
   }
   function renderUpdate(next) {
@@ -136,28 +140,39 @@
     status.classList.toggle('is-available', ['available', 'downloaded'].includes(updateState.status));
     $('check-for-update').disabled = updateState.status === 'checking' || updateState.status === 'downloading';
     $('check-for-update').textContent = updateState.status === 'checking' ? 'Проверяем…' : 'Проверить обновления';
-    if (['available', 'downloaded'].includes(updateState.status)) showUpdateDialog();
-    if (updateDialog.open && ['downloading', 'downloaded'].includes(updateState.status)) {
-      $('update-primary-action').textContent = updateState.status === 'downloaded' ? 'Перезапустить и установить' : `Скачивается: ${updateState.progress || 0}%`;
-      $('update-primary-action').disabled = updateState.status === 'downloading';
+    if (['available', 'downloaded', 'install-permission'].includes(updateState.status)) showUpdateDialog();
+    if (updateDialog.open && ['downloading', 'downloaded', 'install-permission', 'installing'].includes(updateState.status)) {
+      $('update-primary-action').textContent = updateState.status === 'downloading' ? `Скачивается: ${updateState.progress || 0}%` : installLabel;
+      $('update-primary-action').disabled = ['downloading', 'installing'].includes(updateState.status);
     }
   }
   async function refreshUpdateInfo() {
     if (!window.letsTodo?.getAppInfo) return;
     const info = await window.letsTodo.getAppInfo();
     $('update-current-version').textContent = `Текущая версия: ${info.version}`;
-    if (!info.isPackaged || info.platform !== 'win32') renderUpdate({ status: 'unavailable' });
+    if (!info.isPackaged || !['win32', 'android'].includes(info.platform)) renderUpdate({ status: 'unavailable' });
     else if (updater) renderUpdate(await updater.getState());
   }
   $('check-for-update').addEventListener('click', async () => { if (updater) renderUpdate(await updater.check()); });
   $('update-primary-action').addEventListener('click', async () => {
     if (!updater) return;
-    if (updateState.status === 'downloaded') await updater.install();
+    if (['downloaded', 'install-permission'].includes(updateState.status)) renderUpdate(await updater.install());
     else if (updateState.status === 'available') renderUpdate(await updater.download());
   });
   $('update-dialog-close').addEventListener('click', () => updateDialog.close());
   $('update-later').addEventListener('click', () => updateDialog.close());
   updater?.onStateChanged(renderUpdate);
+  if (androidUpdater && updater) {
+    let lastCheckAt = 0;
+    const automaticCheck = async () => {
+      if (document.hidden || Date.now() - lastCheckAt < 6 * 60 * 60 * 1000) return;
+      lastCheckAt = Date.now();
+      try { renderUpdate(await updater.check()); }
+      catch (error) { renderUpdate({ status: 'error', error: error.message }); }
+    };
+    setTimeout(automaticCheck, 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) automaticCheck(); });
+  }
   const preferencesApi = window.letsTodo?.preferences;
   async function refreshPreferences() { if (!preferencesApi) return; const values = await preferencesApi.get(); $('notifications-setting').checked = values.notificationsEnabled !== false; $('sync-notifications-setting').checked = values.syncNotificationsEnabled !== false; $('tray-setting').checked = Boolean(values.minimizeToTray); if (window.letsTodo?.nativeTasks) { $('overdue-summary-setting').checked = values.overdueSummaryEnabled; $('android-exact-alarms').hidden = values.exactAlarms; $('android-notification-status').textContent = !values.notificationPermission ? 'Разрешите уведомления переключателем «Оповещения» или кнопкой проверки.' : values.exactAlarms ? 'Уведомления разрешены. Точные напоминания включены.' : 'Уведомления разрешены. Для напоминаний без задержки включите точные напоминания.'; } }
   async function savePreferences() { if (!preferencesApi) return; const values = await preferencesApi.set({ notificationsEnabled: $('notifications-setting').checked, minimizeToTray: $('tray-setting').checked }); $('notifications-setting').checked = values.notificationsEnabled; $('tray-setting').checked = values.minimizeToTray; }

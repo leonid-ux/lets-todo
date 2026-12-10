@@ -4,10 +4,19 @@
   const native = window.Capacitor.Plugins.DeviceSync;
   const privacy = window.Capacitor.Plugins.Privacy;
   const companion = window.Capacitor.Plugins.TaskCompanion;
+  const updater = window.Capacitor.Plugins.AppUpdater;
   window.letsTodo = {
     ...window.letsTodo,
     nativeTasks: Boolean(companion),
     companion,
+    getAppInfo: updater && (() => updater.getAppInfo()),
+    updater: updater && {
+      getState: () => updater.getState(),
+      check: () => updater.check(),
+      download: () => updater.download(),
+      install: () => updater.install(),
+      onStateChanged: callback => updater.addListener('stateChanged', callback),
+    },
     showNotification: payload => companion?.notifyActivity(payload),
     preferences: companion && {
       get: () => companion.getPreferences(),
