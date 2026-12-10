@@ -28,7 +28,7 @@ app.whenReady().then(async () => {
       const stored = () => JSON.parse(localStorage.getItem('lets-todo.tasks.v1') || '[]');
       assert($('task-draft-options').hidden, 'Initially collapsed');
       document.querySelector('#quick-add > .ui-button').click();
-      assert(!$('task-draft-options').hidden && !$('task-draft-description').hidden, 'Plus reveals all options and description');
+      assert(!$('task-draft-options').hidden && $('task-draft-description').hidden, 'Plus reveals options while keeping description hidden');
       assert(!$('quick-add-modal').classList.contains('is-open') && !stored().length, 'Expands inline without creating empty task');
       assert(document.querySelector('[data-draft-option="date"] [data-draft-label]').textContent === 'Дата' && document.querySelector('[data-draft-option="time"] [data-draft-label]').textContent === 'Время' && document.querySelector('[data-draft-option="repeat"] [data-draft-label]').textContent === 'Повтор', 'Compact empty labels');
       assert($('draft-property-editor').hidden, 'Property controls remain hidden until requested');

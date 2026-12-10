@@ -615,7 +615,7 @@
   const privacyModal = $('privacy-modal');
   const privacyContent = $('privacy-modal-content');
   let privacyMode = 'open';
-  const closePrivacyModal = () => { privacyModal.classList.remove('is-open'); privacyModal.setAttribute('aria-hidden', 'true'); if (hiddenUnlockPending && !privateUnlocked) { hiddenUnlockPending = false; showHiddenInToday = false; window.dispatchEvent(new CustomEvent('lets-todo:show-hidden-visibility', { detail: false })); renderToday(); } };
+  const closePrivacyModal = () => { const wasOpen = privacyModal.classList.contains('is-open'); privacyModal.classList.remove('is-open'); privacyModal.setAttribute('aria-hidden', 'true'); if (hiddenUnlockPending && !privateUnlocked) { hiddenUnlockPending = false; showHiddenInToday = false; window.dispatchEvent(new CustomEvent('lets-todo:show-hidden-visibility', { detail: false })); renderToday(); } if (wasOpen) window.dispatchEvent(new CustomEvent('lets-todo:privacy-closed')); };
   async function openPrivateEntries(allowWithoutPin = false) {
     const status = await window.letsTodo?.privacy?.get?.();
     if (!status?.hasPin) { if (allowWithoutPin) { privateUnlocked = true; renderAll(); } else openPrivacyModal('setup'); return; }
@@ -629,15 +629,16 @@
     if (mode === 'enable') $('privacy-pin')?.closest('label')?.remove();
     privacyModal.classList.add('is-open'); privacyModal.setAttribute('aria-hidden', 'false'); setTimeout(() => $('privacy-current-pin')?.focus() || $('privacy-pin')?.focus(), 30);
   }
-  async function verifyCurrent() { const result = await window.letsTodo?.privacy?.verify?.($('privacy-current-pin')?.value || $('privacy-pin').value); if (result?.ok) return true; $('privacy-error').textContent = result?.retryAfter ? `Слишком много попыток. Повторите через ${result.retryAfter} с.` : `Неверный PIN${result?.attemptsLeft ? `. Осталось попыток: ${result.attemptsLeft}` : ''}`; return false; }
+  async function verifyCurrent() { const result = await window.letsTodo?.privacy?.verify?.($('privacy-current-pin')?.value || $('privacy-pin').value); if (result?.ok) return true; window.letsTodo?.haptics?.feedback('error'); $('privacy-error').textContent = result?.retryAfter ? `Слишком много попыток. Повторите через ${result.retryAfter} с.` : `Неверный PIN${result?.attemptsLeft ? `. Осталось попыток: ${result.attemptsLeft}` : ''}`; return false; }
   privacyModal.addEventListener('click', event => { if (event.target === privacyModal || event.target.closest('[data-privacy-close]')) closePrivacyModal(); });
   privacyModal.addEventListener('submit', async event => {
     if (event.target.id !== 'privacy-form') return; event.preventDefault(); const pin = $('privacy-pin')?.value || '';
-    if (privacyMode === 'open') { if (await verifyCurrent()) { privateUnlocked = true; hiddenUnlockPending = false; closePrivacyModal(); renderAll(); } return; }
+    if (privacyMode === 'open') { if (await verifyCurrent()) { window.letsTodo?.haptics?.feedback('success'); privateUnlocked = true; hiddenUnlockPending = false; closePrivacyModal(); renderAll(); } return; }
     if ((privacyMode === 'change' || privacyMode === 'disable' || privacyMode === 'enable') && !(await verifyCurrent())) return;
-    if (privacyMode === 'disable' || privacyMode === 'enable') { await window.letsTodo?.privacy?.setEnabled?.(privacyMode === 'enable'); closePrivacyModal(); window.dispatchEvent(new CustomEvent('lets-todo:privacy-status-changed')); return; }
-    if (!/^\d{4,6}$/.test(pin) || pin !== $('privacy-pin-confirm').value) { $('privacy-error').textContent = 'Введите одинаковый PIN из 4–6 цифр.'; return; }
-    const result = await window.letsTodo?.privacy?.setPin?.(pin); if (!result?.ok) { $('privacy-error').textContent = result?.error || 'Не удалось сохранить PIN.'; return; }
+    if (privacyMode === 'disable' || privacyMode === 'enable') { await window.letsTodo?.privacy?.setEnabled?.(privacyMode === 'enable'); window.letsTodo?.haptics?.feedback('success'); closePrivacyModal(); window.dispatchEvent(new CustomEvent('lets-todo:privacy-status-changed')); return; }
+    if (!/^\d{4,6}$/.test(pin) || pin !== $('privacy-pin-confirm').value) { window.letsTodo?.haptics?.feedback('error'); $('privacy-error').textContent = 'Введите одинаковый PIN из 4–6 цифр.'; return; }
+    const result = await window.letsTodo?.privacy?.setPin?.(pin); if (!result?.ok) { window.letsTodo?.haptics?.feedback('error'); $('privacy-error').textContent = result?.error || 'Не удалось сохранить PIN.'; return; }
+    window.letsTodo?.haptics?.feedback('success');
     closePrivacyModal(); privateUnlocked = true; renderAll(); window.dispatchEvent(new CustomEvent('lets-todo:privacy-status-changed'));
   });
   const showPrivateEntries = async () => { showHiddenInToday = true; hiddenUnlockPending = true; await openPrivateEntries(true); if (privateUnlocked) hiddenUnlockPending = false; renderAll(); };

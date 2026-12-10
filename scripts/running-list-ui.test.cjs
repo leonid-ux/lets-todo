@@ -200,7 +200,9 @@ app.whenReady().then(async () => {
         const today = document.getElementById('task-go-today').getBoundingClientRect();
         assertRunning(cal.right <= today.left, 'Calendar before Today');
         assertRunning(getComputedStyle(document.getElementById('task-filter-button')).backgroundColor !== 'rgba(0, 0, 0, 0)', 'Filters have background');
-        assertRunning(Math.abs(document.querySelector('.task-view-switcher').getBoundingClientRect().left - document.querySelector('.task-view-toolbar').getBoundingClientRect().left) < 1, 'View switcher aligned left');
+        assertRunning(document.getElementById('task-filter-panel').contains(document.querySelector('.task-view-switcher')), 'View selector belongs to filters');
+        const filter = document.getElementById('task-filter-button').getBoundingClientRect();
+        assertRunning(filter.left >= today.right && Math.abs(filter.top - cal.top) < 3, 'Filter follows Today in calendar row');
         if (innerWidth < 500) { scroll.scrollLeft = scroll.scrollWidth; assertRunning(scroll.scrollLeft > 0, 'Table scrolls on mobile'); scroll.scrollLeft = 0; }
         return 'PASS: weekly table at ' + innerWidth + 'px';
       })()`));

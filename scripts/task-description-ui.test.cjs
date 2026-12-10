@@ -30,12 +30,12 @@ app.whenReady().then(async () => {
       const tab = options => title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true, ...options }));
       assert(input.hidden && tab(), 'Empty title keeps native Tab behavior');
       title.focus(); title.click(); title.textContent = 'Позвонить сегодня'; title.dispatchEvent(new Event('input', { bubbles: true }));
-      assert(tab({ shiftKey: true }) && !input.hidden, 'Focus reveals description; Shift Tab keeps normal navigation');
+      assert(tab({ shiftKey: true }) && input.hidden, 'Focus keeps description hidden; Shift Tab keeps normal navigation');
       assert(!tab() && !input.hidden && document.activeElement === input, 'Tab reveals and focuses description');
       input.value = 'Обсудить большой проект\\nПодготовить вопросы'; input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true }));
       assert(!JSON.parse(localStorage.getItem('lets-todo.tasks.v1') || '[]').length, 'Shift Enter does not submit');
-      return 'PASS: click reveals description, Tab navigation and Shift Enter does not submit';
+      return 'PASS: click keeps description hidden, explicit Tab navigation and Shift Enter does not submit';
     })()`));
     if (process.argv.includes('--screenshots')) {
       fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
@@ -53,7 +53,7 @@ app.whenReady().then(async () => {
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
       assert(tasks().length === 1 && tasks()[0].description.includes('Подготовить вопросы'), 'Enter creates task with multiline description');
       assert(tasks()[0].title === 'Позвонить' && tasks()[0].dueDate, 'Title date parsing preserved');
-      assert(!input.hidden && !input.value && document.activeElement.id === 'task-title', 'Composer clears and stays ready after creation');
+      assert(input.hidden && !input.value && document.activeElement.id === 'task-title', 'Composer clears and keeps description hidden after creation');
       const title = document.getElementById('task-title'); title.textContent = 'Следующая задача'; title.dispatchEvent(new Event('input', { bubbles: true }));
       document.getElementById('quick-add').requestSubmit();
       assert(tasks()[1].description === '', 'Description does not leak to next task');

@@ -108,6 +108,7 @@
     if (completed) window.letsTodoCompletionEffects?.task(task.id);
     const completedAt = completionDate ? new Date(`${completionDate}T12:00:00`).getTime() : Date.now();
     if (completed && task.recurrence) {
+      task.startedAt = null;
       const nextDueDate = toIsoDate(nextRepeatDate(completionDate ? { ...task, dueDate: completionDate } : task));
       if (completionDate) task.runningCompletions = [...(task.runningCompletions || []), { date: completionDate, at: completedAt, fromDate: task.dueDate, nextDueDate, reminderSentFor: task.reminderSentFor }];
       pendingRecurringCompletions.set(task.id, { dueDate: task.dueDate, nextDueDate, completedAt, reminderSentFor: task.reminderSentFor });
@@ -292,7 +293,7 @@
       $('habit-detail-page').hidden = true;
       modalPages.forEach(name => { $(`${name}-page`).hidden = name !== page; });
       workspaceDialog.setAttribute('aria-labelledby', `${page}-heading`);
-      workspaceDialog.classList.toggle('record-workspace', page === 'settings');
+      workspaceDialog.classList.add('record-workspace');
       const header = $(`${page}-page`).querySelector(':scope > header');
       header.classList.add('record-header');
       header.prepend($('workspace-dialog-close'));
@@ -312,7 +313,15 @@
   };
   $('workspace-dialog-close').addEventListener('click', () => workspaceDialog.close());
   workspaceDialog.addEventListener('click', event => { if (event.target !== workspaceDialog) return; const bounds = workspaceDialog.getBoundingClientRect(); if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) workspaceDialog.close(); });
-  window.addEventListener('lets-todo:privacy-configure', () => showPage('tasks'));
+  let privacyReturnPage = null;
+  window.addEventListener('lets-todo:privacy-configure', event => {
+    privacyReturnPage = document.documentElement.classList.contains('platform-android') && event.detail !== 'enter' && workspaceDialog.open ? modalPages.find(name => !$(`${name}-page`).hidden) : null;
+    showPage('tasks');
+  });
+  window.addEventListener('lets-todo:privacy-closed', () => {
+    const page = privacyReturnPage; privacyReturnPage = null;
+    if (page) showPage(page);
+  });
   window.letsTodoExports = {
     tasks: () => ({ exportedAt: new Date().toISOString(), profile: { name: profile.name, emoji: profile.emoji }, tasks }),
     statistics: () => ({ exportedAt: new Date().toISOString(), periods: Object.fromEntries(['week', 'month', 'all'].map(period => { const bounds = periodBounds(period); const habits = habitStatistics(bounds); return [period, { completedTasks: completedTaskCount(bounds), achievedHabitGoals: habits.reached, habitRegularityPercent: habits.percent, habits: habits.rows.map(row => ({ name: row.name, achievedDays: row.reached, eligibleDays: row.eligibleDays, percent: row.percent })), eventsTotal: eventCount(bounds) }]; })) }),
@@ -325,11 +334,11 @@
     $('task-filter-show-hidden').checked = hiddenFilterActive;
     const activeFilters = selectedTaskTags.size + (selectedTaskPriority ? 1 : 0) + (hiddenFilterActive ? 1 : 0);
     renderTaskFilterSummary(sourceTasks.length, visibleCount);
-    $('task-filter-button').classList.toggle('has-filters', Boolean(activeFilters));
+    $('task-filter-button').classList.toggle('has-filters', Boolean(activeFilters) || taskViewMode === 'running');
   }
   function renderTaskFilterSummary(totalCount, visibleCount) {
     const activeFilters = selectedTaskTags.size || selectedTaskPriority || showHiddenTasks;
-    $('task-filter-summary').textContent = activeFilters ? `Показано ${visibleCount} из ${totalCount}` : 'Выберите одну или несколько меток';
+    $('task-filter-summary').textContent = activeFilters ? `Показано ${visibleCount} из ${totalCount}` : `Вид списка: ${taskViewMode === 'running' ? 'Running list' : 'Список'}`;
   }
   const taskNavigationPeriod = () => taskCalendarVisible ? (taskCalendarMonth ? 'month' : 'week') : 'day';
   function renderTaskWeek(animate = false) {
@@ -466,7 +475,7 @@
     const priorityLabels = window.letsTodoTaskProperties.priorities;
     const priorityMeta = task.priority ? `<button type="button" class="priority-badge priority-badge--${escape(task.priority)}" ${editAttributes('priority')}>${icon('flag')} ${priorityLabels[task.priority]}</button>` : '';
     const tagMeta = (task.tags || []).map(tag => `<span class="task-tag">${icon('hash')}${escape(tag)}</span>`).join('');
-    const taskMeta = `${dateMeta}${dueMeta}${priorityMeta}${tagMeta}`;
+    const taskMeta = `${task.startedAt && !task.completed ? '<span class="task-started-state">В работе</span>' : ''}${dateMeta}${dueMeta}${priorityMeta}${tagMeta}`;
     const inlineSubtasks = subtasks.length ? `<div class="inline-subtasks">${subtasks.map(subtask => `<label class="inline-subtask ${subtask.completed ? 'is-completed' : ''}" data-subtask-id="${escape(subtask.id)}"><input class="subtask-check" type="checkbox" ${subtask.completed ? 'checked' : ''} aria-label="Выполнить подзадачу"><span>${escape(subtask.title)}</span></label>`).join('')}</div>` : '';
     return `<article class="task ${task.completed ? 'completed' : ''}" data-id="${escape(task.id)}" role="button" tabindex="0" title="Нажмите, чтобы открыть карточку">${renderTaskCheck(task)}<div class="task-body"><div class="task-heading"><div class="task-title">${renderTaskText(task.title)}</div>${renderTaskRecurrence(task)}${subtaskMeta}</div>${renderTaskDescription(task)}${inlineSubtasks}${taskMeta ? `<div class="task-meta task-schedule">${taskMeta}</div>` : ''}</div></article>`;
   }
@@ -987,7 +996,6 @@
     $('quick-add').classList.add('is-expanded');
     $('task-draft-options').hidden = false;
     renderDraftTags();
-    $('task-draft-description').hidden = false;
     composer.setAttribute('aria-expanded', 'true');
     $('draft-tag-suggestions').innerHTML = [...new Set(tasks.flatMap(task => task.tags || []))].sort((a, b) => a.localeCompare(b, 'ru')).map(tag => `<option value="#${escape(tag)}"></option>`).join('');
   };
@@ -1027,6 +1035,35 @@
   document.addEventListener('pointerdown', event => {
     if (draftEditorAnchor && !draftEditor.contains(event.target) && !draftEditorAnchor.contains(event.target)) closeDraftEditor();
   });
+  window.letsTodoNavigation = { back() {
+    const popovers = [...document.querySelectorAll(':popover-open')];
+    if (popovers.length) { popovers.at(-1).hidePopover(); return true; }
+    const dialog = [...document.querySelectorAll('dialog[open]')].filter(node => node !== workspaceDialog).at(-1);
+    if (dialog) {
+      // Respect each dialog's cancellation logic, including rejecting a pending pairing.
+      if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+      return true;
+    }
+    const privacyClose = document.querySelector('#privacy-modal.is-open [data-privacy-close]');
+    const editorClose = document.querySelector('#habit-editor-modal.is-open [data-editor-close]');
+    if (privacyClose || editorClose) { (privacyClose || editorClose).click(); return true; }
+    if (detailModal.classList.contains('is-open')) {
+      if ($('task-detail-tag-picker').open) $('task-detail-tag-picker').open = false;
+      else closeTaskDetail();
+      return true;
+    }
+    if (quickAddModal.classList.contains('is-open')) { closeQuickAdd(); return true; }
+    if (workspaceDialog.open) {
+      const back = workspaceDialog.querySelector('.app-page:not([hidden]) .back-link[data-page]');
+      if (back) back.click(); else workspaceDialog.close();
+      return true;
+    }
+    if (!$('habit-detail-page').hidden) { $('habit-detail-page').querySelector('.back-link').click(); return true; }
+    if (!$('task-filter-panel').hidden) { $('task-filter-button').click(); return true; }
+    const calendar = $('task-calendar-panel');
+    if (calendar && !calendar.hidden) { $('task-calendar-toggle').click(); return true; }
+    return false;
+  } };
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && draftEditorAnchor) { event.preventDefault(); event.stopImmediatePropagation(); closeDraftEditor(true); }
   }, true);
@@ -1131,6 +1168,8 @@
   const closeTaskDetail = () => { detailModal.classList.remove('is-open'); detailModal.setAttribute('aria-hidden', 'true'); detailTaskId = null; if (taskDetailFromArchive) { taskDetailFromArchive = false; showPage('archive'); } };
   const renderTaskDetail = () => {
     const task = tasks.find(item => item.id === detailTaskId); if (!task) return closeTaskDetail();
+    $('task-detail-start').hidden = task.completed || Boolean(task.archiveClearedAt);
+    $('task-detail-start').textContent = task.startedAt ? 'Приостановить задачу' : 'Начать задачу';
     const subtasks = task.subtasks || []; const done = subtasks.filter(item => item.completed).length;
     $('task-detail-name').innerHTML = renderTaskEditor(task.title);
     $('task-detail-description').value = taskDescription(task);
@@ -1172,6 +1211,10 @@
   $('task-detail-add-tag').addEventListener('click', addDetailTag);
   $('task-detail-new-tag').addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); addDetailTag(); } });
   $('task-detail-close').addEventListener('click', closeTaskDetail);
+  $('task-detail-start').addEventListener('click', () => {
+    const task = tasks.find(item => item.id === detailTaskId); if (!task || task.completed) return;
+    task.startedAt = task.startedAt ? null : Date.now(); save(); render(); renderTaskDetail();
+  });
   $('task-detail-delete').addEventListener('click', () => { const task = tasks.find(item => item.id === detailTaskId); if (!task || !confirm(`Удалить задачу «${task.title}»?`)) return; tasks = tasks.filter(item => item.id !== task.id); save(); render(); closeTaskDetail(); });
   detailModal.addEventListener('click', event => { if (event.target === detailModal) closeTaskDetail(); });
   pastePlainTextOnly($('task-detail-name'));
@@ -1269,6 +1312,7 @@
   window.addEventListener('lets-todo:archive-changed', render);
   window.addEventListener('lets-todo:undo-restored', () => { render(); if (detailTaskId) renderTaskDetail(); renderDraftTags(); renderQuickTags(); });
   const checkReminders = () => {
+    if (window.letsTodo?.nativeTasks) return;
     const now = Date.now(); let changed = false;
     tasks.forEach(task => {
       if (task.completed || !task.dueDate || !task.dueTime || !task.reminderMinutes) return;
@@ -1283,5 +1327,25 @@
   };
   setInterval(checkReminders, 30 * 1000);
   checkReminders();
+  window.letsTodoTaskBridge = {
+    snapshot: () => tasks.filter(task => !task.private).map(task => ({ id: String(task.id), title: task.title, dueDate: task.dueDate || null, dueTime: task.dueTime || null, reminderMinutes: task.reminderMinutes || 0, completed: Boolean(task.completed), completedAt: task.completedAt || 0, completionHistory: task.completionHistory || [], startedAt: task.startedAt || 0, archiveClearedAt: task.archiveClearedAt || 0 })),
+    applyWidgetActions(actions) {
+      const appliedKey = 'lets-todo.widget-actions.v1';
+      let applied; try { applied = JSON.parse(localStorage.getItem(appliedKey) || '[]'); } catch (_) { applied = []; }
+      const seen = new Set(applied);
+      for (const action of actions) {
+        if (seen.has(action.id)) continue;
+        const task = tasks.find(item => String(item.id) === action.taskId);
+        // A stale widget must not complete a newly rescheduled occurrence.
+        if (task && !task.completed && !task.private && !task.archiveClearedAt && (task.dueDate || null) === (action.dueDate || null)) completeTask(task, true);
+        seen.add(action.id);
+      }
+      localStorage.setItem(appliedKey, JSON.stringify([...seen].slice(-1000)));
+      if (detailTaskId) renderTaskDetail();
+      return actions.map(action => action.id);
+    },
+    add: () => openQuickAdd(),
+    open: id => { const task = tasks.find(item => String(item.id) === id && !item.private && !item.archiveClearedAt); if (task) openTaskDetail(task); },
+  };
   render();
 })();

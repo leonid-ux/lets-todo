@@ -26,6 +26,7 @@ jobs:
           body_path: RELEASE_NOTES.md
           generate_release_notes: true
           fail_on_unmatched_files: true
+          draft: true
           files: |
             build/*/*.exe
             build/*/*.blockmap

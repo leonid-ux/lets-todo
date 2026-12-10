@@ -1,5 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
+    <string name="task_widget_name">Lets Todo — задачи</string>
+    <string name="task_widget_description">Задачи на сегодня и просроченные. Отмечайте выполненное и добавляйте новые задачи.</string>
     <string name="app_name">Lets Todo</string>
     <string name="title_activity_main">Lets Todo</string>
     <string name="package_name">com.letstodo.app</string>

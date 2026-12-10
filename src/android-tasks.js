@@ -1,0 +1,29 @@
+(() => {
+  const native = window.letsTodo?.companion;
+  if (!native) return;
+  let busy = false, again = false, timer;
+  async function publish() {
+    if (busy) { again = true; return; }
+    busy = true;
+    try {
+      const { actions = [] } = await native.pending();
+      const ids = window.letsTodoTaskBridge.applyWidgetActions(actions);
+      await native.publish({ tasks: window.letsTodoTaskBridge.snapshot() });
+      if (ids.length) await native.acknowledge({ ids });
+    } catch (error) { console.error('Android task integration:', error.message); }
+    finally { busy = false; if (again) { again = false; schedule(); } }
+  }
+  function schedule() { clearTimeout(timer); timer = setTimeout(publish, 150); }
+  async function resume() {
+    await publish();
+    const { action, taskId } = await native.launchAction();
+    if (action === 'add') { window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'tasks' })); window.letsTodoTaskBridge.add(); }
+    if (action === 'tasks' || action === 'task') { window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'tasks' })); if (action === 'task') window.letsTodoTaskBridge.open(taskId); }
+  }
+  window.addEventListener('lets-todo:data-changed', schedule);
+  window.addEventListener('lets-todo:sync-finished', schedule);
+  native.addListener('resume', () => resume().catch(console.error));
+  native.addListener('tasksChanged', publish);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) resume().catch(console.error); });
+  resume().catch(console.error);
+})();

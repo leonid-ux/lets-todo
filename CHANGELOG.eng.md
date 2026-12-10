@@ -2,6 +2,30 @@
 
 The complete release history of Lets Todo, kept independently of installers and build folders.
 
+## 0.2.0
+
+### Android
+
+- First published Android version, with a mobile interface, app icon, and system bars matching the app theme.
+- Local synchronization with Windows using a six-digit code or QR, confirmation on both devices, and automatic session reconnection, without a cloud service.
+- Tasks, habits, events, timers, history, and profile sync approximately every five seconds while the Android app is open. Private entries, PIN, and preferences are excluded; background sync is not yet implemented.
+- Added PIN protection for private entries and persistent device pairing.
+- A home screen widget displays today's tasks, overdue tasks, and undated tasks, with actions to open, create, or complete a task.
+- Notifications offer Complete, Snooze for 15 minutes, and Open actions, plus an overdue summary, an in-progress task card, and an optional daily summary.
+- Separate notification preferences and action haptics that respect system settings.
+
+### Windows and shared interface
+
+- Notifications about task changes from another device can be disabled separately; the initial exchange of existing tasks does not generate notifications.
+- Improved mobile layouts, calendar, Running list, and on-screen keyboard handling.
+- Removed the unnecessary outline from quick entry; focusing the title no longer automatically reveals the description.
+
+### Installation
+
+- Windows: use Lets-Todo-Setup-0.2.0.exe or the built-in updater.
+- Android: use the signed release APK, Lets-Todo-0.2.0-android.apk, on Android 7.0 or later. APK updates are installed manually for now.
+- Switching from a debug APK requires reinstalling because the signing key differs. Before uninstalling, verify that shared data is up to date on the PC. Sync does not transfer private entries, PIN, or preferences; permissions, pairing, and the widget must be set up again.
+
 ## 0.1.9
 
 ### Updated screens

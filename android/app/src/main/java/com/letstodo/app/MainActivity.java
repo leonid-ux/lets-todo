@@ -1,5 +1,24 @@
 package com.letstodo.app;
 
 import com.getcapacitor.BridgeActivity;
+import android.os.Bundle;
+import androidx.activity.OnBackPressedCallback;
 
-public class MainActivity extends BridgeActivity {}
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(DeviceSyncPlugin.class);
+        registerPlugin(PrivacyPlugin.class);
+        registerPlugin(TaskCompanionPlugin.class);
+        super.onCreate(savedInstanceState);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (getBridge() == null || getBridge().getWebView() == null) return;
+                getBridge().getWebView().evaluateJavascript(
+                    "Boolean(window.letsTodoNavigation && window.letsTodoNavigation.back())",
+                    handled -> { if (!"true".equals(handled)) moveTaskToBack(true); else TaskHaptics.feedback(MainActivity.this, "light"); }
+                );
+            }
+        });
+    }
+}

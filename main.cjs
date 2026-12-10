@@ -188,11 +188,12 @@ ipcMain.on('quick-add-close', event => {
 ipcMain.handle('open-external', (_event, url) => /^https?:\/\//i.test(String(url)) ? shell.openExternal(url) : false);
 ipcMain.handle('show-notification', (_event, payload) => {
   if (!preferences.notificationsEnabled || !Notification.isSupported()) return false;
+  if (payload?.category === 'task-activity' && preferences.syncNotificationsEnabled === false) return false;
   new Notification({ title: String(payload?.title || 'Lets Todo'), body: String(payload?.body || ''), icon: appIcon }).show();
   return true;
 });
 ipcMain.handle('preferences-get', () => ({ ...preferences }));
-ipcMain.handle('preferences-set', (_event, next) => { preferences = { ...preferences, notificationsEnabled: next?.notificationsEnabled !== false, minimizeToTray: Boolean(next?.minimizeToTray) }; writePreferences(); applyTrayPreference(); return { ...preferences }; });
+ipcMain.handle('preferences-set', (_event, next) => { preferences = { ...preferences, notificationsEnabled: next?.notificationsEnabled ?? preferences.notificationsEnabled, minimizeToTray: next?.minimizeToTray ?? preferences.minimizeToTray, syncNotificationsEnabled: next?.syncNotificationsEnabled ?? preferences.syncNotificationsEnabled ?? true }; writePreferences(); applyTrayPreference(); return { ...preferences }; });
 const privacyStatus = () => ({ hasPin: Boolean(preferences.privacy?.hash && preferences.privacy?.salt), enabled: preferences.privacy?.enabled !== false });
 const validPin = pin => /^\d{4,6}$/.test(String(pin || ''));
 const pinHash = (pin, salt) => crypto.pbkdf2Sync(String(pin), salt, 120000, 32, 'sha256').toString('hex');

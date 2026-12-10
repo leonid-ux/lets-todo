@@ -5,7 +5,7 @@
 .ui-button--secondary { border-color: var(--color-border); background: var(--color-surface); color: var(--color-text); }
 .ui-button--secondary:hover { background: var(--color-surface-hover); }
 .ui-input { min-height: 40px; border: 1px solid var(--color-border); border-radius: var(--radius-md); outline: 0; padding: 0 var(--space-3); background: var(--color-surface); color: var(--color-text); font: inherit; }
-.ui-input:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-soft); }
+.ui-input:focus { border-color: var(--color-focus); box-shadow: 0 0 0 2px var(--color-focus-soft); }
 
 .icon { display: inline-block; width: 16px; height: 16px; flex: 0 0 auto; vertical-align: middle; pointer-events: none; }
 [data-icon] { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; pointer-events: none; }

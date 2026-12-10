@@ -11,4 +11,7 @@
   --color-time: #67b7ff; --color-time-soft: rgba(103, 183, 255, .13);
   --color-link: #bb8cff; --color-link-soft: rgba(187, 140, 255, .14);
   --shadow-sm: 0 10px 30px rgba(0,0,0,.28); --transition-fast: 140ms ease;
+  --color-selection: rgba(137, 147, 157, .24);
+  --color-focus: #89939d;
+  --color-focus-soft: rgba(137, 147, 157, .12);
 }

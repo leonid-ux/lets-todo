@@ -6,7 +6,9 @@
   };
   const metaKey = 'lets-todo.sync-meta.v1';
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback)); } catch (_) { return fallback; } };
-  const stable = value => JSON.stringify(value);
+  // Java and JavaScript serialize object keys in different orders.
+  const normalize = value => Array.isArray(value) ? value.map(normalize) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, normalize(value[key])])) : value;
+  const stable = value => JSON.stringify(normalize(value));
   const hash = async value => {
     const bytes = new TextEncoder().encode(stable(value));
     const digest = await crypto.subtle.digest('SHA-256', bytes);
@@ -24,7 +26,7 @@
     return Object.entries(value).filter(([habitId]) => !privateIds.has(String(habitId))).flatMap(([habitId, dates]) => Object.entries(dates || {}).map(([date, count]) => ({ id: `${habitId}|${date}`, value: { habitId, date, count } })));
   }
 
-  async function captureSnapshot() {
+  async function captureSnapshotImpl() {
     const meta = read(metaKey, { clock: 0, collections: {} });
     for (const name of Object.keys(keys)) {
       const previous = meta.collections[name] || {};
@@ -38,7 +40,7 @@
       meta.collections[name] = previous;
     }
     localStorage.setItem(metaKey, JSON.stringify(meta));
-    return { version: 1, deviceId, generatedAt: Date.now(), collections: meta.collections };
+    return { version: 1, deviceId, platform: api?.isClient ? 'Android' : 'Windows', generatedAt: Date.now(), collections: meta.collections };
   }
 
   function remoteWins(local, remote) {
@@ -63,26 +65,56 @@
     localStorage.setItem(keys[name], JSON.stringify(result));
   }
 
-  async function mergeSnapshot(snapshot) {
+  async function mergeSnapshotImpl(snapshot) {
     if (!snapshot || snapshot.version !== 1 || !snapshot.collections) throw new Error('Неподдерживаемый формат синхронизации');
+    // Capture edits made while a network request was in flight before applying its response.
+    await captureSnapshotImpl();
     const meta = read(metaKey, { clock: 0, collections: {} });
+    const peers = new Set(meta.taskNotificationPeers || []);
+    const notify = peers.has(snapshot.deviceId);
+    const changes = [];
     applying = true;
     try {
       for (const name of Object.keys(keys)) {
         const local = meta.collections[name] || {}; const remote = snapshot.collections[name] || {};
         for (const [id, record] of Object.entries(remote)) {
           if (!record?.revision?.deviceId || !Number.isFinite(Number(record.revision.counter))) continue;
-          if (remoteWins(local[id], record)) local[id] = { ...record, hash: record.deleted ? undefined : await hash(record.value) };
+          if (remoteWins(local[id], record)) {
+            const previous = local[id];
+            const itemHash = record.deleted ? undefined : await hash(record.value);
+            if (name === 'tasks' && notify && record.revision.deviceId !== deviceId && (!previous || previous.deleted !== record.deleted || previous.hash !== itemHash)) {
+              const before = previous?.deleted ? null : previous?.value;
+              const after = record.deleted ? null : record.value;
+              const meaningful = value => { if (!value) return null; const { reminderSentFor, ...rest } = value; return rest; };
+              if (!before?.private && !after?.private && stable(meaningful(before)) !== stable(meaningful(after))) {
+                const completedOccurrence = after?.completionHistory?.some(at => !(before?.completionHistory || []).includes(at));
+                const kind = !after || after.archiveClearedAt ? 'удалена' : !before || before.archiveClearedAt ? 'добавлена' : (!before.completed && after.completed) || completedOccurrence ? 'выполнена' : !before.startedAt && after.startedAt ? 'начата' : 'изменена';
+                changes.push({ kind, title: (after || before)?.title || 'Без названия', taskId: id });
+              }
+            }
+            local[id] = { ...record, hash: itemHash };
+          }
           meta.clock = Math.max(meta.clock, Number(record.revision.counter || 0));
         }
         meta.collections[name] = local; writeCollection(name, local);
       }
+      peers.add(snapshot.deviceId); meta.taskNotificationPeers = [...peers].slice(-50);
       localStorage.setItem(metaKey, JSON.stringify(meta));
       for (const key of Object.values(keys)) window.dispatchEvent(new StorageEvent('storage', { key, newValue: localStorage.getItem(key) }));
-      window.dispatchEvent(new CustomEvent('lets-todo:data-changed'));
+      window.dispatchEvent(new CustomEvent('lets-todo:data-changed', { detail: { source: 'sync' } }));
     } finally { applying = false; }
-    return captureSnapshot();
+    if (changes.length) {
+      const source = snapshot.platform === 'Windows' ? ' на компьютере' : snapshot.platform === 'Android' ? ' на телефоне' : '';
+      const payload = changes.length === 1 ? { title: `Задача ${changes[0].kind}${source}`, body: changes[0].title } : { title: `Изменения задач${source || ' на другом устройстве'}: ${changes.length}`, body: changes.slice(0, 5).map(change => `${change.kind}: ${change.title}`).join('\n') };
+      Promise.resolve(window.letsTodo?.showNotification?.({ ...payload, category: 'task-activity' })).catch(() => {});
+    }
+    return captureSnapshotImpl();
   }
+
+  let operation = Promise.resolve();
+  const serialize = fn => { const result = operation.then(fn); operation = result.catch(() => {}); return result; };
+  const captureSnapshot = () => serialize(captureSnapshotImpl);
+  const mergeSnapshot = snapshot => serialize(() => mergeSnapshotImpl(snapshot));
 
   function scheduleCapture() {
     if (applying) return; clearTimeout(captureTimer); captureTimer = setTimeout(() => captureSnapshot().catch(() => {}), 150);
@@ -97,4 +129,28 @@
     } catch (error) { api.respond(requestId, { type: 'sync.result', ok: false, error: error.message || 'Ошибка синхронизации' }); }
   });
   api?.getState().then(state => { deviceId = state?.deviceId || deviceId; scheduleCapture(); }).catch(() => {});
+
+  if (api?.isClient) {
+    let running = false;
+    const ready = api.getState().then(state => { deviceId = state.deviceId; });
+    async function synchronize() {
+      if (running || document.hidden) return;
+      running = true;
+      try {
+        await ready;
+        const state = await api.getState();
+        if (!state.devices?.length || state.pairing) return;
+        const response = await api.exchange(await captureSnapshot());
+        await mergeSnapshot(response.snapshot);
+        window.dispatchEvent(new CustomEvent('lets-todo:sync-finished'));
+      } catch (error) {
+        window.dispatchEvent(new CustomEvent('lets-todo:sync-error', { detail: error.message || 'Ошибка синхронизации' }));
+      } finally { running = false; }
+    }
+    setInterval(synchronize, 5000);
+    window.addEventListener('lets-todo:sync-request', synchronize);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) synchronize(); });
+    window.addEventListener('online', synchronize);
+    synchronize();
+  }
 })();

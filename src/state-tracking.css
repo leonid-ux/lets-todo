@@ -25,7 +25,7 @@
 .scale-clear:hover:not(:disabled) { background: var(--color-surface-hover); color: var(--color-text); }
 .scale-option:disabled, .scale-clear:disabled { opacity: .4; cursor: default; }
 .scale-option:disabled[aria-pressed="true"] { opacity: 1; }
-.scale-option:focus-visible, .scale-clear:focus-visible, .scale-level-row button:focus-visible, .scale-level-row input:focus-visible { outline: 2px solid var(--color-time); outline-offset: 3px; }
+.scale-option:focus-visible, .scale-clear:focus-visible, .scale-level-row button:focus-visible, .scale-level-row input:focus-visible { outline: 1.5px solid var(--color-focus); outline-offset: 3px; }
 .habit-row.habit-card.scale-row, #tasks-page .today-habits .habit-card.scale-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .habit-card.scale-row .habit-card-actions { grid-column: 1; grid-row: 2; min-width: 0; }
 .habit-card.scale-row .habit-status { color: var(--color-text-muted); }

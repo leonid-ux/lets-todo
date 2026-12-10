@@ -1,6 +1,15 @@
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+::selection { background: var(--color-selection); color: var(--color-text); text-shadow: none; }
+button, [role="button"], summary { -webkit-user-select: none; user-select: none; }
+:is(input, textarea, [contenteditable="true"]) { -webkit-user-select: text; user-select: text; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--color-bg); color: var(--color-text); font-family: var(--font-family); }
 body { overflow: hidden; }
+.platform-android .window-titlebar { display: none; }
+.platform-android .app-shell { height: 100dvh; }
+.sync-connect-form { display: grid; gap: var(--space-4); }
+.sync-connect-form label { display: grid; gap: var(--space-2); }
+.sync-connect-form input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-raised); color: var(--color-text); font: inherit; }
+.sync-connect-form summary { cursor: pointer; color: var(--color-text-muted); margin-bottom: var(--space-3); }
 button, input { font-family: inherit; }
 .window-titlebar { position: relative; z-index: 40; display: flex; align-items: center; justify-content: space-between; height: 38px; padding-left: var(--space-4); border-bottom: 1px solid var(--color-border-soft); background: var(--color-surface); color: var(--color-text-muted); -webkit-app-region: drag; user-select: none; }.window-brand { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--font-sm); font-weight: 650; }.window-brand-mark { width: 20px; height: 20px; border-radius: 6px; object-fit: cover; }.window-controls { display: flex; height: 100%; -webkit-app-region: no-drag; }.window-controls button { width: 46px; border: 0; background: transparent; color: var(--color-text-muted); font-size: 16px; cursor: pointer; }.window-controls button:hover { background: var(--color-surface-hover); color: var(--color-text); }.window-controls .window-close:hover { background: #c83e3e; color: #fff; }
 .app-shell { height: calc(100vh - 38px); max-width: 1040px; margin: 0 auto; padding: 54px 48px 72px; overflow: auto; }
@@ -407,6 +416,9 @@ html, body { --row-control-size: 24px; --row-gap: var(--space-2); background: va
 .task-filter-empty, .task-filter-summary { margin: 0; color: var(--color-text-subtle); font-size: var(--font-xs); }
 
 #tasks-page .today-habits { margin: 0 0 var(--space-6); border: 0; border-radius: 0; padding: 0; background: transparent; }
+#tasks-page .today-habits.collapsed { margin-bottom: var(--space-1); }
+#tasks-page .today-habits.collapsed .habits-toolbar { margin-bottom: 0; }
+#tasks-page .today-habits.collapsed + .task-list > .section-label:first-child { margin-top: 0; }
 #tasks-page .today-habits .section-toggle { min-height: 28px; margin-bottom: var(--space-3); color: var(--color-text-muted); font-size: var(--font-xs); font-weight: 500; line-height: 18px; }
 #tasks-page .today-habits #today-habit-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-3); border: 0; padding: 0; }
 #tasks-page .today-habits .text-link { margin: 8px 0 0; font-size: var(--font-xs); }
@@ -644,7 +656,6 @@ html, body { --row-control-size: 24px; --row-gap: var(--space-2); background: va
 #tasks-page .task-date-header .page-header-actions .task-icon-button, #tasks-page .task-date-header .task-privacy-controls button, #tasks-page .task-date-header .profile-badge { width: 36px; height: 36px; flex-basis: 36px; }
 #tasks-page .task-date-header .profile-badge { font-size: 22px; }
 .task-header-controls { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.task-header-trailing { display: flex; flex: 0 0 auto; align-items: center; gap: var(--space-2); min-width: 0; margin-left: auto; }
 .task-date-actions { display: flex; flex: 0 1 420px; align-items: center; gap: var(--space-2); width: 100%; min-width: 0; }
 .task-date-actions > #task-calendar-toggle { width: 36px; height: 36px; flex: 0 0 36px; }
 #tasks-page .task-header-controls .task-filter-button { width: 36px; height: 36px; flex: 0 0 36px; }
@@ -679,7 +690,6 @@ html, body { --row-control-size: 24px; --row-gap: var(--space-2); background: va
 .task-calendar-body { padding-bottom: 4px; }
 .task-calendar-body.is-animating { overflow: clip; }
 .task-week-calendar.is-animating { overflow: clip; }
-.task-view-toolbar { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-start; gap: var(--space-3); margin: 0; }
 #task-calendar-toggle[aria-expanded="true"] { background: var(--color-surface-hover); color: var(--color-accent); }
 .task-view-switcher { display: flex; gap: 2px; border-radius: var(--radius-pill); padding: 3px; background: var(--color-surface-raised); }
 .task-view-switcher button { min-height: 30px; border: 0; border-radius: var(--radius-pill); padding: 0 12px; background: transparent; color: var(--color-text-muted); font: inherit; font-size: var(--font-xs); cursor: pointer; }
@@ -1014,3 +1024,61 @@ body .record-page { position: fixed; z-index: 30; inset: var(--record-top) 0 0; 
 .record-header > .record-back:hover { background: var(--color-surface-hover); }
 .record-header > .record-back:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 .record-back .icon { width: 16px; height: 16px; }
+
+/* The pairing card must fit its dialog, including both action buttons. */
+.pair-request-dialog { width: min(600px, calc(100vw - 32px)); max-width: 600px; overflow-x: hidden; }
+.pair-request-dialog .due-dialog-card { width: 100%; min-width: 0; }
+.pair-request-dialog p { overflow-wrap: anywhere; }
+.pair-request-dialog footer { flex-wrap: wrap; }
+.pair-request-dialog footer .ui-button { max-width: 100%; white-space: normal; }
+
+/* Android has no desktop titlebar; all full-screen surfaces start at the top. */
+.platform-android body { --record-top: 0px; }
+.platform-android .window-titlebar { display: none !important; }
+.workspace-dialog.record-workspace {
+  --workspace-gutter: max(var(--record-gutter), calc((100vw - var(--record-width)) / 2));
+  position: fixed;
+  inset: var(--record-top) 0 0;
+  width: 100%;
+  height: calc(100dvh - var(--record-top));
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--color-bg);
+}
+.workspace-dialog.record-workspace::backdrop { background: var(--color-bg); backdrop-filter: none; }
+.workspace-dialog.record-workspace > .app-page { padding: 0 var(--workspace-gutter) 32px; }
+.workspace-dialog.record-workspace .app-page > .page-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: 0 calc(-1 * var(--workspace-gutter));
+  padding: 24px var(--workspace-gutter);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+.task-date-actions { flex: 1 1 420px; }
+.task-filter-panel .task-view-switcher { justify-self: start; max-width: 100%; }
+#tasks-page #date-label { margin-top: 2px; }
+.task-started-state { color: var(--color-success); font-size: var(--font-xs); }
+.settings-toggle-row[hidden] { display: none; }
+.settings-time-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 64px; border-bottom: 1px solid var(--color-border-soft); }
+.settings-time-row[hidden] { display: none; }
+.settings-time-row input { width: 130px; min-height: 40px; color-scheme: dark; }
+/* A quiet shared press state replaces the WebView's blue tap overlay. */
+:is(button, a, [role="button"]):not(:disabled):active { filter: brightness(.94); }
+#task-list .task:active { background-color: var(--color-surface); }
+/* Pointer taps should not leave a browser focus ring; keyboard focus stays visible. */
+:is(button, a, [role="button"], summary):focus:not(:focus-visible) { outline: none; }
+:root :is(button, a, input, select, textarea, summary, [tabindex], [contenteditable="true"]):focus-visible { outline: 1.5px solid var(--color-focus); outline-offset: 3px; }
+:root :is(.task-composer, .task-draft-description, .task-description-field textarea):focus-visible { outline: none; box-shadow: none; }
+#tasks-page .task-date-header { align-items: start; }
+#tasks-page .task-date-header .page-header-actions { align-self: start; }
+@media (max-width: 680px) {
+  .workspace-dialog.record-workspace .app-page > .page-header { padding-block: 16px; }
+}

@@ -1,4 +1,8 @@
 node_modules/
+.release-secrets/
+*.jks
+*.keystore
+*.p12
 release/
 build/
 dist/
