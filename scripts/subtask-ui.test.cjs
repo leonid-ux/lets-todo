@@ -61,7 +61,7 @@ app.whenReady().then(async () => {
     assert.ok(parseFloat(appearance.bottom) > 0 && parseFloat(appearance.bottom) <= 1);
     assert.equal(appearance.underline !== 'rgba(0, 0, 0, 0)', appearance.focusStyle);
     assert.equal(appearance.outline, 'none');
-    assert.equal(appearance.rowOutline, 'solid');
+    assert.equal(appearance.rowOutline, 'none');
     assert.equal(appearance.sectionOutline, 'none');
     assert.equal(appearance.shadow, 'none');
     assert.equal(appearance.hasButton, false);
@@ -100,6 +100,8 @@ app.whenReady().then(async () => {
     await run(() => document.documentElement.classList.add('platform-android'));
 
     const inline = '#task-list [data-subtask-id="a"]';
+    await click(inline + ' .subtask-text');
+    assert.equal(await count('#task-list .inline-record-editor'), 0, 'Subtask titles are editable only on the task detail page');
     win.webContents.debugger.attach();
     try {
       const moveMouse = async selector => {
@@ -237,18 +239,31 @@ app.whenReady().then(async () => {
     await run(() => {
       document.getElementById('habit-name').value = 'Вечерняя прогулка';
       document.getElementById('habit-editor-description').value = 'Взять воду';
-      document.getElementById('habit-editor-subtasks').value = ['Собрать вещи', 'Надеть кроссовки'].join(String.fromCharCode(10));
       document.getElementById('habit-editor-form').requestSubmit();
     });
     const habitId = await run(() => JSON.parse(localStorage.getItem('lets-todo.habits.v1')).find(entry => entry.id !== 'old').id);
     const habitCard = `[data-entry-id="${habitId}"]`;
     const open = habitCard + ' [data-open-entry]';
-    assert.equal(await text(habitCard + ' .subtask-status'), '2');
     await click(open);
+    assert.equal(await count('#habit-subtask-list input'), 0, 'A newly created habit starts without subtasks');
+    await run(() => {
+      const form = document.getElementById('habit-subtask-form');
+      for (const title of ['Собрать вещи', 'Надеть кроссовки']) {
+        form.elements.title.value = title;
+        form.requestSubmit();
+      }
+    });
     assert.equal(await count('#habit-subtask-list input'), 2);
     assert.equal(await run(() => document.getElementById('habit-detail-description').value), 'Взять воду');
     assert.equal(await text('#habit-detail-checklist .subtask-section-header h2'), 'Подзадачи');
     assert.equal(await text('#habit-detail-checklist .subtask-section-header strong'), '2');
+    assert.ok(await run(() => {
+      const label = document.querySelector('#habit-subtasks-toggle .section-toggle-label');
+      const count = document.querySelector('#habit-detail-checklist .section-toggle-count');
+      const row = getComputedStyle(document.querySelector('#habit-subtask-list .subtask-row'));
+      return label.querySelector('.section-toggle-arrow') && getComputedStyle(label).fontSize === getComputedStyle(count).fontSize
+        && count.getBoundingClientRect().left > label.getBoundingClientRect().right && row.paddingInlineStart === '8px';
+    }));
     await click('#habit-subtasks-toggle');
     assert.ok(await run(() => document.getElementById('habit-subtasks-body').hidden
       && !document.getElementById('habit-detail-description').closest('label').hidden

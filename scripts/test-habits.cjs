@@ -54,6 +54,23 @@ app.whenReady().then(async () => {
       setDate('2026-11-30');
       assert(row('legacy-single').classList.contains('habit-single'), 'Legacy single habit');
       assert(!row('legacy-count').classList.contains('habit-single'), 'Legacy counted habit');
+      const firstHabit = row('legacy-single');
+      const nextHabit = row('legacy-count');
+      const habitPadding = getComputedStyle(firstHabit);
+      assert(habitPadding.paddingTop === habitPadding.paddingBottom && habitPadding.paddingTop === habitPadding.paddingRight, 'Habit cards retain their top, bottom and right padding');
+      const cardBounds = firstHabit.getBoundingClientRect();
+      const iconBounds = firstHabit.querySelector('.habit-entry-icon').getBoundingClientRect();
+      assert(Math.abs(iconBounds.left - cardBounds.left - (iconBounds.top - cardBounds.top)) < 1, 'Habit icon is inset equally from the left and top of the hover surface');
+      const divider = getComputedStyle(nextHabit, '::before');
+      assert(getComputedStyle(firstHabit, '::before').content === 'none' && divider.content !== 'none', 'There is a divider only between habit rows');
+      assert(divider.backgroundColor === 'rgba(240, 244, 249, 0.04)', 'The divider is faint');
+      assert(Math.abs(nextHabit.getBoundingClientRect().top + parseFloat(divider.top) - firstHabit.getBoundingClientRect().bottom - 4) < 1, 'Four pixels above the divider');
+      assert(Math.abs(-parseFloat(divider.top) - parseFloat(divider.height) - 4) < 1, 'Four pixels below the divider');
+      const title = nextHabit.querySelector('.habit-name').getBoundingClientRect();
+      assert(Math.abs(nextHabit.getBoundingClientRect().left + parseFloat(divider.left) - title.left) < 1, 'The divider starts at the text');
+      const caption = nextHabit.querySelector('.habit-card-caption').getBoundingClientRect();
+      assert(Math.abs(caption.top - title.bottom + 2) < 1, 'The caption sits two pixels closer to the title');
+      assert(getComputedStyle($('#add-habit-entry'), '::before').content === 'none', 'Add habit has an icon without a filled shape');
       change('legacy-single', 1);
       assert(row('legacy-single').textContent.includes('Цель достигнута'), 'Single completion status');
       assert($('#today-habits-summary').textContent === '1/2', 'Daily summary');
@@ -73,13 +90,14 @@ app.whenReady().then(async () => {
       assert(row('legacy-count').textContent.includes('0/3'), 'Daily progress isolated');
       setDate('2026-11-30');
       row('legacy-count').querySelector('[data-open-entry]').click();
-      assert($('#habit-detail-completion').textContent.includes('Выполнено'), 'Detail completion status');
+      assert($('.habit-detail-progress').textContent === '3/3', 'Detail completion status');
       const detailBounds = $('#habit-detail-page').getBoundingClientRect();
       assert(Math.abs(detailBounds.left) <= 1 && Math.abs(detailBounds.top - 38) <= 1 && Math.abs(detailBounds.right - innerWidth) <= 1 && Math.abs(detailBounds.bottom - innerHeight) <= 1, 'Habit detail fills work area');
 
       $('#habit-detail-minus').click();
-      assert(JSON.parse(localStorage.getItem('lets-todo.habit-history.v1'))['legacy-count']['2026-11-30'] === 2, 'Detail decrement');
+      assert(JSON.parse(localStorage.getItem('lets-todo.habit-history.v1'))['legacy-count']['2026-11-30'] === 2 && $('.habit-detail-progress').textContent === '2/3', 'Detail decrement');
       $('#habit-detail-plus').click();
+      $('#habit-detail-menu-toggle').click();
       $('#edit-habit-entry').click();
       assert($('[name="habit-goal-mode"]:checked').value === 'count', 'Edit legacy counter');
       assert($('#habit-goal').value === '3', 'Edit restores goal');
@@ -89,6 +107,20 @@ app.whenReady().then(async () => {
       const create = (name, mode, goal) => {
         $('#add-habit-entry').click();
         $('#habit-name').value = name;
+        const appearance = $('#habit-editor-form .habit-icon-edit');
+        assert(appearance.querySelector('.icon--habit-dot'), 'New entries preview the default dot');
+        assert(!$('#habit-editor-subtasks'), 'Subtasks are added after opening the saved entry');
+        if (mode === 'count') {
+          const before = localStorage.getItem('lets-todo.habits.v1');
+          appearance.click();
+          assert($('#habit-property-popover').matches(':popover-open'), 'The header uses the detail appearance picker');
+          $('[data-habit-color="#3aa8ff"]').click();
+          $('[data-habit-icon="habit-water"]').click();
+          assert(appearance.querySelector('.icon--habit-water') && $('#habit-editor-modal').style.getPropertyValue('--habit-theme-color') === '#3aa8ff', 'Color and icon update the draft preview');
+          assert(localStorage.getItem('lets-todo.habits.v1') === before, 'Draft appearance has not saved yet');
+          document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+          assert(!$('#habit-property-popover').matches(':popover-open') && document.activeElement === appearance, 'Escape closes only the picker and returns focus to the icon');
+        }
         $('[name="habit-goal-mode"][value="' + mode + '"]').click();
         assert($('#habit-goal').disabled === (mode === 'single'), 'Goal input enabled only for count');
         if (goal !== undefined) $('#habit-goal').value = goal;
@@ -107,6 +139,7 @@ app.whenReady().then(async () => {
       document.querySelector('[data-page="tasks"]').click();
       const counted = create('Вода', 'count', 4);
       assert(counted.goalMode === 'count' && counted.goal === 4, 'Save counted mode');
+      assert(counted.color === '#3aa8ff' && counted.icon === 'habit-water', 'Saving also stores the selected color and icon');
       change(counted.id, 1);
       $('#add-habit-entry').click();
       $('[name="habit-goal-mode"][value="count"]').click();
@@ -143,7 +176,7 @@ app.whenReady().then(async () => {
       $('[data-habit-color="#718dff"]').click();
       $('[data-habit-icon="habit-water"]').click();
       assert(entry('Вода').color === '#718dff' && entry('Вода').icon === 'habit-water' && popover.matches(':popover-open'), 'Color and icon save independently while the palette stays open');
-      $('[data-close-habit-property]').click();
+      assert(window.letsTodoNavigation.back() && !popover.matches(':popover-open'), 'Back closes the context menu');
       open('goal');
       popover.querySelector('[name="amount"]').value = '6';
       popover.querySelector('form').requestSubmit();
@@ -181,16 +214,31 @@ app.whenReady().then(async () => {
         const sheet = document.querySelector('#habit-editor-form');
         if (sheet.scrollWidth > sheet.clientWidth) throw new Error('Editor overflow at ${width}px');
         const screen = document.querySelector('#habit-editor-modal').getBoundingClientRect();
-        if (screen.left !== 0 || screen.right !== innerWidth || screen.top !== 38 || screen.bottom !== innerHeight) throw new Error('Habit editor is not fullscreen');
+        const recordTop = parseFloat(getComputedStyle(document.body).getPropertyValue('--record-top'));
+        if (Math.abs(screen.left) > 1 || Math.abs(screen.right - innerWidth) > 1 || Math.abs(screen.top - recordTop) > 1 || Math.abs(screen.bottom - innerHeight) > 1) throw new Error('Habit editor is not fullscreen');
         if (Math.abs(sheet.getBoundingClientRect().width - sheet.closest('.record-screen').clientWidth) > 1 || getComputedStyle(sheet).borderRadius !== '0px') throw new Error('Habit panel has floating card geometry');
+        const types = [...sheet.querySelectorAll('[data-entry-type]')];
+        if (types.length !== 4 || new Set(types.map(button => button.getBoundingClientRect().top)).size !== 1) throw new Error('Record types must stay in one row');
+        if (types.some(button => { const name = button.querySelector('span'); return name.offsetHeight > Math.ceil(parseFloat(getComputedStyle(name).lineHeight)); })) throw new Error('Record type labels must fit without wrapping');
+        const save = sheet.querySelector('.habit-editor-save').getBoundingClientRect();
+        if (save.height < 38 || save.height > 44 || save.top < screen.top || save.bottom > screen.bottom + 1) throw new Error('Save must stay visible at the standard height');
+        const editorTitle = sheet.querySelector('.habit-editor-title').getBoundingClientRect();
+        const caption = sheet.querySelector('#habit-editor-description').getBoundingClientRect();
+        if (caption.top < editorTitle.bottom || caption.bottom > types[0].getBoundingClientRect().top) throw new Error('Caption must follow the title before the settings');
+        sheet.querySelector('.habit-icon-edit').click();
+        const appearance = document.querySelector('#habit-property-popover');
+        const popup = appearance.getBoundingClientRect();
+        if (!appearance.matches(':popover-open') || popup.left < 0 || popup.right > innerWidth + 1 || popup.top < 0 || popup.bottom > innerHeight + 1) throw new Error('Appearance picker overflows the screen');
+        if (!window.letsTodoNavigation.back() || appearance.matches(':popover-open') || !sheet.closest('.record-screen').classList.contains('is-open')) throw new Error('Back must close only the appearance picker');
 
         const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         const checkBack = header => {
           const back = header.querySelector('.record-back');
           const bounds = back.getBoundingClientRect();
-          const title = header.querySelector('h1, h2').getBoundingClientRect();
+          const title = (header.querySelector('.habit-editor-title') || header.querySelector('h1, h2')).getBoundingClientRect();
           if (bounds.left < 0 || bounds.right > innerWidth || bounds.bottom > title.top + 1 || Math.abs(bounds.left - title.left) > 1 || back.textContent.trim() !== 'Назад') throw new Error('Back button must occupy its own row above the heading without overflowing');
           if (getComputedStyle(back).backgroundColor === 'rgba(0, 0, 0, 0)') throw new Error('Back button needs a visible background');
+          if (parseFloat(getComputedStyle(back).borderRadius) < bounds.height / 2) throw new Error('Back button is not rounded');
         };
         checkBack(sheet.querySelector('header'));
         esc();
@@ -200,6 +248,44 @@ app.whenReady().then(async () => {
         checkBack(detail.querySelector('header'));
         const actions = detail.querySelector('.habit-detail-header-actions').getBoundingClientRect();
         if (detail.scrollWidth > detail.clientWidth || actions.right > innerWidth || actions.left < 0) throw new Error('Habit header actions overflow');
+        const title = document.querySelector('#habit-detail-title');
+        const geometry = () => {
+          const text = title.querySelector('button.habit-inline-name:not([hidden]), .inline-record-editor');
+          const style = getComputedStyle(text);
+          const bounds = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height]; };
+          return [bounds(text), bounds(title.querySelector('.habit-icon-edit')), bounds(document.querySelector('#habit-detail-date-label')),
+            style.fontSize, style.fontWeight, style.lineHeight, style.letterSpacing, style.padding, style.borderWidth];
+        };
+        const checkInlineTitle = () => {
+          const before = geometry();
+          title.querySelector('.habit-inline-name').click();
+          const editor = title.querySelector('.inline-record-editor');
+          const after = geometry();
+          if (!editor || JSON.stringify(after) !== JSON.stringify(before)) {
+            throw new Error('Habit title shifts when entering edit mode at ${width}px ' + JSON.stringify({ before, after, value: editor?.value, clientWidth: editor?.clientWidth, scrollWidth: editor?.scrollWidth }));
+          }
+          editor.blur();
+          if (editor.isConnected) editor.dispatchEvent(new FocusEvent('blur'));
+          if (JSON.stringify(geometry()) !== JSON.stringify(before)) throw new Error('Habit title shifts when leaving edit mode at ${width}px');
+        };
+        checkInlineTitle();
+        if (${width} === 320) {
+          const setTitle = value => {
+            title.querySelector('.habit-inline-name').click();
+            const editor = title.querySelector('.inline-record-editor');
+            editor.value = value;
+            editor.dispatchEvent(new Event('input'));
+            editor.blur();
+            if (editor.isConnected) editor.dispatchEvent(new FocusEvent('blur'));
+          };
+          const originalTitle = title.querySelector('.habit-inline-name').textContent;
+          setTitle('Длинное название привычки с переносом строки в мобильной версии');
+          const multiline = geometry();
+          if (multiline[0][3] + 1 < 2 * parseFloat(multiline[5])) throw new Error('The title should wrap at ${width}px');
+          checkInlineTitle();
+          setTitle(originalTitle);
+        }
+        document.querySelector('#habit-detail-menu-toggle').click();
         document.querySelector('#edit-habit-entry').click();
         esc();
         if (document.querySelector('#habit-editor-modal').classList.contains('is-open') || detail.hidden) throw new Error('Escape must close only the nested editor');

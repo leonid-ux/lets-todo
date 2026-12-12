@@ -331,6 +331,49 @@
     $('stats-events-total').textContent = eventCount(bounds);
     $('stats-habit-list').innerHTML = habits.rows.length ? habits.rows.map(row => `<div class="habit-stat-row"><div class="habit-stat-heading"><span class="habit-dot" style="--habit-color:${escape(row.color)}"></span><span>${escape(row.name)}</span><strong>${row.percent}%</strong></div><div class="habit-progress"><span style="width:${row.percent}%;--habit-color:${escape(row.color)}"></span></div></div>`).join('') : '<div class="stats-empty">Нет данных о привычках за выбранный период</div>';
   }
+  function renderProfileBadge() {
+    const avatar = $('profile-badge-emoji');
+    const emoji = profile.emoji || '🙂';
+    if (avatar.dataset.emoji === emoji) return;
+    avatar.dataset.emoji = emoji;
+    const output = avatar.getContext('2d');
+    const sample = document.createElement('canvas');
+    sample.width = avatar.width * 2;
+    sample.height = avatar.height * 2;
+    const context = sample.getContext('2d', { willReadFrequently: true });
+    if (!output || !context) return;
+    const style = getComputedStyle(avatar);
+    context.font = `${parseFloat(style.fontSize) * 2}px ${style.fontFamily}`;
+    context.fillStyle = style.color;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(emoji, sample.width / 2, sample.height / 2, sample.width);
+
+    // Platform emoji fonts can leave unequal margins around the visible glyph.
+    const { data } = context.getImageData(0, 0, sample.width, sample.height);
+    let left = sample.width;
+    let top = sample.height;
+    let right = 0;
+    let bottom = 0;
+    for (let y = 0; y < sample.height; y++) {
+      for (let x = 0; x < sample.width; x++) {
+        if (data[(y * sample.width + x) * 4 + 3] < 8) continue;
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+    }
+    output.clearRect(0, 0, avatar.width, avatar.height);
+    if (left > right) return;
+    const width = right - left + 1;
+    const height = bottom - top + 1;
+    const scale = Math.min(1, (avatar.width - 4) / width, (avatar.height - 4) / height);
+    const drawWidth = width * scale;
+    const drawHeight = height * scale;
+    output.drawImage(sample, left, top, width, height, (avatar.width - drawWidth) / 2, (avatar.height - drawHeight) / 2, drawWidth, drawHeight);
+  }
+
   function renderProfile() {
     const bounds = periodBounds('month');
     $('profile-name').textContent = profile.name || 'Мой профиль';
@@ -816,7 +859,6 @@
       return matchesTag && matchesPriority;
     };
     const todayKey = today();
-    renderDayOverview(availableTasks, todayKey);
     const running = taskViewMode === 'running' && !managedTagFilter;
     const taskList = $('task-list');
     $('tasks-page').classList.toggle('is-running-list', running);
@@ -825,7 +867,7 @@
     document.querySelectorAll('[data-task-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.taskView === (running ? 'running' : 'list'))));
     renderArchive();
     renderQuickTaskList([...active].sort(compareCompletionOrder));
-    $('profile-badge-emoji').textContent = profile.emoji || '🙂';
+    renderProfileBadge();
     renderHomeAtmosphere();
     $('open-profile').setAttribute('aria-label', `Открыть профиль: ${profile.name || 'Мой профиль'}`);
     $('open-profile').title = profile.name || 'Мой профиль';
@@ -847,26 +889,6 @@
       renderDayTaskList(availableTasks, active, todayKey, matchesTaskFilters);
     }
     window.letsTodoCompletionEffects?.refresh();
-  }
-
-  function renderDayOverview(availableTasks, todayKey) {
-    let total = 0;
-    let pending = 0;
-    for (const task of availableTasks) {
-      const date = task.dueDate || (task.completed && runningDate(task.completedAt)) || todayKey;
-      const planned = date === selectedTaskDate;
-      if (planned || (task.recurrence && runningCompletions(task).some(record => (record.fromDate || record.date) === selectedTaskDate))) total++;
-      if (planned && !task.completed) pending++;
-    }
-    const pendingWord = { one: 'не выполнена', few: 'не выполнены', many: 'не выполнено' }[taskPlural.select(pending)];
-    for (const [id, label] of [
-      ['day-overview-intro', selectedTaskDate === todayKey ? 'Сегодня у тебя' : 'На этот день'],
-      ['day-overview-tasks', `${total} ${taskWord(total)}`],
-      ['day-overview-pending', `${pending} ${pendingWord}`],
-    ]) {
-      const element = $(id);
-      if (element.textContent !== label) element.textContent = label;
-    }
   }
 
   function renderDayTaskList(availableTasks, active, todayKey, matchesTaskFilters) {
@@ -1361,7 +1383,6 @@
     draftEditorAnchor = button;
     if (field === 'time') renderDraftReminders();
     const headings = { date: 'Дата', time: 'Время', repeat: 'Повтор', priority: 'Приоритет', tags: 'Теги', subtasks: 'Подзадачи' };
-    $('draft-property-heading').textContent = headings[field];
     draftEditor.setAttribute('aria-label', headings[field]);
     draftEditor.querySelectorAll('[data-draft-editor-field]').forEach(group => { group.hidden = group.dataset.draftEditorField !== field; });
     draftEditor.hidden = false;
@@ -1372,7 +1393,7 @@
     draftEditor.style.top = `${Math.max(8, rect.top - draftEditor.offsetHeight - 8)}px`;
     draftEditor.querySelector('[data-draft-editor-field]:not([hidden]) input, [data-draft-editor-field]:not([hidden]) select, [data-draft-editor-field]:not([hidden]) textarea')?.focus();
   });
-  draftEditor.querySelectorAll('[data-draft-editor-close], [data-draft-editor-apply]').forEach(button => button.addEventListener('click', () => closeDraftEditor(true)));
+  draftEditor.querySelector('[data-draft-editor-apply]').addEventListener('click', () => closeDraftEditor(true));
   document.addEventListener('pointerdown', event => {
     if (draftEditorAnchor && !draftEditor.contains(event.target) && !draftEditorAnchor.contains(event.target)) closeDraftEditor();
   });
@@ -1383,6 +1404,7 @@
       const top = popovers.at(-1);
       if (top.id === 'task-property-popover') taskPropertyPopover.close(true);
       else if (top === taskFilterPanel) backFromTaskFilters();
+      else if (top === detailTagPicker) closeTaskDetailSection();
       else top.hidePopover();
       return true;
     }
@@ -1647,9 +1669,10 @@
   const detailScheduleToggle = $('task-detail-schedule-toggle');
   const detailPriority = $('task-detail-priority');
   const detailTagToggle = $('task-detail-tag-toggle');
+  const detailTagPicker = $('task-detail-tag-picker');
   const detailPanels = [
     { trigger: detailScheduleToggle, panel: $('task-detail-schedule') },
-    { trigger: detailTagToggle, panel: $('task-detail-tag-picker') },
+    { trigger: detailTagToggle, panel: detailTagPicker },
   ];
   const subtaskInput = $('subtask-title');
   const taskChecklist = taskSubtasks.composer($('task-detail-checklist'), subtask => {
@@ -1667,10 +1690,7 @@
   });
   for (const id of ['task-list', 'archive-list']) {
     const lookup = row => findTaskSubtask(row.closest('[data-id]')?.dataset.id, row);
-    taskSubtasks.editRows($(id), lookup, (row, value) => {
-      const item = lookup(row);
-      if (item) { item.title = value; save(); }
-    });
+    taskSubtasks.enableRowCopy($(id), lookup);
   }
   const isDetailTaskCompleted = task => Boolean(task.completed || pendingRecurringCompletions.has(task.id));
   const renderDetailTags = tags => {
@@ -1706,9 +1726,31 @@
       taskPropertyPopover.openChoices(select, trigger);
     });
   }
+  const positionTagPicker = () => {
+    const anchor = detailTagToggle.getBoundingClientRect();
+    const below = anchor.bottom + 8;
+    detailTagPicker.style.left = `${Math.max(8, Math.min(anchor.left, innerWidth - detailTagPicker.offsetWidth - 8))}px`;
+    detailTagPicker.style.top = `${Math.max(8, below + detailTagPicker.offsetHeight <= innerHeight - 8 ? below : anchor.top - detailTagPicker.offsetHeight - 8)}px`;
+  };
+  detailTagPicker.addEventListener('toggle', () => {
+    if (detailTagPicker.matches(':popover-open')) return;
+    detailTagPicker.hidden = true;
+    detailTagToggle.setAttribute('aria-expanded', 'false');
+  });
+  window.addEventListener('lets-todo:popover-open', event => { if (event.detail !== detailTagPicker && detailTagPicker.matches(':popover-open')) showDetailPanel(null); });
+  window.addEventListener('resize', () => { if (detailTagPicker.matches(':popover-open')) positionTagPicker(); });
+  detailModal.addEventListener('scroll', () => { if (detailTagPicker.matches(':popover-open')) positionTagPicker(); }, { passive: true });
   const showDetailPanel = activeTrigger => {
     for (const { trigger, panel } of detailPanels) {
       const open = trigger === activeTrigger;
+      if (panel === detailTagPicker) {
+        if (open && !panel.matches(':popover-open')) {
+          window.dispatchEvent(new CustomEvent('lets-todo:popover-open', { detail: panel }));
+          panel.hidden = false;
+          panel.showPopover();
+          positionTagPicker();
+        } else if (!open && panel.matches(':popover-open')) panel.hidePopover();
+      }
       panel.hidden = !open;
       trigger.setAttribute('aria-expanded', String(open));
     }
@@ -1726,7 +1768,7 @@
     return true;
   };
   let taskDetailFromArchive = false;
-  const closeTaskDetail = () => { if (detailModal.contains(document.activeElement)) document.activeElement.blur(); taskChecklist.reset(); taskPropertyPopover.close(); taskSubtasks.hideEditNotice(); detailModal.classList.remove('is-open'); detailModal.setAttribute('aria-hidden', 'true'); detailTaskId = null; if (taskDetailFromArchive) { taskDetailFromArchive = false; showPage('archive'); } };
+  const closeTaskDetail = () => { if (detailModal.contains(document.activeElement)) document.activeElement.blur(); taskChecklist.reset(); taskPropertyPopover.close(); showDetailPanel(null); taskSubtasks.hideEditNotice(); detailModal.classList.remove('is-open'); detailModal.setAttribute('aria-hidden', 'true'); detailTaskId = null; if (taskDetailFromArchive) { taskDetailFromArchive = false; showPage('archive'); } };
   function updateTaskCompletion(task) {
     const completed = isDetailTaskCompleted(task);
     $('task-detail-pause').hidden = completed || Boolean(task.archiveClearedAt) || !task.startedAt;
@@ -1825,7 +1867,47 @@
     detailMenu.querySelector('summary').focus({ preventScroll: true });
     task.startedAt = null; save(); renderTaskDetail();
   });
-  $('task-detail-delete').addEventListener('click', () => { const task = tasks.find(item => item.id === detailTaskId); if (!task || !confirm(`Удалить задачу «${task.title}»?`)) return; tasks = tasks.filter(item => item.id !== task.id); save(); closeTaskDetail(); });
+  const recordDeleteDialog = $('record-delete-dialog');
+  let pendingDeletion;
+  window.letsTodoConfirmRecordDeletion = ({ title, description, onConfirm, returnFocus }) => {
+    if (recordDeleteDialog.open) return;
+    pendingDeletion = { onConfirm, returnFocus };
+    $('record-delete-heading').textContent = title;
+    $('record-delete-description').textContent = description;
+    recordDeleteDialog.showModal();
+  };
+  const finishRecordDeletion = confirmed => {
+    const request = pendingDeletion;
+    pendingDeletion = null;
+    recordDeleteDialog.close();
+    if (confirmed) request?.onConfirm();
+    else request?.returnFocus?.focus({ preventScroll: true });
+  };
+  recordDeleteDialog.querySelector('form').addEventListener('submit', event => {
+    event.preventDefault();
+    finishRecordDeletion(event.submitter?.value === 'delete');
+  });
+  recordDeleteDialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    finishRecordDeletion(false);
+  });
+  function confirmTaskDeletion(task, returnFocus) {
+    window.letsTodoConfirmRecordDeletion({
+      title: 'Удалить задачу?', description: task.title, returnFocus,
+      onConfirm() {
+        if (!tasks.some(item => item.id === task.id)) return;
+        tasks = tasks.filter(item => item.id !== task.id);
+        save();
+        if (detailTaskId === task.id) closeTaskDetail();
+      },
+    });
+  }
+  $('task-detail-delete').addEventListener('click', () => {
+    const task = tasks.find(item => item.id === detailTaskId);
+    if (!task) return;
+    detailMenu.open = false;
+    confirmTaskDeletion(task, detailMenu.querySelector('summary'));
+  });
   detailComplete.addEventListener('click', () => {
     const task = tasks.find(item => item.id === detailTaskId);
     if (!task) return;
@@ -1915,7 +1997,7 @@
   });
   onTaskList('click', event => { const row = event.target.closest('[data-id]'); if (!row || event.target.closest('.task-check, .subtask-check, [data-subtask-id], [data-action], [data-task-subtasks-toggle], a')) return; const task = tasks.find(t => t.id === row.dataset.id); if (task) openTaskDetail(task); });
   onTaskList('keydown', event => { if (event.defaultPrevented || (event.key !== 'Enter' && event.key !== ' ')) return; const row = event.target.closest('[data-id]'); if (!row || event.target.closest('button, input, textarea, a, [data-subtask-edit]')) return; event.preventDefault(); const task = tasks.find(t => t.id === row.dataset.id); if (task) openTaskDetail(task); });
-  onTaskList('click', event => { const anchor = event.target.closest('[data-action]'), action = anchor?.dataset.action, row = event.target.closest('[data-id]'); if (!action || !row) return; const task = tasks.find(t => t.id === row.dataset.id); if (!task) return; if (['date', 'time', 'priority', 'tag'].includes(action)) taskPropertyPopover.open(task, action, anchor); if (action === 'delete' && confirm(`Удалить задачу «${task.title}»?`)) { tasks = tasks.filter(t => t.id !== task.id); save(); } });
+  onTaskList('click', event => { const anchor = event.target.closest('[data-action]'), action = anchor?.dataset.action, row = event.target.closest('[data-id]'); if (!action || !row) return; const task = tasks.find(t => t.id === row.dataset.id); if (!task) return; if (['date', 'time', 'priority', 'tag'].includes(action)) taskPropertyPopover.open(task, action, anchor); if (action === 'delete') confirmTaskDeletion(task, anchor); });
   const quickAddModal = $('quick-add-modal');
   const openQuickAdd = (date = document.body.classList.contains('quick-window') ? '' : today()) => {
     $('quick-task-tag-picker').open = false;
@@ -1941,8 +2023,9 @@
   });
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+    if (detailTagPicker.matches(':popover-open')) { event.preventDefault(); closeTaskDetailSection(); return; }
     // Native dialogs and menus consume Escape before the surrounding screen.
-    if (document.querySelector('#profile-editor-dialog[open], #update-dialog[open], #pair-request-dialog[open], .composer-token-menu:popover-open, .habit-detail-menu:popover-open')) return;
+    if (document.querySelector('#profile-editor-dialog[open], #update-dialog[open], #pair-request-dialog[open], #record-delete-dialog[open], .composer-token-menu:popover-open, .habit-detail-menu:popover-open, #habit-property-popover:popover-open')) return;
     const privacyClose = document.querySelector('#privacy-modal.is-open [data-privacy-close]');
     const editorClose = document.querySelector('#habit-editor-modal.is-open [data-editor-close]');
     if (privacyClose || editorClose) { event.preventDefault(); event.stopImmediatePropagation(); (privacyClose || editorClose).click(); return; }

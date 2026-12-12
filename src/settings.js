@@ -150,12 +150,25 @@
       catch (error) { actionError = error.message || 'Не удалось открыть камеру. Используйте код подключения.'; await refresh(); }
     });
   }
-  function finishTransfer(error = '') {
+  let syncNoticeTimer;
+  function showSyncNotice(message) {
+    const notice = $('sync-notice');
+    const surface = document.querySelector('#workspace-dialog[open]') || document.body;
+    if (notice.parentElement !== surface) surface.append(notice);
+    notice.hidden = false;
+    if (notice.textContent !== message) notice.textContent = message;
+    window.letsTodoSubtasks?.positionNotice(notice);
+    clearTimeout(syncNoticeTimer);
+    syncNoticeTimer = setTimeout(() => { notice.hidden = true; }, 3500);
+  }
+  function finishTransfer(error = '', changesSent = false) {
+    const requested = Boolean(transferTimer);
     clearTimeout(transferTimer);
     transferTimer = null;
     transferError = error;
     if (!error) lastTransfer = Date.now();
     renderTransfer();
+    if (requested || changesSent) showSyncNotice(error || 'Синхронизация завершена');
     if (isClient) refresh();
   }
   $('sync-now').addEventListener('click', () => {
@@ -163,10 +176,14 @@
     transferError = '';
     transferTimer = setTimeout(() => finishTransfer('Устройство не ответило. Откройте Lets Todo на обоих устройствах и проверьте Wi-Fi.'), 15000);
     renderTransfer();
+    showSyncNotice('Синхронизация…');
     window.dispatchEvent(new CustomEvent('lets-todo:sync-request'));
   });
-  window.addEventListener('lets-todo:sync-finished', () => finishTransfer());
+  window.addEventListener('lets-todo:sync-finished', event => finishTransfer('', event.detail?.changesSent));
   window.addEventListener('lets-todo:sync-error', event => finishTransfer(event.detail));
+  window.addEventListener('lets-todo:data-changed', event => {
+    if (event.detail?.source === 'sync') showSyncNotice('Синхронизация завершена');
+  });
   api?.onStateChanged(next => { state = next; render(); });
   api?.onPairingRequest(showPairingRequest);
   const updater = window.letsTodo?.updater;

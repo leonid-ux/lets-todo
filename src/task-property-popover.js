@@ -76,7 +76,7 @@
       active = state;
       const label = state.label || labels[field];
       menu.setAttribute('aria-label', label);
-      menu.innerHTML = `<header><strong>${escape(label)}</strong><button type="button" data-property-close aria-label="Закрыть">${icon('x')}</button></header><div data-property-content></div>`;
+      menu.innerHTML = '<div data-property-content></div>';
       const content = menu.querySelector('[data-property-content]');
       if (field === 'date') {
         active.month = new Date(`${active.date || active.fallbackDate || dateKey(new Date())}T12:00:00`);
@@ -94,7 +94,7 @@
       menu.hidden = false;
       menu.showPopover();
       position();
-      (menu.querySelector('input[type="search"], input[type="time"], [aria-pressed="true"]') || menu.querySelector('[aria-current="date"]') || menu.querySelector('[data-date-value], input') || menu.querySelector('[data-property-close]')).focus({ preventScroll: true });
+      (menu.querySelector('input[type="search"], input[type="time"], [aria-pressed="true"]') || menu.querySelector('[aria-current="date"]') || menu.querySelector('[data-date-value], input, button'))?.focus({ preventScroll: true });
     };
     const open = (task, field, anchor) => openMenu({
       task, field, anchor, date: task.dueDate,
@@ -112,7 +112,6 @@
     menu.addEventListener('click', event => {
       const button = event.target.closest('button');
       if (!button || !active) return;
-      if (button.hasAttribute('data-property-close')) return close(true);
       if (button.hasAttribute('data-property-clear')) return commit(null);
       if (button.dataset.month) {
         active.month.setMonth(active.month.getMonth() + Number(button.dataset.month));

@@ -170,8 +170,8 @@
       // A local edit can land while Web Crypto is hashing a snapshot.
       if (!storageMatches(raw)) continue;
       applying = true;
+      const changedKeys = [];
       try {
-        const changedKeys = [];
         for (const [name, value] of collections) {
           const key = keys[name];
           if (writeIfChanged(key, value, raw[key])) changedKeys.push(key);
@@ -185,7 +185,10 @@
         const payload = changes.length === 1 ? { title: `Задача ${changes[0].kind}${source}`, body: changes[0].title } : { title: `Изменения задач${source || ' на другом устройстве'}: ${changes.length}`, body: changes.slice(0, 5).map(change => `${change.kind}: ${change.title}`).join('\n') };
         Promise.resolve(window.letsTodo?.showNotification?.({ ...payload, category: 'task-activity' })).catch(() => {});
       }
-      return collections.size ? captureSnapshotImpl() : snapshotFrom(meta);
+      return {
+        snapshot: collections.size ? await captureSnapshotImpl() : snapshotFrom(meta),
+        changed: changedKeys.length > 0,
+      };
     }
     throw new Error('Данные меняются во время синхронизации. Повторите попытку.');
   }
@@ -204,9 +207,15 @@
     try {
       if (message.type === 'sync.pull') return api.respond(requestId, { type: 'sync.result', ok: true, snapshot: await captureSnapshot() });
       if (message.type === 'sync.push') {
-        const snapshot = await mergeSnapshot(message.snapshot);
-        const replied = await api.respond(requestId, { type: 'sync.result', ok: true, snapshot });
-        if (replied !== false) window.dispatchEvent(new CustomEvent('lets-todo:sync-finished'));
+        const { snapshot, changed } = await mergeSnapshot(message.snapshot);
+        const changesSent = collectionNames.some(name => Object.entries(snapshot.collections[name]).some(([id, record]) => {
+          const known = message.snapshot.collections[name]?.[id];
+          return record.revision?.deviceId === snapshot.deviceId &&
+            (!known || known.hash !== record.hash || Boolean(known.deleted) !== Boolean(record.deleted)) &&
+            remoteWins(known, record);
+        }));
+        const replied = await api.respond(requestId, { type: 'sync.result', ok: true, snapshot: { ...snapshot, peerAppliedChanges: changed } });
+        if (replied !== false) window.dispatchEvent(new CustomEvent('lets-todo:sync-finished', { detail: { changesSent } }));
         return;
       }
       return api.respond(requestId, { type: 'sync.result', ok: false, error: 'Неизвестная команда синхронизации' });
@@ -221,6 +230,16 @@
   }
   if (api?.isClient) {
     let running = false;
+    let lastSentRevision = 0;
+    function latestLocalRevision(snapshot) {
+      let revision = 0;
+      for (const collection of Object.values(snapshot.collections)) {
+        for (const record of Object.values(collection)) {
+          if (record.revision?.deviceId === snapshot.deviceId) revision = Math.max(revision, record.revision.counter);
+        }
+      }
+      return revision;
+    }
     async function synchronize() {
       if (running || document.hidden) return;
       running = true;
@@ -228,9 +247,13 @@
         const state = await api.getState();
         deviceId = state?.deviceId || deviceId;
         if (!state.devices?.length || state.pairing) return;
-        const response = await api.exchange(await captureSnapshot());
+        const snapshot = await captureSnapshot();
+        const response = await api.exchange(snapshot);
         await mergeSnapshot(response.snapshot);
-        window.dispatchEvent(new CustomEvent('lets-todo:sync-finished'));
+        const revision = latestLocalRevision(snapshot);
+        const changesSent = response.snapshot.peerAppliedChanges ?? (revision > lastSentRevision);
+        lastSentRevision = Math.max(lastSentRevision, revision);
+        window.dispatchEvent(new CustomEvent('lets-todo:sync-finished', { detail: { changesSent } }));
       } catch (error) {
         window.dispatchEvent(new CustomEvent('lets-todo:sync-error', { detail: error.message || 'Ошибка синхронизации' }));
       } finally { running = false; }

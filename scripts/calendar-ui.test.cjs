@@ -29,14 +29,10 @@ app.whenReady().then(async () => {
       };
       const tasks = [
         { id: 'calendar-task', title: 'Проверить календарь', dueDate: '2026-12-15', completed: false, inputParsed: true, tags: [], subtasks: [] },
-        { id: 'periodic-task', title: 'Проверить повторы', dueDate: '2026-12-17', recurrence: { type: 'daily' }, inputParsed: true,
-          completionHistory: [Date.now()], runningCompletions: [{ at: Date.now(), date: '2026-12-15', fromDate: '2026-12-15' }] },
         { id: 'private-task', title: 'Личная задача', dueDate: '2026-12-15', private: true, inputParsed: true },
       ];
       localStorage.setItem('lets-todo.tasks.v1', JSON.stringify(tasks));
       window.dispatchEvent(new StorageEvent('storage', { key: 'lets-todo.tasks.v1', newValue: JSON.stringify(tasks) }));
-      localStorage.setItem('lets-todo.habits.v1', JSON.stringify([{ id: 'planned-habit', name: 'Чтение', type: 'habit', createdAt: '2026-12-01', goal: 1 }]));
-      window.dispatchEvent(new StorageEvent('storage', { key: 'lets-todo.habits.v1' }));
       document.getElementById('task-go-today').click();
       window.calendarAssert = (value, message) => { if (!value) throw new Error(message); };
       window.calendarWait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -66,20 +62,15 @@ app.whenReady().then(async () => {
       const todayButton = document.getElementById('task-go-today');
       const selectedDate = () => document.querySelector('#task-week-days .selected').dataset.taskDate;
       const background = (selector, pseudo) => getComputedStyle(document.querySelector(selector), pseudo).backgroundColor;
-      const overview = () => [...document.querySelectorAll('.day-overview [id]')].map(element => element.textContent).join(' · ');
-      calendarAssert(overview() === 'Сегодня у тебя · 1 привычка · 2 задачи · 1 не выполнена', 'The overview includes a completed recurrence and omits locked tasks');
       calendarAssert(!document.querySelector('#task-list [data-id="private-task"]'), 'The day list omits locked tasks');
       calendarAssert(!document.querySelector('#quick-task-list [data-quick-task-id="private-task"]'), 'Quick add omits locked tasks');
-      const overviewStyle = getComputedStyle(document.querySelector('.day-overview'));
-      calendarAssert(overviewStyle.justifyContent === 'center' && overviewStyle.textAlign === 'center', 'The overview centers its text and badges');
       const buttonBackground = background('#open-profile');
       next.click();
       calendarAssert(selectedDate() === '2026-12-16' && next.title === 'Следующий день', 'Hidden calendar advances one day');
-      calendarAssert(overview() === 'На этот день · 1 привычка · 0 задач · 0 не выполнено', 'The overview follows the selected day');
       calendarAssert(document.getElementById('task-week-label').textContent === '16 декабря', 'Hidden calendar labels the selected day');
       calendarAssert(todayButton.getAttribute('aria-pressed') === 'false' && !todayButton.disabled, 'Today is unselected on other dates');
       await Promise.all(todayButton.getAnimations().map(animation => animation.finished));
-      calendarAssert(['.task-view-switcher', '#task-go-today', '#open-private-entries'].every(selector => background(selector) === buttonBackground), 'Inactive header controls share a background');
+      calendarAssert(['.task-view-switcher', '#task-go-today'].every(selector => background(selector) === buttonBackground), 'Inactive date controls share a background');
       const alphaPixel = document.createElement('canvas').getContext('2d');
       const alpha = color => {
         alphaPixel.clearRect(0, 0, 1, 1);
@@ -88,6 +79,7 @@ app.whenReady().then(async () => {
         return alphaPixel.getImageData(0, 0, 1, 1).data[3];
       };
       calendarAssert(['.task-day-navigation', '#task-calendar-toggle'].every(selector => alpha(background(selector)) < alpha(buttonBackground)), 'The calendar controls let more of the backdrop through');
+      calendarAssert(alpha(background('#open-private-entries')) > alpha(buttonBackground), 'The privacy switch is easier to distinguish from the backdrop');
       calendarAssert(background('#task-filter-button') !== 'rgba(0, 0, 0, 0)', 'Filter has its own filled surface');
       previous.click();
       calendarAssert(selectedDate() === '2026-12-15', 'Hidden calendar goes back one day');
@@ -122,7 +114,6 @@ app.whenReady().then(async () => {
       const monthPicker = document.getElementById('task-property-popover');
       dateSlider.click();
       calendarAssert(panel.hidden && monthPicker.matches(':popover-open') && monthPicker.querySelectorAll('[data-date-value]').length === 42, 'The date opens a month picker without expanding the week');
-      calendarAssert(background('.day-overview') === background('#task-property-popover'), 'The overview uses the calendar surface');
       calendarAssert(dateSlider.getAttribute('aria-expanded') === 'true' && document.activeElement.dataset.dateValue === '2026-12-15', 'The current selection has focus in the month picker');
       monthPicker.querySelector('[data-month="1"]').click();
       monthPicker.querySelector('[data-date-value="2027-01-03"]').click();

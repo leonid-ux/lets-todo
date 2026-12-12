@@ -34,7 +34,22 @@ app.whenReady().then(async () => {
       console.log(await run(`${helpers}
         const calendar = $('task-calendar-toggle').getBoundingClientRect(), today = $('task-go-today').getBoundingClientRect(), filter = $('task-filter-button').getBoundingClientRect();
         assert(Math.abs(calendar.top - filter.top) < 3 && filter.left >= today.right, 'Filters should follow Today in the calendar row at ${width}px');
+        assert(calendar.height === today.height && filter.height === calendar.height, 'Calendar, Today and filters have equal height');
         assert(filter.right <= innerWidth, 'Calendar row overflows');
+        const account = document.querySelector('.task-date-header .page-header-actions').getBoundingClientRect();
+        const greeting = document.querySelector('.task-date-title').getBoundingClientRect();
+        const header = document.querySelector('.task-date-header').getBoundingClientRect();
+        assert(account.bottom <= greeting.top && Math.abs(account.right - header.right) < 1 && Math.abs(greeting.left - header.left) < 1, 'Privacy switch and profile are above the greeting at the right edge');
+        const avatar = $('profile-badge-emoji').getBoundingClientRect();
+        const avatarControl = $('open-profile').getBoundingClientRect();
+        assert(avatar.width === 36 && avatar.height === 36 && avatar.left > avatarControl.left && avatar.right < avatarControl.right, 'Avatar fits inside the control');
+        assert(Math.abs(avatar.left + avatar.right - avatarControl.left - avatarControl.right) < 1
+          && Math.abs(avatar.top + avatar.bottom - avatarControl.top - avatarControl.bottom) < 1, 'Avatar is centered in its circle');
+        assert(Math.abs($('open-private-entries').getBoundingClientRect().top - account.top) < 1, 'Privacy switch aligns with the top of the account row');
+        const avatarStyle = getComputedStyle($('open-profile'));
+        assert(avatarControl.width === 50 && avatarControl.height === 50 && avatarStyle.borderRadius === '50%' && avatarStyle.overflow === 'hidden', 'Avatar sits inside a 50px circle without overflow');
+        assert(!document.querySelector('.day-overview'), 'The day summary is absent');
+        assert(getComputedStyle($('home-light')).top === '0px', 'Gradient reaches the top of the viewport');
         assert($('task-filter-panel').contains(document.querySelector('[data-task-view]')), 'View selector must live in filters');
         $('task-filter-button').click(); document.querySelector('[data-task-view="running"]').click();
         assert(!$('running-list').hidden && $('task-list').hidden, 'Running mode cannot be selected through filters');
@@ -48,6 +63,28 @@ app.whenReady().then(async () => {
         return 'PASS: unified filter controls and fullscreen profile at ${width}px';`));
     }
     win.setContentSize(390, 850);
+    console.log(await run(`${helpers}
+      for (const emoji of ['🦊', '🎯', '🚀']) {
+        $('open-profile').click(); $('edit-profile').click();
+        document.querySelector('[data-profile-emoji="' + emoji + '"]').click();
+        const form = $('profile-editor-form');
+        form.requestSubmit(form.querySelector('[value="save"]'));
+        window.letsTodoNavigation.back();
+        const canvas = $('profile-badge-emoji');
+        const { width, height } = canvas;
+        assert(canvas.dataset.emoji === emoji, 'Saving a profile repaints the header avatar');
+        const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
+        const columns = [], rows = [];
+        for (let i = 0; i < width * height; i++) {
+          if (data[i * 4 + 3] < 8) continue;
+          columns.push(i % width);
+          rows.push(Math.floor(i / width));
+        }
+        assert(columns.length > 100, 'The emoji is visible');
+        assert(Math.abs(Math.min(...columns) + Math.max(...columns) + 1 - width) <= 2, 'The visible emoji is centered horizontally');
+        assert(Math.abs(Math.min(...rows) + Math.max(...rows) + 1 - height) <= 2, 'The visible emoji is centered vertically');
+      }
+      return 'PASS: visible pixels of fox, target and rocket avatars are centered';`));
     console.log(await run(`${helpers}
       document.documentElement.classList.add('platform-android'); navigate('profile'); $('open-settings').click(); await frame();
       assert(getComputedStyle(document.querySelector('.window-titlebar')).display === 'none', 'Desktop titlebar visible on Android');

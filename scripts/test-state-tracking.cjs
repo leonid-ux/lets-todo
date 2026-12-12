@@ -31,6 +31,7 @@ app.whenReady().then(async () => {
     window.stateHistory = () => JSON.parse(localStorage.getItem('lets-todo.habit-history.v1') || '{}')[state().id] || {};
     window.row = () => $('[data-entry-id="' + state().id + '"]');
     window.select = index => row().querySelectorAll('[data-state-level]')[index].click();
+    window.editState = () => { $('#habit-detail-menu-toggle').click(); $('#edit-habit-entry').click(); };
     window.input = (node, value) => { node.value = value; node.dispatchEvent(new Event('input', { bubbles: true })); };
   `;
   try {
@@ -38,7 +39,7 @@ app.whenReady().then(async () => {
     console.log(await run(`(() => {
       ${helpers}
       $('#add-habit-entry').click(); $('button[data-entry-type="scale"]').click();
-      assert($('#habit-editor-heading').textContent === 'Состояние', 'State creation tab');
+      assert($('#habit-editor-heading').textContent === 'Новая запись' && $('[data-entry-type="scale"]').getAttribute('aria-pressed') === 'true', 'The state type is selected in New entry');
       assert($('#habit-goal').disabled && $('#habit-goal-mode-field').hidden, 'No daily goal');
       $('#habit-name').value = 'Энергия';
       input($('[data-level-name]'), '   ');
@@ -65,16 +66,19 @@ app.whenReady().then(async () => {
       assert(state().levels[1].id === movedId, 'Stable level IDs');
       assert($('#today-habits-summary').textContent === '0/0', 'State excluded from habit completion');
       assert(row().textContent.includes('Состояние не указано'), 'No implicit default level');
+      assert(row().querySelectorAll('[data-state-level]').length === state().levels.length, 'Only the state buttons are shown');
       select(0);
       assert(stateHistory()[key(0)].name === 'Нет энергии', 'Lowest level is a real entry');
       const button = row().querySelectorAll('[data-state-level]')[1]; button.focus(); button.click();
       assert(stateHistory()[key(0)].name === 'Высокая энергия' && Object.keys(stateHistory()).length === 1, 'Replace single daily value');
       assert(document.activeElement === button, 'Retain focus after quick selection');
       button.click();
-      assert(Object.keys(stateHistory()).length === 1, 'Repeated selection is idempotent');
+      assert(Object.keys(stateHistory()).length === 0 && button.getAttribute('aria-pressed') === 'false', 'Selecting the same level again clears it');
+      assert(document.activeElement === button, 'Retain focus after clearing');
+      button.click();
       chooseDate(-1); select(0);
       assert(Object.keys(stateHistory()).length === 2 && stateHistory()[key(0)].name === 'Высокая энергия', 'Dates isolated');
-      row().querySelector('[data-state-level=""]').click();
+      select(0);
       assert(!stateHistory()[key(-1)] && stateHistory()[key(0)], 'Clear only selected day');
       select(0); chooseDate(1);
       assert([...row().querySelectorAll('[data-state-level]')].every(button => button.disabled), 'Cannot record future state');
@@ -91,14 +95,19 @@ app.whenReady().then(async () => {
       assert([...document.querySelectorAll('[data-state-days]')].reduce((sum, node) => sum + Number(node.dataset.stateDays), 0) === 2, 'All-time distribution');
       $('[data-activity-date="' + key(-1) + '"]').click();
       assert($('#habit-detail-date-label').textContent && $('.scale-detail-value').textContent === 'Нет энергии', 'Calendar selects historical state');
-      $('.scale-completion [data-state-level="' + state().levels[1].id + '"]').click();
+      const historicalButton = '.scale-completion [data-state-level="' + state().levels[1].id + '"]';
+      $(historicalButton).click();
       assert(stateHistory()[key(-1)].name === 'Высокая энергия', 'Edit historical state');
-      $('#edit-habit-entry').click();
+      $(historicalButton).click();
+      assert(!stateHistory()[key(-1)] && stateHistory()[key(0)] && document.activeElement === $(historicalButton), 'Clear a historical day from the detail without moving focus');
+      $(historicalButton).click();
+      editState();
       input($('[data-level-id]:nth-child(2) [data-level-name]'), 'Переименованный уровень');
       $('[data-level-id]:nth-child(2) [data-level-remove]').click();
       $('#habit-editor-form').requestSubmit();
       assert(stateHistory()[key(-1)].name === 'Высокая энергия' && stateHistory()[key(0)].color === '#35c78a', 'Historical snapshots survive editing and deletion');
       assert($('#habit-statistics').textContent.includes('Высокая энергия'), 'Deleted levels remain in history distribution');
+      assert($('.scale-completion [aria-pressed="true"]').title === 'Высокая энергия', 'A saved level remains available to clear after it was removed from the scale');
       $('#open-statistics').click();
       assert($('#stats-events-total').textContent === '0', 'State excluded from event totals');
       return 'PASS: editor, validation, stable IDs, one state per day, clear, historical edits, calendar and distribution';
@@ -143,14 +152,21 @@ app.whenReady().then(async () => {
     for (const width of [1180, 680, 390, 320]) {
       win.setContentSize(width, 1000);
       await run('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
-      console.log(await run(`(() => {
+      console.log(await run(`(async () => {
         goTasks(); chooseDate(0);
         assert(document.querySelector('.app-shell').scrollWidth <= ${width}, 'No card overflow at ${width}px');
+        if (row().querySelector('.scale-picker.is-compact')) {
+          const name = row().querySelector('.habit-name');
+          const lineHeight = parseFloat(getComputedStyle(name).lineHeight);
+          assert(name.offsetHeight <= Math.ceil(lineHeight), 'Hidden scale choices do not wrap the short habit title');
+        }
         row().querySelector('[data-open-entry]').click();
         assert(document.querySelector('.app-shell').scrollWidth <= ${width}, 'No detail overflow at ${width}px');
-        $('[data-activity-year-change="-1"]').click();
-        assert($('#habit-activity-year').textContent === String(new Date().getFullYear() - 1), 'State year navigation');
-        $('#edit-habit-entry').click();
+        const calendarPeriod = () => $('.habit-activity-year strong').textContent;
+        const initialPeriod = calendarPeriod();
+        $('[data-activity-year-change="-1"], [data-activity-quarter-change="-1"], [data-activity-month-change="-1"]').click();
+        assert(calendarPeriod() !== initialPeriod, 'State calendar can navigate to the preceding period');
+        editState();
         document.querySelectorAll('[data-level-name]').forEach(node => input(node, 'Очень длинное название состояния шкалы'));
         $('#scale-add-level').click(); $('#scale-add-level').click(); $('#scale-add-level').click();
         const sheet = $('#habit-editor-form');
@@ -159,14 +175,32 @@ app.whenReady().then(async () => {
         assert(!$('#habit-editor-modal').classList.contains('is-open'), 'Valid long labels save');
         assert(document.querySelector('.app-shell').scrollWidth <= ${width}, 'No long-label detail overflow at ${width}px');
         goTasks();
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         assert(document.querySelector('.app-shell').scrollWidth <= ${width}, 'No long-label card overflow at ${width}px');
+        const card = row();
+        const picker = card.querySelector('.scale-picker');
+        const trigger = picker.querySelector('.scale-menu-toggle');
+        assert(picker.classList.contains('is-compact') && trigger.getClientRects().length, 'Long labels use a dropdown at ${width}px');
+        assert(trigger.getBoundingClientRect().right <= card.getBoundingClientRect().right + 1, 'Dropdown fits in the card at ${width}px');
+        trigger.click();
+        const menu = $('#habit-property-popover');
+        assert(menu.matches(':popover-open') && !menu.querySelector('header'), 'The options open in the shared context menu without a title');
+        assert(menu.querySelectorAll('[data-habit-state-level]').length >= 4, 'All options remain available');
+        const option = menu.querySelector('[data-habit-state-level]:not([aria-pressed="true"])');
+        const levelId = option.dataset.habitStateLevel;
+        option.click();
+        assert(!menu.matches(':popover-open') && stateHistory()[key(0)].levelId === levelId, 'The dropdown saves a state');
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        row().querySelector('.scale-menu-toggle').click();
+        menu.querySelector('[aria-pressed="true"]').click();
+        assert(!stateHistory()[key(0)], 'Selecting the same state again clears the mark from the dropdown');
         return 'PASS: state card, detail and editor fit at ${width}px';
       })()`));
     }
     const output = path.join(__dirname, '../build'); fs.mkdirSync(output, { recursive: true });
     await win.webContents.insertCSS('* { transition: none !important; animation: none !important; }');
     await run(`(() => {
-      row().querySelector('[data-open-entry]').click(); $('#edit-habit-entry').click();
+      row().querySelector('[data-open-entry]').click(); editState();
       const names = ['Нет', 'Низкая', 'Средняя', 'Высокая', 'Максимальная'];
       document.querySelectorAll('[data-level-name]').forEach((node, index) => input(node, names[index]));
       $('#habit-editor-form').requestSubmit(); goTasks(); select(3);
@@ -178,7 +212,7 @@ app.whenReady().then(async () => {
       await run(`(() => { row().querySelector('[data-open-entry]').click(); })()`);
       await run('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
       fs.writeFileSync(path.join(output, 'state-detail-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
-      await run(`(() => { $('#edit-habit-entry').click(); })()`);
+      await run(`(() => { editState(); })()`);
       await run('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
       fs.writeFileSync(path.join(output, 'state-editor-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
       await run(`(() => { $('[data-editor-close]').click(); goTasks(); })()`);

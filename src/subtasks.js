@@ -126,6 +126,7 @@
   }
 
   function editRows(root, lookup, commit) {
+    enableRowCopy(root, lookup);
     root.addEventListener('click', event => {
       const display = event.target.closest('[data-subtask-edit]');
       if (!display || event.target.closest('a')) return;
@@ -142,6 +143,8 @@
         display.click();
       }
     });
+  }
+  function enableRowCopy(root, lookup) {
     document.addEventListener('copy', event => {
       const selection = getSelection();
       if (!event.clipboardData || event.target.closest('textarea, input, [contenteditable="true"]')) return;
@@ -174,7 +177,7 @@
     return `<div class="swipe-subtask" data-subtask-id="${escape(subtask.id)}">
       <div class="${style} subtask-content${subtask.completed ? ' is-completed' : ''}">
         <input class="subtask-check" type="checkbox" ${subtask.completed ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="Выполнить подзадачу: ${title}">
-        <span class="subtask-text" ${readOnly ? '' : `data-subtask-edit tabindex="0" aria-label="Редактировать подзадачу: ${title}"`}>${window.letsTodoRenderLinks?.(subtask.title) ?? title}</span>
+        <span class="subtask-text" ${readOnly || inline ? '' : `data-subtask-edit tabindex="0" aria-label="Редактировать подзадачу: ${title}"`}>${window.letsTodoRenderLinks?.(subtask.title) ?? title}</span>
       </div>
       ${readOnly ? '' : `<button class="subtask-delete" type="button" data-subtask-action="delete" aria-label="Удалить подзадачу: ${title}" title="Удалить подзадачу">${icon('x')}</button>`}
     </div>`;
@@ -278,5 +281,5 @@
     event.stopImmediatePropagation();
   }, true);
 
-  window.letsTodoSubtasks = { row, composer, parse, status, completedCount, editRows, editText, watchEdit, backFromEdit, positionNotice, hideEditNotice };
+  window.letsTodoSubtasks = { row, composer, parse, status, completedCount, editRows, enableRowCopy, editText, watchEdit, backFromEdit, positionNotice, hideEditNotice };
 })();

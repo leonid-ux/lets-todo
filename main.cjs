@@ -70,7 +70,7 @@ function createWindow() {
   const window = new BrowserWindow({
     width: 1180,
     height: 820,
-    minWidth: 680,
+    minWidth: 320,
     minHeight: 560,
     backgroundColor: '#111315',
     title: 'Lets Todo',

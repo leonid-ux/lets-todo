@@ -113,7 +113,7 @@ app.whenReady().then(async () => {
       const tagToggle = document.getElementById('task-detail-tag-toggle');
       assert(properties.contains(tagToggle) && tags.hidden, 'Tags picker starts closed');
       tagToggle.click();
-      assert(!tags.hidden && schedule.hidden, 'Tags and schedule open one at a time');
+      assert(!tags.hidden && tags.matches(':popover-open') && schedule.hidden, 'Tags use the same anchored menu as other properties');
       const step = document.getElementById('subtask-title');
       assert(!step.form.hidden && subtasks.contains(step) && !subtasks.querySelector('button') && subtasks.querySelector('h3').textContent === 'Подзадачи', 'The checklist has one inline entry and no add button');
       const addRow = step.closest('label');

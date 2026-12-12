@@ -22,7 +22,8 @@ app.whenReady().then(async()=>{
     await click('.task[data-id="haptic-task"] .task-check');await expect('success','Completion overrides generic click; no double pulse');
     await click('.task[data-id="haptic-task"] .task-title');await expect('light','Opening task card');
     await click('#task-detail-menu > summary');await expect('light','Opening task actions');
-    await click('#task-detail-delete');await expect('delete','Confirmed deletion gives one distinct pulse');
+    await click('#task-detail-delete');await expect('light','Opening deletion confirmation');
+    await click('#record-delete-dialog [value="delete"]');await expect('delete','Confirmed deletion gives one distinct pulse');
     await run(`localStorage.setItem('lets-todo.tasks.v1',JSON.stringify([{id:'remote',title:'Remote task',completed:false,subtasks:[]}]));window.dispatchEvent(new StorageEvent('storage',{key:'lets-todo.tasks.v1',newValue:localStorage.getItem('lets-todo.tasks.v1')}));window.dispatchEvent(new CustomEvent('lets-todo:data-changed',{detail:{source:'sync'}}));`);await settle();await expect(null,'Remote sync stays silent even just after a click');
     await click('#task-title');await expect(null,'Editing field does not pulse on focus');
     win.webContents.sendInputEvent({type:'char',keyCode:'A'});await settle();await expect(null,'Typing does not vibrate');

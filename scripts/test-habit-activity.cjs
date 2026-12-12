@@ -130,22 +130,36 @@ app.whenReady().then(async () => {
     for (const width of [1180, 1000, 980, 680, 390, 320]) {
       win.setContentSize(width, 1100);
       await run('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
-      console.log(await run(`(() => {
+      const result = await run(`(() => { try {
         const assert = (v,m) => {if(!v) throw new Error(m);};
         const calendar = document.querySelector('.habit-activity-scroll');
         assert(document.querySelector('.app-shell').scrollWidth<=${width}, 'No page overflow at ${width}px');
         const map = document.querySelector('.habit-activity');
         assert(map.scrollWidth<=map.clientWidth, 'Calendar panel fits at ${width}px');
-        assert(calendar.scrollWidth<=calendar.clientWidth, 'Whole year fits without horizontal scrolling at ${width}px');
+        assert(calendar.scrollWidth<=calendar.clientWidth, 'Calendar period fits without horizontal scrolling at ${width}px');
         const months=document.querySelectorAll('.habit-activity-months > span, .habit-activity-month');
-        assert(months.length===12, 'All twelve months visible at ${width}px');
+        const narrow = matchMedia('(max-width: 480px)').matches;
+        const compact = matchMedia('(max-width: 980px)').matches;
+        assert(months.length===(narrow ? 2 : compact ? 3 : 12), 'Correct number of visible months at ${width}px');
+        assert(new Set([...months].map(month => month.getBoundingClientRect().top)).size === 1, 'Visible months stay in one row at ${width}px');
+        if (compact) {
+          const selector = narrow ? '[data-activity-month-change' : '[data-activity-quarter-change';
+          const periods = () => [...document.querySelectorAll('.habit-activity-month')].map(month => month.getAttribute('aria-label')).join();
+          const current = periods();
+          document.querySelector(selector + '="-1"]').click();
+          assert(periods() !== current, 'Previous period changes the visible months');
+          document.querySelector(selector + '="1"]').click();
+          assert(periods() === current, 'Next period returns to the original months');
+        }
         document.querySelector('[data-habit-period="week"]').click();
         const updatedCalendar = document.querySelector('.habit-activity-scroll');
         assert(updatedCalendar.scrollWidth<=updatedCalendar.clientWidth, 'Whole year still fits after statistics update');
         return 'PASS: calendar fits before and after statistics update at ${width}px';
-      })()`));
+      } catch (error) { return { error: error.message }; } })()`);
+      if (result?.error) throw new Error(result.error);
+      console.log(result);
       if ([1180,390].includes(width)) {
-        await run(`(() => {const cell=document.querySelector('[data-activity-date][aria-pressed="true"]'); cell.scrollIntoView({block:'center',inline:'center'});})()`);
+        await run(`(() => {const cell=document.querySelector('[data-activity-date][aria-pressed="true"]') || document.querySelector('[data-activity-date][aria-current="date"]'); cell?.scrollIntoView({block:'center',inline:'center'});})()`);
         await run('new Promise(resolve=>requestAnimationFrame(resolve))');
         fs.writeFileSync(path.join(__dirname, '../build/habit-activity-'+width+'.png'), (await win.webContents.capturePage()).toPNG());
         if(width===1180) {

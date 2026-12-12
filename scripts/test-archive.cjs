@@ -61,7 +61,7 @@ app.whenReady().then(async () => {
       click('#archive-list [data-id="task-old"] [data-action="date"]');
       assert($('#task-property-popover').matches(':popover-open'), 'Inline date calendar opens from archive');
       assert($('#task-property-popover').closest('#workspace-dialog'), 'Inline calendar belongs to archive dialog');
-      click('#task-property-popover [data-property-close]');
+      window.letsTodoNavigation.back();
       click('#archive-list [data-entry-id="habit-old"] [data-open-entry]');
       assert(!$('#habit-detail-page').hidden && !$('#workspace-dialog').open, 'Habit detail opens from archive');
       click('#habit-detail-page [data-page="archive"]');

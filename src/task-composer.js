@@ -88,13 +88,13 @@
       close(); active = { target };
       const literal = range.kind === 'literal';
       const editable = ['date', 'time'].includes(range.kind);
-      menu.innerHTML = `<header><strong>${literal ? 'Обычный текст' : labels[range.kind]}</strong><button type="button" data-token-close aria-label="Закрыть">×</button></header><p>${escape(raw.slice(range.start, range.end))}</p>${editable ? `<form><label>${range.kind === 'date' ? 'Изменить дату' : 'Изменить время'}<input aria-label="${range.kind === 'date' ? 'Дата' : 'Время'}" type="${range.kind}" value="${escape(range.value)}" required></label>${range.endTime ? `<label>Окончание<input aria-label="Окончание" type="time" value="${escape(range.endTime)}" required></label>` : ''}<button class="ui-button ui-button--secondary" type="submit">Применить</button></form>` : ''}<button type="button" data-token-literal>${literal ? 'Распознать снова' : 'Оставить обычным текстом'}</button><button type="button" data-token-edit>Редактировать в тексте</button><button type="button" data-token-delete>Удалить из текста</button><small>В кавычках «…» слова не распознаются.</small>`;
+      menu.setAttribute('aria-label', literal ? 'Обычный текст' : labels[range.kind] || 'Распознанный текст');
+      menu.innerHTML = `<p>${escape(raw.slice(range.start, range.end))}</p>${editable ? `<form><label>${range.kind === 'date' ? 'Изменить дату' : 'Изменить время'}<input aria-label="${range.kind === 'date' ? 'Дата' : 'Время'}" type="${range.kind}" value="${escape(range.value)}" required></label>${range.endTime ? `<label>Окончание<input aria-label="Окончание" type="time" value="${escape(range.endTime)}" required></label>` : ''}<button class="ui-button ui-button--secondary" type="submit">Применить</button></form>` : ''}<button type="button" data-token-literal>${literal ? 'Распознать снова' : 'Оставить обычным текстом'}</button><button type="button" data-token-edit>Редактировать в тексте</button><button type="button" data-token-delete>Удалить из текста</button><small>В кавычках «…» слова не распознаются.</small>`;
       menu.hidden = false;
       const anchor = target.querySelector(`[data-composer-range="${range.start}"]`).getBoundingClientRect();
       menu.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - menu.offsetWidth - 8))}px`;
       const top = anchor.top - menu.offsetHeight - 8;
       menu.style.top = `${Math.max(8, top >= 8 ? top : Math.min(anchor.bottom + 8, window.innerHeight - menu.offsetHeight - 8))}px`;
-      menu.querySelector('[data-token-close]').onclick = () => close(true);
       menu.querySelector('[data-token-delete]').onclick = () => replace(range, '');
       menu.querySelector('[data-token-edit]').onclick = () => { close(); target.focus(); restore([range.start, range.end]); };
       menu.querySelector('[data-token-literal]').onclick = () => {

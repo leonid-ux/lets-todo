@@ -60,8 +60,8 @@ function preload(isClient) {
   });
   contextBridge.exposeInMainWorld('syncFixture', {
     pairDesktop: () => { state.devices = [peer]; onState(state); },
-    exchangeOnDesktop: async () => {
-      await onMessage({ requestId: 'push-1', message: { type: 'sync.push', snapshot: remoteSnapshot } });
+    exchangeOnDesktop: async (known = remoteSnapshot) => {
+      await onMessage({ requestId: 'push-1', message: { type: 'sync.push', snapshot: known } });
       return reply;
     },
     sentTasks: () => Object.keys(sent?.collections.tasks || {}),
@@ -124,13 +124,40 @@ app.whenReady().then(async () => {
         await run(() => window.syncFixture.pairDesktop());
         await click('sync-now');
         assert.match(await run(() => document.getElementById('sync-transfer-status').textContent), /Ждём обмена/);
+        assert.equal(await run(() => document.getElementById('sync-notice').textContent), 'Синхронизация…');
         const reply = await run(() => window.syncFixture.exchangeOnDesktop());
         assert.equal(reply.ok, true);
+        assert.equal(reply.snapshot.peerAppliedChanges, true);
         assert.deepEqual(Object.keys(reply.snapshot.collections.tasks).sort(), ['local-task', 'remote-task']);
       }
       await waitFor(() => document.getElementById('sync-transfer-status').textContent.startsWith('Последний обмен:'), 'Sync result is shown after merging');
+      await waitFor(() => {
+        const notice = document.getElementById('sync-notice');
+        return !notice.hidden && notice.textContent === 'Синхронизация завершена';
+      }, 'Sync notice is shown after merging');
+      assert.equal(await run(() => {
+        const notice = document.getElementById('sync-notice');
+        notice.hidden = true;
+        window.dispatchEvent(new CustomEvent('lets-todo:sync-finished'));
+        return notice.hidden;
+      }), true, 'An idle background check does not show a notice');
       assert.deepEqual(await run(() => JSON.parse(localStorage.getItem('lets-todo.tasks.v1')).map(task => task.id).sort()), ['local-task', 'remote-task']);
       if (isClient) assert.ok((await run(() => window.syncFixture.sentTasks())).includes('local-task'));
+      if (!isClient) {
+        assert.deepEqual(await run(async () => {
+          const notice = document.getElementById('sync-notice');
+          const { snapshot } = await window.syncFixture.exchangeOnDesktop();
+          notice.hidden = true;
+          const unchanged = await window.syncFixture.exchangeOnDesktop({ ...snapshot, deviceId: 'peer' });
+          const idle = notice.hidden;
+          const key = 'lets-todo.tasks.v1';
+          const tasks = JSON.parse(localStorage.getItem(key));
+          tasks.find(task => task.id === 'local-task').title = 'Изменено на компьютере';
+          localStorage.setItem(key, JSON.stringify(tasks));
+          await window.syncFixture.exchangeOnDesktop({ ...snapshot, deviceId: 'peer' });
+          return [idle, unchanged.snapshot.peerAppliedChanges, !notice.hidden, notice.textContent];
+        }), [true, false, true, 'Синхронизация завершена'], 'Desktop stays quiet after an unchanged exchange and announces outgoing changes');
+      }
       await click('workspace-dialog-close');
       assert.ok(await run(() => !document.getElementById('profile-page').hidden));
       console.log(`PASS: settings navigation, pairing controls and two-way exchange on ${isClient ? 'Android UI' : 'desktop UI'}`);

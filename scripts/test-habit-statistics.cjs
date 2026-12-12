@@ -66,9 +66,9 @@ app.whenReady().then(async () => {
       assert(getComputedStyle($('[data-calendar="detail"]')).display === 'none', 'Habit calendar removed from view');
       assert($('#habit-detail-content').hidden && !$('#habit-detail-content').textContent, 'No separate progress panel or quantity');
       assert(!!$('.habit-detail-header #habit-detail-plus') && !!$('.habit-detail-header #habit-detail-minus'), 'Compact completion controls in header');
-      assert(!$('#habit-detail-completion').textContent.includes('3/4'), 'No numeric completion counter in header');
-      assert($('#habit-statistics-overview').textContent.includes('4 в день'), 'Basic daily goal');
-      assert(!$('#habit-statistics-overview').textContent.includes('Не указана'), 'Creation date shown');
+      assert($('.habit-detail-progress').textContent === '3/4', 'Numeric completion counter in header');
+      assert(!$('#habit-statistics-overview').textContent.includes('4 в день'), 'Statistics do not duplicate the header goal');
+      assert($('.habit-created-at').textContent.includes('Дата создания') && !$('.habit-created-at').textContent.includes('Не указана'), 'Creation date shown');
       assert(total() === 20, 'All-time total ignores invalid dates and negative counts');
       assert($('#habit-stats-active-days').textContent === '7', 'Active days');
       assert($('#habit-stats-goal-days').textContent === '3', 'Goal days distinguish partial progress');
@@ -93,7 +93,7 @@ app.whenReady().then(async () => {
       click('#habit-detail-page .back-link');
       click('[data-entry-id="single"] [data-open-entry]');
       assert(total() === 2, 'Legacy single counts capped consistently with daily progress');
-      assert($('#habit-statistics-overview').textContent.includes('Не указана'), 'Missing creation date has honest fallback');
+      assert($('.habit-created-at').textContent.includes('Не указана'), 'Missing creation date has honest fallback');
       click('#habit-detail-minus');
       assert(total() === 1 && $('#habit-stats-goal-days').textContent === '1', 'Single habit undo updates statistics');
       click('#habit-detail-page .back-link');
@@ -137,7 +137,7 @@ app.whenReady().then(async () => {
       click('[data-habit-period="all"]'); assert(chartTotal() === 21, 'Event all-time history');
       click('#habit-detail-plus'); assert(total() === '22' && chartTotal() === 22, 'Header increments event and chart');
       click('#habit-detail-minus'); assert(total() === '21' && chartTotal() === 21, 'Header undoes event');
-      click('#edit-habit-entry');
+      click('#habit-detail-menu-toggle'); click('#edit-habit-entry');
       assert($('#habit-editor-modal [data-entry-type="event"]').getAttribute('aria-pressed') === 'true' && $('#habit-goal').disabled, 'Event editing selects the current type and hides goal');
       click('[data-editor-close]');
       open('timer');
@@ -162,7 +162,7 @@ app.whenReady().then(async () => {
       click('#habit-detail-timer-toggle');
       assert(!timerButton.classList.contains('is-running') && $('#timer-stats-sessions').textContent === '5', 'Stop retains session statistics');
       const stoppedTotal = total(); await wait(400); assert(total() === stoppedTotal, 'Stopped time remains stable');
-      click('#edit-habit-entry'); assert($('#habit-goal').disabled && $('#habit-editor-modal [data-entry-type="timer"]').getAttribute('aria-pressed') === 'true', 'Timer edit selects the current type'); click('[data-editor-close]');
+      click('#habit-detail-menu-toggle'); click('#edit-habit-entry'); assert($('#habit-goal').disabled && $('#habit-editor-modal [data-entry-type="timer"]').getAttribute('aria-pressed') === 'true', 'Timer edit selects the current type'); click('[data-editor-close]');
       for (const id of ['empty-event', 'empty-timer']) {
         open(id);
         if (id === 'empty-timer') click('[data-timer-view="period"]');
@@ -194,25 +194,27 @@ app.whenReady().then(async () => {
       const tick = () => new Promise(resolve => setTimeout(resolve, 50));
       const menu = $('#habit-detail-menu'); const toggle = $('#habit-detail-menu-toggle');
       assert(!$('#habit-detail-footer'), 'No footer actions');
-      assert(!!$('.habit-detail-header #edit-habit-entry') && !!$('.habit-detail-header #archive-habit-entry') && !!$('.habit-detail-header #delete-habit-entry'), 'All entry actions belong to header');
+      assert(!!menu.querySelector('#edit-habit-entry') && !!menu.querySelector('#archive-habit-entry') && !!menu.querySelector('#delete-habit-entry'), 'All entry actions belong to the overflow menu');
       assert(!menu.matches(':popover-open') && !$('#delete-habit-entry').getClientRects().length, 'Dangerous actions hidden initially');
       toggle.click(); await tick();
       assert(menu.matches(':popover-open') && toggle.getAttribute('aria-expanded') === 'true', 'Overflow menu opens');
-      assert(document.activeElement.id === 'skip-habit-today', 'Menu keyboard focus');
+      assert(document.activeElement.id === 'edit-habit-entry', 'Menu keyboard focus');
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-      assert(document.activeElement.id === 'pause-habit', 'Menu arrow navigation');
+      assert(document.activeElement.id === 'skip-habit-today', 'Menu arrow navigation');
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       assert(!menu.matches(':popover-open') && document.activeElement === toggle, 'Escape closes menu and restores focus');
       toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })); await tick();
       assert(document.activeElement.id === 'delete-habit-entry', 'ArrowUp opens menu on last action');
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       const history = localStorage.getItem('lets-todo.habit-history.v1');
-      const originalConfirm = window.confirm; window.confirm = () => false;
+      const deletion = $('#record-delete-dialog');
       toggle.click(); $('#delete-habit-entry').click();
-      assert(!menu.matches(':popover-open') && !$('#habit-detail-page').hidden, 'Cancelled deletion closes menu and keeps entry');
+      assert(deletion.open && !menu.matches(':popover-open'), 'Habit deletion opens the shared confirmation');
+      assert($('#record-delete-description').textContent.includes('вся её история') && document.activeElement?.value === 'cancel', 'History warning is shown with Cancel in focus');
+      assert(getComputedStyle(deletion, '::backdrop').backdropFilter.includes('blur'), 'Habit deletion blurs the background');
+      assert(window.letsTodoNavigation.back() && !deletion.open && !$('#habit-detail-page').hidden && document.activeElement === toggle, 'Android Back cancels deletion and restores focus');
       assert(localStorage.getItem('lets-todo.habit-history.v1') === history, 'Cancelled deletion preserves history');
-      window.confirm = originalConfirm;
-      $('#edit-habit-entry').click(); await tick();
+      toggle.click(); $('#edit-habit-entry').click(); await tick();
       const modal = $('#habit-editor-modal');
       const backdrop = getComputedStyle(modal).backgroundColor.match(/[\\d.]+/g).map(Number);
       assert(backdrop.length === 3 || (backdrop.length === 4 && backdrop[3] >= .5), 'Editor has an opaque fullscreen surface');
@@ -222,21 +224,25 @@ app.whenReady().then(async () => {
       last.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
       assert(document.activeElement === modal.querySelector('[data-editor-close]'), 'Focus stays in editor');
       $('#habit-name').value = 'Вода'; $('#habit-goal').value = '5';
-      modal.querySelector('[data-color="#35c78a"]').click();
+      modal.querySelector('.habit-icon-edit').click(); $('[data-habit-color="#35c78a"]').click();
       $('#habit-editor-form').requestSubmit();
       const saved = JSON.parse(localStorage.getItem('lets-todo.habits.v1')).find(entry => entry.id === 'counted');
       assert(saved.name === 'Вода' && saved.goal === 5 && saved.color === '#35c78a' && saved.type === 'habit', 'Save editable properties without changing type');
       assert(localStorage.getItem('lets-todo.habit-history.v1') === history, 'Editing preserves original history');
-      assert(!modal.classList.contains('is-open') && document.activeElement.id === 'edit-habit-entry', 'Save closes editor and restores focus');
-      $('#edit-habit-entry').click(); $('#habit-name').value = 'Пить воду каждый день'; $('#habit-goal').value = '4';
-      modal.querySelector('[data-color="#3aa8ff"]').click(); $('#habit-editor-form').requestSubmit();
-      $('#edit-habit-entry').click();
+      assert(!modal.classList.contains('is-open') && document.activeElement === toggle, 'Save closes editor and restores focus');
+      toggle.click(); $('#edit-habit-entry').click(); $('#habit-name').value = 'Пить воду каждый день'; $('#habit-goal').value = '4';
+      modal.querySelector('.habit-icon-edit').click(); $('[data-habit-color="#3aa8ff"]').click(); $('#habit-editor-form').requestSubmit();
+      toggle.click(); $('#edit-habit-entry').click();
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       assert(!modal.classList.contains('is-open'), 'Escape closes editor');
       $('#habit-detail-page .back-link').click();
       document.querySelector('[data-entry-id="empty"] [data-open-entry]').click();
-      window.confirm = () => true; toggle.click(); $('#delete-habit-entry').click(); window.confirm = originalConfirm;
+      $('#habit-detail-plus').click();
+      assert(JSON.parse(localStorage.getItem('lets-todo.habit-history.v1')).empty, 'The fixture has a completion to delete');
+      toggle.click(); $('#delete-habit-entry').click();
+      deletion.querySelector('[value="delete"]').click();
       assert($('#habit-detail-page').hidden && !document.querySelector('[data-entry-id="empty"]'), 'Confirmed menu deletion removes entry and returns to list');
+      assert(!JSON.parse(localStorage.getItem('lets-todo.habit-history.v1')).empty, 'Confirmed deletion removes the habit history');
       document.querySelector('[data-entry-id="counted"] [data-open-entry]').click();
       return 'PASS: header menu, keyboard navigation, delete confirmation, fullscreen editing and preserving history';
     })()`));
@@ -252,9 +258,10 @@ app.whenReady().then(async () => {
         const actions = document.querySelector('#habit-detail-header-actions').getBoundingClientRect();
         if (actions.left < back.right || Math.abs((actions.top + actions.bottom) - (back.top + back.bottom)) > 2) throw new Error('Actions must align to the right of Back at ${width}px');
         if (document.querySelector('#habit-detail-completion').offsetHeight > 38) throw new Error('Completion control is not compact at ${width}px');
-        const info = document.querySelector('#habit-statistics-overview .habit-statistics-info');
-        if (info.textContent.includes('Активна') || !info.textContent.includes('Дневная цель') || !info.textContent.includes('Дата создания')) throw new Error('Active habits show goal and creation date without redundant status');
-        if (info.querySelectorAll('dt > .icon').length !== 2 || info.querySelectorAll('dt > .visually-hidden').length !== 2 || !document.querySelector('#habit-detail-kind .icon')) throw new Error('Type, goal and creation date use icons with accessible labels');
+        const statistics = document.querySelector('#habit-statistics');
+        const created = statistics.lastElementChild;
+        if (statistics.textContent.includes('Активна') || document.querySelector('#habit-statistics-overview').textContent.includes('Дневная цель')) throw new Error('Statistics omit the duplicate goal and active status');
+        if (!created.matches('.habit-created-at') || !created.textContent.includes('Дата создания') || !created.querySelector('.icon') || !document.querySelector('#habit-detail-kind .icon')) throw new Error('Creation date appears last with a calendar icon');
         for (const selector of ['.habit-chart-column:first-child', '.habit-chart-column:last-child']) {
           const bar = root.querySelector(selector); bar.focus();
           const tooltip = bar.querySelector('.habit-chart-tooltip').getBoundingClientRect();
@@ -274,7 +281,21 @@ app.whenReady().then(async () => {
         const output = path.join(__dirname, '..', 'build'); fs.mkdirSync(output, { recursive: true });
         fs.writeFileSync(path.join(output, `habit-statistics-${width}.png`), (await window.webContents.capturePage()).toPNG());
       }
-      await run('document.querySelector("#edit-habit-entry").click(); new Promise(resolve => setTimeout(resolve, 200))');
+      await run('document.querySelector("#delete-habit-entry").click()');
+      const dialogCentered = await run(`(() => {
+        const dialog = document.querySelector('#record-delete-dialog');
+        const bounds = dialog.getBoundingClientRect();
+        const top = parseFloat(getComputedStyle(document.body).getPropertyValue('--record-top'));
+        return dialog.open && Math.abs(bounds.left + bounds.width / 2 - innerWidth / 2) < 1 && Math.abs(bounds.top + bounds.height / 2 - (innerHeight + top) / 2) < 1;
+      })()`);
+      if (!dialogCentered) throw new Error(`Habit confirmation is not centered at ${width}px`);
+      if (process.argv.includes('--screenshots') && [1180, 390].includes(width)) {
+        await run('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+        await window.webContents.capturePage();
+        fs.writeFileSync(path.join(__dirname, '..', 'build', `habit-delete-${width}.png`), (await window.webContents.capturePage()).toPNG());
+      }
+      await run('document.querySelector("#record-delete-dialog [value=cancel]").click()');
+      await run('document.querySelector("#habit-detail-menu-toggle").click(); document.querySelector("#edit-habit-entry").click(); new Promise(resolve => setTimeout(resolve, 200))');
       console.log(await run(`(() => {
         const sheet = document.querySelector('#habit-editor-form');
         if (sheet.scrollWidth > sheet.clientWidth) throw new Error('Edit form overflows at ${width}px');

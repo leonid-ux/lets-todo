@@ -2,6 +2,14 @@
 
 The complete release history of Lets Todo, kept independently of installers and build folders.
 
+## 0.3.1
+
+- Updated the task screen and calendar, including the layout for narrow Windows windows.
+- Change a habit's color, icon, goal, and schedule from its details screen.
+- Pick task tags from an anchored menu. Confirm task and habit deletions inside the app.
+- A confirmation appears when data syncs between devices.
+- The Android app uses the available screen area while accounting for system bars.
+
 ## 0.3.0
 
 ### Tasks
