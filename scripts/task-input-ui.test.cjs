@@ -1,8 +1,16 @@
-// Run with: node_modules/electron/dist/electron.exe scripts/task-input-ui.test.cjs
-const { app, BrowserWindow } = require('electron');
+// Run with: node scripts/task-input-ui.test.cjs
 const path = require('node:path');
 const fs = require('node:fs');
-app.setPath('userData', path.join(__dirname, '../build/task-input-test-profile'));
+const os = require('node:os');
+if (!process.versions.electron) {
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const result = require('node:child_process').spawnSync(require('electron'), [__filename], { env, stdio: 'inherit', windowsHide: true });
+  if (result.error) console.error(result.error);
+  process.exit(result.status ?? 1);
+}
+const { app, BrowserWindow } = require('electron');
+app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'lets-todo-task-input-')));
 app.disableHardwareAcceleration();
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false, width: 1100, height: 850, webPreferences: { partition: `task-input-test-${Date.now()}` } });

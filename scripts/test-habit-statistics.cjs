@@ -67,8 +67,8 @@ app.whenReady().then(async () => {
       assert($('#habit-detail-content').hidden && !$('#habit-detail-content').textContent, 'No separate progress panel or quantity');
       assert(!!$('.habit-detail-header #habit-detail-plus') && !!$('.habit-detail-header #habit-detail-minus'), 'Compact completion controls in header');
       assert(!$('#habit-detail-completion').textContent.includes('3/4'), 'No numeric completion counter in header');
-      assert($('#habit-statistics').textContent.includes('4 в день'), 'Basic daily goal');
-      assert(!$('#habit-statistics').textContent.includes('Не указана'), 'Creation date shown');
+      assert($('#habit-statistics-overview').textContent.includes('4 в день'), 'Basic daily goal');
+      assert(!$('#habit-statistics-overview').textContent.includes('Не указана'), 'Creation date shown');
       assert(total() === 20, 'All-time total ignores invalid dates and negative counts');
       assert($('#habit-stats-active-days').textContent === '7', 'Active days');
       assert($('#habit-stats-goal-days').textContent === '3', 'Goal days distinguish partial progress');
@@ -93,7 +93,7 @@ app.whenReady().then(async () => {
       click('#habit-detail-page .back-link');
       click('[data-entry-id="single"] [data-open-entry]');
       assert(total() === 2, 'Legacy single counts capped consistently with daily progress');
-      assert($('#habit-statistics').textContent.includes('Не указана'), 'Missing creation date has honest fallback');
+      assert($('#habit-statistics-overview').textContent.includes('Не указана'), 'Missing creation date has honest fallback');
       click('#habit-detail-minus');
       assert(total() === 1 && $('#habit-stats-goal-days').textContent === '1', 'Single habit undo updates statistics');
       click('#habit-detail-page .back-link');
@@ -112,7 +112,7 @@ app.whenReady().then(async () => {
       assert(!$('[data-entry-id="private"]'), 'Private habits remain hidden');
       click('#open-profile'); click('#open-archive');
       click('#archive-list [data-entry-id="archived"] [data-open-entry]');
-      assert(total() === 1 && $('#habit-statistics').textContent.includes('В архиве'), 'Archived history visible');
+      assert(total() === 1 && $('#habit-statistics-overview').textContent.includes('В архиве'), 'Archived history visible');
       assert($('#habit-detail-plus').disabled, 'Archived habit remains read-only');
       click('#habit-detail-page .back-link');
       click('#workspace-dialog-close');
@@ -138,10 +138,11 @@ app.whenReady().then(async () => {
       click('#habit-detail-plus'); assert(total() === '22' && chartTotal() === 22, 'Header increments event and chart');
       click('#habit-detail-minus'); assert(total() === '21' && chartTotal() === 21, 'Header undoes event');
       click('#edit-habit-entry');
-      assert(!$('#habit-editor-modal [data-entry-type]') && $('#habit-goal').disabled, 'Event editing preserves type and hides goal');
+      assert($('#habit-editor-modal [data-entry-type="event"]').getAttribute('aria-pressed') === 'true' && $('#habit-goal').disabled, 'Event editing selects the current type and hides goal');
       click('[data-editor-close]');
       open('timer');
       assert(total() === '02:20:00' && $('#timer-stats-sessions').textContent === '4' && $('#habit-stats-active-days').textContent === '4', 'Timer totals, valid sessions and active days');
+      click('[data-timer-view="period"]');
       click('[data-habit-period="month"]');
       assert(chartTotal() === 120 * 60000, 'Timer 30-day boundary');
       assert(bars().filter(bar => Number(bar.dataset.chartCount) > 0).length === 3, 'Cross-midnight session split into both days');
@@ -161,9 +162,11 @@ app.whenReady().then(async () => {
       click('#habit-detail-timer-toggle');
       assert(!timerButton.classList.contains('is-running') && $('#timer-stats-sessions').textContent === '5', 'Stop retains session statistics');
       const stoppedTotal = total(); await wait(400); assert(total() === stoppedTotal, 'Stopped time remains stable');
-      click('#edit-habit-entry'); assert($('#habit-goal').disabled && !$('#habit-editor-modal [data-entry-type]'), 'Timer edit preserves type'); click('[data-editor-close]');
+      click('#edit-habit-entry'); assert($('#habit-goal').disabled && $('#habit-editor-modal [data-entry-type="timer"]').getAttribute('aria-pressed') === 'true', 'Timer edit selects the current type'); click('[data-editor-close]');
       for (const id of ['empty-event', 'empty-timer']) {
-        open(id); assert(!!$('.habit-chart-empty') && chartTotal() === 0, 'Empty state for ' + id);
+        open(id);
+        if (id === 'empty-timer') click('[data-timer-view="period"]');
+        assert(!!$('.habit-chart-empty') && chartTotal() === 0, 'Empty state for ' + id);
         assert(total() === (id === 'empty-timer' ? '00:00:00' : '0'), 'Empty metric for ' + id);
         assert(!$('#habit-statistics').textContent.includes('NaN'), 'Finite empty statistics');
       }
@@ -175,7 +178,8 @@ app.whenReady().then(async () => {
         assert($('#workspace-dialog').open && !!$('#archive-list [data-entry-id="' + id + '"]'), 'Shared archive for ' + id);
         if (id === 'timer') assert(JSON.parse(localStorage.getItem('lets-todo.timer-sessions.v1')).filter(session => session.timerId === id).every(session => session.endedAt != null), 'Archiving stops active timer');
         click('#archive-list [data-entry-id="' + id + '"] [data-open-entry]');
-        assert($('#habit-statistics').textContent.includes('В архиве') && (id === 'timer' ? $('#habit-detail-timer-toggle').disabled : $('#habit-detail-plus').disabled), 'Archived statistics and read-only action for ' + id);
+        const overview = id === 'timer' ? $('#habit-statistics-overview') : $('#habit-statistics');
+        assert(overview.textContent.includes('В архиве') && (id === 'timer' ? $('#habit-detail-timer-toggle').disabled : $('#habit-detail-plus').disabled), 'Archived statistics and read-only action for ' + id);
         if (id === 'event') assert(total() === before, 'Archived event retains history');
         click('#habit-detail-menu-toggle'); click('#archive-habit-entry');
         assert(!!$('[data-entry-id="' + id + '"]'), 'Restore returns card for ' + id);
@@ -194,9 +198,9 @@ app.whenReady().then(async () => {
       assert(!menu.matches(':popover-open') && !$('#delete-habit-entry').getClientRects().length, 'Dangerous actions hidden initially');
       toggle.click(); await tick();
       assert(menu.matches(':popover-open') && toggle.getAttribute('aria-expanded') === 'true', 'Overflow menu opens');
-      assert(document.activeElement.id === 'archive-habit-entry', 'Menu keyboard focus');
+      assert(document.activeElement.id === 'skip-habit-today', 'Menu keyboard focus');
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-      assert(document.activeElement.id === 'delete-habit-entry', 'Menu arrow navigation');
+      assert(document.activeElement.id === 'pause-habit', 'Menu arrow navigation');
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       assert(!menu.matches(':popover-open') && document.activeElement === toggle, 'Escape closes menu and restores focus');
       toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })); await tick();
@@ -210,9 +214,9 @@ app.whenReady().then(async () => {
       window.confirm = originalConfirm;
       $('#edit-habit-entry').click(); await tick();
       const modal = $('#habit-editor-modal');
-      const bounds = modal.getBoundingClientRect();
-      assert(bounds.left === 0 && bounds.top === 38 && bounds.right === innerWidth && bounds.bottom === innerHeight, 'Editor fills the work area below the title bar');
-      assert(!modal.querySelector('[data-entry-type]') && !modal.textContent.includes('Тип записи'), 'Immutable type selector removed from editing');
+      const backdrop = getComputedStyle(modal).backgroundColor.match(/[\\d.]+/g).map(Number);
+      assert(backdrop.length === 3 || (backdrop.length === 4 && backdrop[3] >= .5), 'Editor has an opaque fullscreen surface');
+      assert(modal.querySelector('[data-entry-type="habit"][aria-pressed="true"]'), 'Editor selects the current type');
       assert($('#habit-name').value === 'Пить воду каждый день' && $('#habit-goal').value === '4', 'Editable name and goal restored');
       const last = modal.querySelector('[type="submit"]'); last.focus();
       last.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
@@ -234,7 +238,7 @@ app.whenReady().then(async () => {
       window.confirm = () => true; toggle.click(); $('#delete-habit-entry').click(); window.confirm = originalConfirm;
       assert($('#habit-detail-page').hidden && !document.querySelector('[data-entry-id="empty"]'), 'Confirmed menu deletion removes entry and returns to list');
       document.querySelector('[data-entry-id="counted"] [data-open-entry]').click();
-      return 'PASS: header menu, keyboard navigation, delete confirmation, full-screen editor, editing immutable type and preserving history';
+      return 'PASS: header menu, keyboard navigation, delete confirmation, fullscreen editing and preserving history';
     })()`));
     for (const width of [1180, 680, 390, 320]) {
       window.setContentSize(width, 1100);
@@ -244,7 +248,13 @@ app.whenReady().then(async () => {
         if (root.scrollWidth > root.clientWidth + 1 || document.querySelector('.app-shell').scrollWidth > ${width}) throw new Error('Statistics overflow at ${width}px');
         const header = document.querySelector('.habit-detail-header');
         if (header.scrollWidth > header.clientWidth + 1) throw new Error('Header overflow at ${width}px');
+        const back = header.querySelector('.record-back').getBoundingClientRect();
+        const actions = document.querySelector('#habit-detail-header-actions').getBoundingClientRect();
+        if (actions.left < back.right || Math.abs((actions.top + actions.bottom) - (back.top + back.bottom)) > 2) throw new Error('Actions must align to the right of Back at ${width}px');
         if (document.querySelector('#habit-detail-completion').offsetHeight > 38) throw new Error('Completion control is not compact at ${width}px');
+        const info = document.querySelector('#habit-statistics-overview .habit-statistics-info');
+        if (info.textContent.includes('Активна') || !info.textContent.includes('Дневная цель') || !info.textContent.includes('Дата создания')) throw new Error('Active habits show goal and creation date without redundant status');
+        if (info.querySelectorAll('dt > .icon').length !== 2 || info.querySelectorAll('dt > .visually-hidden').length !== 2 || !document.querySelector('#habit-detail-kind .icon')) throw new Error('Type, goal and creation date use icons with accessible labels');
         for (const selector of ['.habit-chart-column:first-child', '.habit-chart-column:last-child']) {
           const bar = root.querySelector(selector); bar.focus();
           const tooltip = bar.querySelector('.habit-chart-tooltip').getBoundingClientRect();
@@ -278,6 +288,7 @@ app.whenReady().then(async () => {
         console.log(await run(`(() => {
           document.querySelector('#habit-detail-page .back-link').click();
           document.querySelector('[data-entry-id="${id}"] [data-open-entry]').click();
+          if ('${id}' === 'timer') document.querySelector('[data-timer-view="period"]').click();
           document.querySelector('[data-habit-period="month"]').click();
           const root = document.querySelector('#habit-statistics');
           const header = document.querySelector('.habit-detail-header');

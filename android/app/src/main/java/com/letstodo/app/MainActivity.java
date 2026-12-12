@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PrivacyPlugin.class);
         registerPlugin(TaskCompanionPlugin.class);
         registerPlugin(AppUpdaterPlugin.class);
+        registerPlugin(DataExportPlugin.class);
         super.onCreate(savedInstanceState);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {

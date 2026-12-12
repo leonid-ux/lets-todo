@@ -5,10 +5,9 @@
   const privacy = window.Capacitor.Plugins.Privacy;
   const companion = window.Capacitor.Plugins.TaskCompanion;
   const updater = window.Capacitor.Plugins.AppUpdater;
+  const dataExport = window.Capacitor.Plugins.DataExport;
   window.letsTodo = {
     ...window.letsTodo,
-    nativeTasks: Boolean(companion),
-    companion,
     getAppInfo: updater && (() => updater.getAppInfo()),
     updater: updater && {
       getState: () => updater.getState(),
@@ -17,6 +16,9 @@
       install: () => updater.install(),
       onStateChanged: callback => updater.addListener('stateChanged', callback),
     },
+    exportJson: dataExport && (({ kind, data }) => dataExport.save({ kind, json: JSON.stringify(data, null, 2) })),
+    nativeTasks: Boolean(companion),
+    companion,
     showNotification: payload => companion?.notifyActivity(payload),
     preferences: companion && {
       get: () => companion.getPreferences(),

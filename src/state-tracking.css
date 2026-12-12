@@ -1,6 +1,4 @@
 /* State tracking shares the habit editor, cards, and activity calendar. */
-.habit-type-switch { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.habit-type-switch button { min-width: 0; }
 .scale-editor { min-width: 0; }
 .scale-editor[hidden] { display: none; }
 .scale-editor > p { font-size: var(--font-xs); line-height: 1.6; }
@@ -26,12 +24,10 @@
 .scale-option:disabled, .scale-clear:disabled { opacity: .4; cursor: default; }
 .scale-option:disabled[aria-pressed="true"] { opacity: 1; }
 .scale-option:focus-visible, .scale-clear:focus-visible, .scale-level-row button:focus-visible, .scale-level-row input:focus-visible { outline: 1.5px solid var(--color-focus); outline-offset: 3px; }
-.habit-row.habit-card.scale-row, #tasks-page .today-habits .habit-card.scale-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
-.habit-card.scale-row .habit-card-actions { grid-column: 1; grid-row: 2; min-width: 0; }
+.habit-row.habit-card.scale-row { grid-template-columns: 30px minmax(0, 1fr); padding-block: var(--space-2); }
+.habit-card.scale-row .habit-card-actions { grid-area: 2 / 2; min-width: 0; }
 .habit-card.scale-row .habit-status { color: var(--color-text-muted); }
 .habit-detail-completion.scale-completion { flex-direction: column; align-items: flex-start; min-width: 0; }
-.habit-detail-header:has(.scale-completion) { grid-template-columns: minmax(0, 1fr); }
-.habit-detail-header:has(.scale-completion) .habit-detail-header-actions { align-items: flex-start; }
 .scale-detail-value { font-size: var(--font-xs); color: var(--color-text-muted); overflow-wrap: anywhere; }
 .habit-statistics[data-entry-type="scale"] .habit-statistics-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #state-stats-latest { font-size: var(--font-lg); line-height: 1.4; }

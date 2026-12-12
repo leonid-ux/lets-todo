@@ -13,14 +13,15 @@ final class TaskStore {
         String value = tasks.toString(); if (value.equals(prefs(context).getString("tasks", "[]"))) return false;
         if (!prefs(context).edit().putString("tasks", value).commit()) throw new IllegalStateException("Не удалось обновить виджет: недостаточно места"); return true;
     }
-    static synchronized void complete(Context context, String id) throws Exception {
+    static synchronized boolean complete(Context context, String id) throws Exception {
         JSONArray pending = array(context, "pending");
-        if (pending.length() >= 1000 || pendingIds(context).contains(id)) return;
+        if (pending.length() >= 1000 || pendingIds(context).contains(id)) return false;
         JSONArray tasks = tasks(context);
-        for (int i = 0; i < tasks.length(); i++) { JSONObject task = tasks.optJSONObject(i); if (task != null && id.equals(task.optString("id")) && TaskPlan.active(task)) {
+        for (int i = 0; i < tasks.length(); i++) { JSONObject task = tasks.optJSONObject(i); if (task != null && id.equals(task.optString("id")) && TaskPlan.canComplete(task)) {
             pending.put(new JSONObject().put("id", UUID.randomUUID().toString()).put("taskId", id).put("dueDate", task.opt("dueDate")).put("createdAt", System.currentTimeMillis()));
-            prefs(context).edit().putString("pending", pending.toString()).commit(); return;
+            return prefs(context).edit().putString("pending", pending.toString()).commit();
         } }
+        return false;
     }
     static synchronized void acknowledge(Context context, JSONArray ids) {
         Set<String> applied = new HashSet<>(); for (int i = 0; i < ids.length(); i++) applied.add(ids.optString(i));

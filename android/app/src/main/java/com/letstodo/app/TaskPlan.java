@@ -7,6 +7,7 @@ import org.json.*;
 final class TaskPlan {
     static String today() { return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()); }
     static boolean active(JSONObject task) { return !task.optBoolean("completed") && !task.optBoolean("private") && task.optLong("archiveClearedAt") == 0; }
+    static boolean canComplete(JSONObject task) { return active(task) && !task.optBoolean("completionBlocked"); }
     static long reminderAt(JSONObject task) {
         if (!active(task) || task.optInt("reminderMinutes") <= 0) return 0;
         String date = task.optString("dueDate"), time = task.optString("dueTime");
@@ -21,7 +22,10 @@ final class TaskPlan {
             JSONObject task = tasks.optJSONObject(i); if (task == null || task.optBoolean("private")) continue;
             boolean done = task.optLong("completedAt") > 0 && date.equals(format.format(new Date(task.optLong("completedAt"))));
             JSONArray history = task.optJSONArray("completionHistory");
-            if (history != null) for (int j = 0; j < history.length(); j++) if (date.equals(format.format(new Date(history.optLong(j))))) done = true;
+            if (history != null) for (int j = 0; !done && j < history.length(); j++) {
+                long completedAt = history.optLong(j);
+                done = completedAt > 0 && date.equals(format.format(new Date(completedAt)));
+            }
             if (done) count++;
         }
         return count;

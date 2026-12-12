@@ -2,6 +2,9 @@
 <resources>
     <string name="task_widget_name">Lets Todo — задачи</string>
     <string name="task_widget_description">Задачи на сегодня и просроченные. Отмечайте выполненное и добавляйте новые задачи.</string>
+    <string name="habit_widget_name">Lets Todo — привычки</string>
+    <string name="habit_widget_title">Привычки · Сегодня</string>
+    <string name="habit_widget_empty">На сегодня нет выбранных привычек</string>
     <string name="app_name">Lets Todo</string>
     <string name="title_activity_main">Lets Todo</string>
     <string name="package_name">com.letstodo.app</string>

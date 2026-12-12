@@ -29,7 +29,11 @@ app.whenReady().then(async () => {
         { id: 'private', type: 'timer', name: 'Секретное название', color: '#3aa8ff', private: true }
       ];
       localStorage.setItem('lets-todo.timers.v1', JSON.stringify(timers));
-      localStorage.setItem('lets-todo.timer-sessions.v1', JSON.stringify([{ id: 'first-session', timerId: 'work', startedAt: Date.now() - 59000, endedAt: null }]));
+      const now = Date.now();
+      localStorage.setItem('lets-todo.timer-sessions.v1', JSON.stringify([
+        { id: 'earlier-session', timerId: 'work', startedAt: now - 60 * 60000, endedAt: now - 30 * 60000 },
+        { id: 'first-session', timerId: 'work', startedAt: now - 59000, endedAt: null },
+      ]));
       window.dispatchEvent(new StorageEvent('storage', { key: 'lets-todo.timer-sessions.v1' }));
     })()`);
     fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
@@ -48,8 +52,11 @@ app.whenReady().then(async () => {
         const clockWidth = clock.getBoundingClientRect().width;
         assert(!badge.hidden && rect.bottom < formRect.top && Math.abs(rect.right - formRect.right) <= 2, 'Timer sits above composer aligned to its right edge');
         assert(rect.left >= 0 && rect.right <= innerWidth, 'Long timer name fits viewport');
+        assert(button.offsetWidth === button.offsetHeight && getComputedStyle(button).borderRadius === '50%', 'The timer stop target is circular');
         assert(getComputedStyle(clock).fontVariantNumeric.includes('tabular-nums'), 'Timer digits use tabular spacing');
         const before = clock.textContent;
+        const elapsed = before.split(':').reduce((total, part) => total * 60 + Number(part), 0);
+        assert(elapsed >= 59 && elapsed < 90, 'Badge shows the current session independently of earlier time');
         const tickStarted = performance.now();
         while (clock.textContent === before && performance.now() - tickStarted < 3500) await new Promise(resolve => setTimeout(resolve, 50));
         const next = badge.getBoundingClientRect(); const nextForm = form.getBoundingClientRect();
@@ -78,7 +85,7 @@ app.whenReady().then(async () => {
       assert(!badge.hidden && $('active-timer-clock').textContent === pausedTime, 'Paused time is frozen before hide deadline');
       $('active-timer-toggle').click();
       assert(badge.dataset.state === 'running' && sessions().filter(session => session.endedAt == null).length === 1, 'Resume starts one active session');
-      assert(seconds($('active-timer-clock').textContent) >= seconds(pausedTime), 'Resume retains accumulated time');
+      assert(seconds($('active-timer-clock').textContent) <= 1, 'Starting a new session restarts the badge at zero');
       await wait(4300);
       assert(!badge.hidden && badge.dataset.state === 'running', 'Resume cancels previous five-second hide');
       $('active-timer-toggle').focus({ preventScroll: true }); $('active-timer-toggle').click();

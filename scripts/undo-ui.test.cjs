@@ -47,12 +47,12 @@ app.whenReady().then(async () => {
       const settle = () => new Promise(resolve => setTimeout(resolve, 0));
       const silent = message => assert($('.undo-notice').hidden, message);
       $('#task-list [data-id="one"] .task-title').click();
-      $('#task-detail-description').value = 'Новое описание'; $('#task-detail-description').dispatchEvent(new Event('input', { bubbles: true })); await settle();
-      silent('Description autosaves without a notice');
-      $('#task-detail-tag-picker summary').click();
+      $('#task-detail-description').value = 'Новое описание'; $('#task-detail-description').dispatchEvent(new FocusEvent('blur')); await settle();
+      silent('Description saves without a notice when leaving the editor');
+      $('#task-detail-tag-toggle').click();
       [...document.querySelectorAll('#task-detail-tags input')].find(input => input.dataset.pickTag === 'личное').click(); await settle();
       assert(!$('.undo-notice').hidden && $('.undo-message').textContent.includes('Тег'), 'Tag removal offers undo');
-      $('#task-detail-description').value = 'Правка после удаления'; $('#task-detail-description').dispatchEvent(new Event('input', { bubbles: true })); await settle();
+      $('#task-detail-description').value = 'Правка после удаления'; $('#task-detail-description').dispatchEvent(new FocusEvent('blur')); await settle();
       const external = tasks(); external.find(task => task.id === 'two').title = 'Изменено на другом устройстве';
       localStorage.setItem('lets-todo.tasks.v1', JSON.stringify(external));
       window.dispatchEvent(new StorageEvent('storage', { key: 'lets-todo.tasks.v1', newValue: JSON.stringify(external) }));
@@ -72,7 +72,7 @@ app.whenReady().then(async () => {
       $('#task-list [data-id="one"] .task-check').click(); await settle(); silent('Unchecking has no notice');
       document.querySelector('#today-habit-list [data-entry-id="habit"] .habit-check').click(); await settle(); silent('Habit mark has no notice');
       $('#task-list [data-id="one"] .task-title').click();
-      $('#subtask-add-toggle').click(); $('#subtask-title').value = 'Шаг'; $('#subtask-add-form').requestSubmit(); await settle();
+      $('#subtask-title').value = 'Шаг'; $('#subtask-add-form').requestSubmit(); await settle();
       silent('Adding a subtask has no notice');
       document.querySelector('#subtask-list [data-subtask-action="delete"]').click(); await settle();
       assert($('.undo-message').textContent === 'Подзадача удалена', 'Subtask deletion offers undo');

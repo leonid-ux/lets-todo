@@ -6,10 +6,11 @@
     if (busy) { again = true; return; }
     busy = true;
     try {
-      const { actions = [] } = await native.pending();
+      const { actions = [], habitActions = [] } = await native.pending();
       const ids = window.letsTodoTaskBridge.applyWidgetActions(actions);
-      await native.publish({ tasks: window.letsTodoTaskBridge.snapshot() });
-      if (ids.length) await native.acknowledge({ ids });
+      const habitIds = window.letsTodoHabitWidget.apply(habitActions);
+      await native.publish({ tasks: window.letsTodoTaskBridge.snapshot(), habits: window.letsTodoHabitWidget.snapshot() });
+      if (ids.length || habitIds.length) await native.acknowledge({ ids, habitIds });
     } catch (error) { console.error('Android task integration:', error.message); }
     finally { busy = false; if (again) { again = false; schedule(); } }
   }
@@ -19,6 +20,7 @@
     const { action, taskId } = await native.launchAction();
     if (action === 'add') { window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'tasks' })); window.letsTodoTaskBridge.add(); }
     if (action === 'tasks' || action === 'task') { window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'tasks' })); if (action === 'task') window.letsTodoTaskBridge.open(taskId); }
+    if (action === 'habits' || action === 'habit') window.letsTodoHabitWidget.open(action === 'habit' ? taskId : null);
   }
   window.addEventListener('lets-todo:data-changed', schedule);
   window.addEventListener('lets-todo:sync-finished', schedule);

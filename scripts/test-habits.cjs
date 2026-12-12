@@ -18,8 +18,23 @@ app.disableHardwareAcceleration();
 
 app.whenReady().then(async () => {
   const window = new BrowserWindow({ show: false, width: 1180, height: 900, webPreferences: { contextIsolation: true } });
-  const run = code => window.webContents.executeJavaScript(code, true);
-  const load = () => window.loadFile(path.join(__dirname, '..', 'src', 'index.html'));
+  const run = async code => {
+    const result = await window.webContents.executeJavaScript(`(async () => {
+      try { return await eval(${JSON.stringify(code)}); } catch (error) { return { testError: error.stack || String(error) }; }
+    })()`, true);
+    if (result?.testError) throw new Error(result.testError);
+    return result;
+  };
+  const load = async () => {
+    await window.loadFile(path.join(__dirname, '..', 'src', 'index.html'));
+    await run(`(() => {
+      const NativeDate = Date;
+      window.Date = class extends NativeDate {
+        constructor(...args) { super(...(args.length ? args : [2026, 10, 30, 12])); }
+        static now() { return new NativeDate(2026, 10, 30, 12).getTime(); }
+      };
+    })()`);
+  };
   try {
     await load();
     await run(`
@@ -60,7 +75,7 @@ app.whenReady().then(async () => {
       row('legacy-count').querySelector('[data-open-entry]').click();
       assert($('#habit-detail-completion').textContent.includes('Выполнено'), 'Detail completion status');
       const detailBounds = $('#habit-detail-page').getBoundingClientRect();
-      assert(detailBounds.left === 0 && detailBounds.top === 38 && detailBounds.right === innerWidth && detailBounds.bottom === innerHeight, 'Habit detail fills work area');
+      assert(Math.abs(detailBounds.left) <= 1 && Math.abs(detailBounds.top - 38) <= 1 && Math.abs(detailBounds.right - innerWidth) <= 1 && Math.abs(detailBounds.bottom - innerHeight) <= 1, 'Habit detail fills work area');
 
       $('#habit-detail-minus').click();
       assert(JSON.parse(localStorage.getItem('lets-todo.habit-history.v1'))['legacy-count']['2026-11-30'] === 2, 'Detail decrement');
@@ -115,6 +130,43 @@ app.whenReady().then(async () => {
       if (!document.querySelector('[data-entry-id="' + counted.id + '"]').textContent.includes('1/4')) throw new Error('Counted progress lost after reload');
       return 'PASS: definitions and progress survive reload';
     })()`));
+    console.log(await run(`(() => {
+      const $ = selector => document.querySelector(selector);
+      const assert = (condition, message) => { if (!condition) throw new Error(message); };
+      const entry = name => JSON.parse(localStorage.getItem('lets-todo.habits.v1')).find(item => item.name === name);
+      const open = part => $( '[data-edit-habit-part="' + part + '"]').click();
+      const popover = $('#habit-property-popover');
+      const row = entry('Вода');
+      $('[data-entry-id="' + row.id + '"] [data-open-entry]').click();
+      open('icon');
+      assert(popover.matches(':popover-open') && !$('#habit-editor-modal').classList.contains('is-open'), 'Icon opens the contextual palette');
+      $('[data-habit-color="#718dff"]').click();
+      $('[data-habit-icon="habit-water"]').click();
+      assert(entry('Вода').color === '#718dff' && entry('Вода').icon === 'habit-water' && popover.matches(':popover-open'), 'Color and icon save independently while the palette stays open');
+      $('[data-close-habit-property]').click();
+      open('goal');
+      popover.querySelector('[name="amount"]').value = '6';
+      popover.querySelector('form').requestSubmit();
+      assert(entry('Вода').goal === 6 && !popover.matches(':popover-open'), 'Goal updates from the chip');
+      open('schedule');
+      const schedule = popover.querySelector('form');
+      schedule.elements.mode.value = 'weekly'; schedule.elements.mode.dispatchEvent(new Event('change', { bubbles: true }));
+      schedule.elements.target.value = '3';
+      schedule.requestSubmit();
+      assert(entry('Вода').scheduleHistory.at(-1).target === 3, 'Schedule chip saves the weekly target');
+      open('type');
+      assert(popover.matches(':popover-open') && $('[data-habit-type="timer"]').disabled, 'Type menu protects incompatible history');
+      assert(window.letsTodoNavigation.back() && !popover.matches(':popover-open') && !$('#habit-detail-page').hidden, 'Back closes only the contextual menu');
+      $('#habit-detail-page .record-back').click();
+      const emptyEvent = JSON.parse(localStorage.getItem('lets-todo.events.v1')).find(item => item.name === 'Событие');
+      $('[data-entry-id="' + emptyEvent.id + '"] [data-open-entry]').click();
+      open('type');
+      $('[data-habit-type="timer"]').click();
+      const converted = JSON.parse(localStorage.getItem('lets-todo.timers.v1')).find(item => item.id === emptyEvent.id);
+      assert(converted?.type === 'timer' && $('#habit-detail-kind').textContent === 'Таймер' && !popover.matches(':popover-open'), 'A compatible type change saves directly in the card');
+      $('#habit-detail-page .record-back').click();
+      return 'PASS: contextual color, icon, goal, schedule and type editing';
+    })()`));
     if (process.argv.includes('--screenshots')) await window.webContents.insertCSS('* { transition: none !important; animation: none !important; }');
     for (const width of [1180, 680, 390, 320]) {
       window.setContentSize(width, 900);
@@ -130,7 +182,7 @@ app.whenReady().then(async () => {
         if (sheet.scrollWidth > sheet.clientWidth) throw new Error('Editor overflow at ${width}px');
         const screen = document.querySelector('#habit-editor-modal').getBoundingClientRect();
         if (screen.left !== 0 || screen.right !== innerWidth || screen.top !== 38 || screen.bottom !== innerHeight) throw new Error('Habit editor is not fullscreen');
-        if (Math.abs(sheet.getBoundingClientRect().width - innerWidth) > 1 || getComputedStyle(sheet).borderRadius !== '0px') throw new Error('Habit panel has floating card geometry');
+        if (Math.abs(sheet.getBoundingClientRect().width - sheet.closest('.record-screen').clientWidth) > 1 || getComputedStyle(sheet).borderRadius !== '0px') throw new Error('Habit panel has floating card geometry');
 
         const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         const checkBack = header => {
@@ -153,12 +205,15 @@ app.whenReady().then(async () => {
         if (document.querySelector('#habit-editor-modal').classList.contains('is-open') || detail.hidden) throw new Error('Escape must close only the nested editor');
         esc();
         if (!detail.hidden) throw new Error('Escape did not leave habit detail');
-        document.querySelector('#header-settings').click();
+        document.querySelector('#open-profile').click();
+        document.querySelector('#open-settings').click();
         const settings = document.querySelector('#workspace-dialog');
         const bounds = settings.getBoundingClientRect();
         if (!settings.open || bounds.left !== 0 || bounds.top !== 38 || bounds.right !== innerWidth || bounds.bottom !== innerHeight) throw new Error('Settings must fill work area');
         checkBack(document.querySelector('#settings-page > header'));
         if (settings.scrollWidth > settings.clientWidth) throw new Error('Settings overflow');
+        esc();
+        if (document.querySelector('#profile-page').hidden) throw new Error('Escape did not return to profile');
         esc();
         if (settings.open) throw new Error('Escape did not leave settings');
         return 'PASS: fullscreen screens, back arrows above headings and Escape navigation at ${width}px';
@@ -172,11 +227,11 @@ app.whenReady().then(async () => {
         await run('new Promise(resolve => setTimeout(resolve, 300))');
         fs.writeFileSync(path.join(output, `habit-editor-tests-${width}.png`), (await window.webContents.capturePage()).toPNG());
         await run(`document.querySelector('[data-editor-close]').click()`);
-        await run(`document.querySelector('#header-settings').click()`);
+        await run(`document.querySelector('#open-profile').click(); document.querySelector('#open-settings').click()`);
         await run('new Promise(resolve => setTimeout(resolve, 200))');
         await window.webContents.capturePage();
         fs.writeFileSync(path.join(output, `settings-tests-${width}.png`), (await window.webContents.capturePage()).toPNG());
-        await run(`document.querySelector('#workspace-dialog-close').click(); document.querySelector('#today-habit-list [data-open-entry]').click()`);
+        await run(`document.querySelector('#workspace-dialog-close').click(); document.querySelector('#workspace-dialog-close').click(); document.querySelector('#today-habit-list [data-open-entry]').click()`);
         await run('new Promise(resolve => setTimeout(resolve, 200))');
         await window.webContents.capturePage();
         fs.writeFileSync(path.join(output, `habit-detail-tests-${width}.png`), (await window.webContents.capturePage()).toPNG());

@@ -55,8 +55,8 @@ final class TaskNotifications {
     }
     static NotificationCompat.Builder taskBuilder(Context context, JSONObject task, String channel, boolean snooze) {
         String id = task.optString("id");
-        NotificationCompat.Builder builder = builder(context, channel).setContentIntent(TaskWidgetProvider.open(context, "TASK", id))
-            .addAction(R.drawable.ic_notification, "Выполнено", action(context, TaskActionReceiver.COMPLETE, id, TaskPlan.signature(task)));
+        NotificationCompat.Builder builder = builder(context, channel).setContentIntent(TaskWidgetProvider.open(context, "TASK", id));
+        if (TaskPlan.canComplete(task)) builder.addAction(R.drawable.ic_notification, "Выполнено", action(context, TaskActionReceiver.COMPLETE, id, TaskPlan.signature(task)));
         if (snooze) builder.addAction(R.drawable.ic_notification, "Через 15 минут", action(context, TaskActionReceiver.SNOOZE, id, TaskPlan.signature(task)));
         return builder.addAction(R.drawable.ic_notification, "Открыть", TaskWidgetProvider.open(context, "TASK", id));
     }

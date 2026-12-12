@@ -2,6 +2,26 @@
 
 The complete release history of Lets Todo, kept independently of installers and build folders.
 
+## 0.3.0
+
+### Tasks
+
+- Paste a list to create one subtask per line. Swipe to delete a subtask on touchscreens and undo accidental deletions.
+- Completed tasks are now split into pages.
+
+### Habits and statistics
+
+- Schedule habits by weekday or set a weekly target. Schedule changes preserve past results.
+- Pause a habit until a chosen date. The calendar accounts for rest days.
+- Review weekly, monthly or all-time statistics. Private tasks are excluded from completed-task totals.
+
+### Windows and Android
+
+- Task tags sync across devices. Private tasks stay on the device.
+- Settings now group app preferences, sync and data separately.
+- Windows supports a minimum window width of 680 pixels.
+- Mark habits as done from the new Android home screen widget.
+
 ## 0.2.0
 
 ### Android

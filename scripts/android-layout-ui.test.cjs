@@ -49,7 +49,7 @@ app.whenReady().then(async () => {
     }
     win.setContentSize(390, 850);
     console.log(await run(`${helpers}
-      document.documentElement.classList.add('platform-android'); navigate('settings'); await frame();
+      document.documentElement.classList.add('platform-android'); navigate('profile'); $('open-settings').click(); await frame();
       assert(getComputedStyle(document.querySelector('.window-titlebar')).display === 'none', 'Desktop titlebar visible on Android');
       const workspace = $('workspace-dialog'), header = $('settings-page').querySelector(':scope > header');
       assert(workspace.getBoundingClientRect().top === 0, 'Main interface leaks above settings');
@@ -57,8 +57,8 @@ app.whenReady().then(async () => {
       const top = header.getBoundingClientRect().top; workspace.scrollTop = 500; await frame();
       assert(Math.abs(header.getBoundingClientRect().top - top) < 1, 'Settings header scrolls away');
       assert($('workspace-dialog-close').getBoundingClientRect().top >= 0, 'Back button off screen');
-      assert(window.letsTodoNavigation.back() && !workspace.open, 'Android back fails to close settings');
-      navigate('profile'); $('edit-profile').click();
+      assert(window.letsTodoNavigation.back() && workspace.open && !$('profile-page').hidden, 'Android back returns from settings to the profile');
+      $('edit-profile').click();
       assert($('profile-editor-dialog').open, 'Profile editor not open');
       assert(window.letsTodoNavigation.back() && !$('profile-editor-dialog').open && workspace.open, 'Back must close nested dialog first');
       window.letsTodoNavigation.back();

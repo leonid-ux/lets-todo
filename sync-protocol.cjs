@@ -7,6 +7,8 @@ const COLLECTION_KEYS = Object.freeze({
   timers: 'lets-todo.timers.v1',
   habitHistory: 'lets-todo.habit-history.v1',
   timerSessions: 'lets-todo.timer-sessions.v1',
+  profile: 'lets-todo.profile.v1',
+  taskTags: 'lets-todo.task-tags.v1',
 });
 
 const MESSAGE_TYPES = Object.freeze({

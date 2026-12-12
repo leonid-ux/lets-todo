@@ -63,7 +63,7 @@ app.whenReady().then(async () => {
       assert(rows().join('|') === 'Подготовить отчёт|Позвонить клиенту|Прочитать статью|Обсудить дизайн|Купить билеты', 'Five nearest tasks sorted by date then time, untimed last');
       assert(!$('#upcoming-tasks-heading') && $('.upcoming-tasks').getAttribute('aria-label') === 'Предстоящие задачи', 'Upcoming section has an accessible label without a visible heading');
       assert($('#upcoming-tasks-more').textContent.includes('Показать ещё · 27'), 'Remaining count includes all future tasks');
-      assert($('.upcoming-day-label').textContent === 'Завтра', 'Tomorrow group');
+      assert($('.upcoming-day-label').textContent === 'вторник, 29 декабря', 'Tomorrow group uses the weekday and date');
       assert(!$('.upcoming-tasks').textContent.includes('Завершённая будущая') && !$('.upcoming-tasks').textContent.includes('Очищенная'), 'Completed and cleared tasks excluded');
       assert([...document.querySelectorAll('.upcoming-tasks [data-action="date"]')].every(button => button.textContent.trim()) && $('.upcoming-tasks [data-action="date"]').textContent.trim() === '29 декабря', 'Every upcoming task displays its date beside the calendar icon');
       assert($('.section-label--overdue').compareDocumentPosition($('.upcoming-tasks')) & Node.DOCUMENT_POSITION_FOLLOWING, 'Upcoming follows current and overdue tasks');
@@ -85,6 +85,7 @@ app.whenReady().then(async () => {
       click('[data-task-date="' + dayKey(1) + '"]');
       assert(!$('.upcoming-tasks'), 'Upcoming hidden on another selected day');
       assert(document.querySelectorAll('#task-list .task').length === 3, 'Selected date only shows that day');
+      assert($('.section-label--today > span').textContent === 'Вторник, 29 декабря', 'Selecting tomorrow uses the same weekday and date without a relative label');
       click('#task-go-today'); assert(rows().length === 5, 'Returning to today resets preview');
       click('[data-filter-priority="urgent"]');
       assert(rows().join('|') === 'Подготовить отчёт|Проверить план' && !$('#upcoming-tasks-more'), 'Priority filter applies before pagination');

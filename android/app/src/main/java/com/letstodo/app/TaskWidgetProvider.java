@@ -36,8 +36,13 @@ public class TaskWidgetProvider extends AppWidgetProvider {
                 RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.task_widget_row);
                 row.setTextViewText(R.id.widget_task_title, task.optString("title"));
                 row.setOnClickPendingIntent(R.id.widget_task_title, open(context, "TASK", taskId));
-                Intent complete = new Intent(context, TaskWidgetProvider.class).setAction(COMPLETE).setData(Uri.parse("letstodo://complete/" + Uri.encode(taskId) + "/" + Uri.encode(TaskPlan.signature(task)))).putExtra("taskId", taskId).putExtra("signature", TaskPlan.signature(task));
-                row.setOnClickPendingIntent(R.id.widget_complete, PendingIntent.getBroadcast(context, 0, complete, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                if (TaskPlan.canComplete(task)) {
+                    Intent complete = new Intent(context, TaskWidgetProvider.class).setAction(COMPLETE).setData(Uri.parse("letstodo://complete/" + Uri.encode(taskId) + "/" + Uri.encode(TaskPlan.signature(task)))).putExtra("taskId", taskId).putExtra("signature", TaskPlan.signature(task));
+                    row.setOnClickPendingIntent(R.id.widget_complete, PendingIntent.getBroadcast(context, 0, complete, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                } else {
+                    row.setContentDescription(R.id.widget_complete, "Открыть подзадачи");
+                    row.setOnClickPendingIntent(R.id.widget_complete, open(context, "TASK", taskId));
+                }
                 view.addView(R.id.widget_tasks, row);
             }
             view.setViewVisibility(R.id.widget_tasks, tasks.isEmpty() ? View.GONE : View.VISIBLE);
@@ -52,7 +57,9 @@ public class TaskWidgetProvider extends AppWidgetProvider {
         super.onReceive(context, intent);
         if (COMPLETE.equals(intent.getAction())) {
             if (!TaskNotifications.matchesTask(context, intent.getStringExtra("taskId"), intent.getStringExtra("signature"))) return;
-            try { TaskStore.complete(context, intent.getStringExtra("taskId")); TaskNotifications.cancelTask(context, intent.getStringExtra("taskId")); } catch (Exception ignored) {}
+            try {
+                if (TaskStore.complete(context, intent.getStringExtra("taskId"))) TaskNotifications.cancelTask(context, intent.getStringExtra("taskId"));
+            } catch (Exception ignored) {}
             updateAll(context); TaskNotifications.schedule(context);
             TaskCompanionPlugin.signalTaskChange();
         }

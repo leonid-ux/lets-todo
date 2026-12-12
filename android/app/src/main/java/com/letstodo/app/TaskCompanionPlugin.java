@@ -22,11 +22,18 @@ public class TaskCompanionPlugin extends Plugin {
             JSArray tasks = call.getArray("tasks", new JSArray());
             JSONArray previous = TaskStore.tasks(getContext());
             if (TaskStore.publish(getContext(), tasks)) { TaskNotifications.reconcile(getContext(), previous, tasks); TaskWidgetProvider.updateAll(getContext()); TaskNotifications.schedule(getContext()); }
+            if (call.getData().has("habits") && HabitWidgetStore.publish(getContext(), call.getArray("habits", new JSArray()))) HabitWidgetProvider.updateAll(getContext());
             call.resolve();
         } catch (Exception ex) { call.reject(ex.getMessage(), ex); } });
     }
-    @PluginMethod public void pending(PluginCall call) { JSObject value = new JSObject(); value.put("actions", TaskStore.array(getContext(), "pending")); call.resolve(value); }
-    @PluginMethod public void acknowledge(PluginCall call) { TaskStore.acknowledge(getContext(), call.getArray("ids", new JSArray())); TaskWidgetProvider.updateAll(getContext()); call.resolve(); }
+    @PluginMethod public void pending(PluginCall call) { JSObject value = new JSObject(); value.put("actions", TaskStore.array(getContext(), "pending")); value.put("habitActions", HabitWidgetStore.pending(getContext())); call.resolve(value); }
+    @PluginMethod public void acknowledge(PluginCall call) {
+        JSArray taskIds = call.getArray("ids", new JSArray());
+        JSArray habitIds = call.getArray("habitIds", new JSArray());
+        if (taskIds.length() > 0) { TaskStore.acknowledge(getContext(), taskIds); TaskWidgetProvider.updateAll(getContext()); }
+        if (habitIds.length() > 0) { HabitWidgetStore.acknowledge(getContext(), habitIds); HabitWidgetProvider.updateAll(getContext()); }
+        call.resolve();
+    }
     private JSObject preferences() throws Exception {
         SharedPreferences prefs = TaskStore.prefs(getContext());
         return JSObject.fromJSONObject(new JSONObject().put("hapticsEnabled", prefs.getBoolean("hapticsEnabled", true)).put("notificationsEnabled", TaskNotifications.enabled(getContext()) && TaskNotifications.permitted(getContext())).put("overdueSummaryEnabled", prefs.getBoolean("overdueSummaryEnabled", true)).put("syncNotificationsEnabled", prefs.getBoolean("syncNotificationsEnabled", true)).put("remindersSoundEnabled", prefs.getBoolean("remindersSoundEnabled", true)).put("inProgressNotificationEnabled", prefs.getBoolean("inProgressNotificationEnabled", true)).put("dailyDigestEnabled", prefs.getBoolean("dailyDigestEnabled", false)).put("dailyDigestTime", prefs.getString("dailyDigestTime", "21:00")).put("notificationPermission", TaskNotifications.permitted(getContext())).put("exactAlarms", TaskNotifications.exact(getContext())).put("minimizeToTray", false));
@@ -66,11 +73,29 @@ public class TaskCompanionPlugin extends Plugin {
     @PluginMethod public void addWidget(PluginCall call) {
         AppWidgetManager manager = AppWidgetManager.getInstance(getContext()); JSObject result = new JSObject();
         boolean supported = Build.VERSION.SDK_INT >= 26 && manager.isRequestPinAppWidgetSupported();
-        result.put("supported", supported); if (supported) manager.requestPinAppWidget(new ComponentName(getContext(), TaskWidgetProvider.class), null, null);
+        Class<?> provider = call.getBoolean("habits", false) ? HabitWidgetProvider.class : TaskWidgetProvider.class;
+        result.put("supported", supported); if (supported) manager.requestPinAppWidget(new ComponentName(getContext(), provider), null, null);
         call.resolve(result);
     }
-    @PluginMethod public void launchAction(PluginCall call) { JSObject result = new JSObject(); Intent intent = getActivity().getIntent(); String action = intent.getAction(); result.put("action", "com.letstodo.app.OPEN_ADD".equals(action) ? "add" : "com.letstodo.app.OPEN_TASK".equals(action) ? "task" : "com.letstodo.app.OPEN_TASKS".equals(action) ? "tasks" : "none"); result.put("taskId", intent.getStringExtra("taskId")); intent.setAction(Intent.ACTION_MAIN); intent.removeExtra("taskId"); call.resolve(result); }
-    @Override protected void handleOnResume() { notifyListeners("resume", new JSObject()); TaskWidgetProvider.updateAll(getContext()); TaskNotifications.schedule(getContext()); }
+    @PluginMethod public void launchAction(PluginCall call) {
+        JSObject result = new JSObject();
+        Intent intent = getActivity().getIntent();
+        String action = intent.getAction();
+        String view = switch (action == null ? "" : action) {
+            case "com.letstodo.app.OPEN_ADD" -> "add";
+            case "com.letstodo.app.OPEN_TASK" -> "task";
+            case "com.letstodo.app.OPEN_TASKS" -> "tasks";
+            case "com.letstodo.app.OPEN_HABITS" -> "habits";
+            case "com.letstodo.app.OPEN_HABIT" -> "habit";
+            default -> "none";
+        };
+        result.put("action", view);
+        result.put("taskId", intent.getStringExtra("taskId"));
+        intent.setAction(Intent.ACTION_MAIN);
+        intent.removeExtra("taskId");
+        call.resolve(result);
+    }
+    @Override protected void handleOnResume() { notifyListeners("resume", new JSObject()); TaskWidgetProvider.updateAll(getContext()); HabitWidgetProvider.updateAll(getContext()); TaskNotifications.schedule(getContext()); }
     @Override protected void handleOnNewIntent(Intent intent) { getActivity().setIntent(intent); notifyListeners("resume", new JSObject()); }
     @Override protected void handleOnDestroy() { worker.shutdownNow(); }
 }

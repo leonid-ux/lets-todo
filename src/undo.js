@@ -26,11 +26,9 @@
     if (!entry) return hide();
     const parent = document.querySelector('dialog[open]') || document.body;
     if (toast.parentElement !== parent) { hide(); parent.append(toast); }
+    window.letsTodoSubtasks?.positionNotice(toast);
     toast.querySelector('.undo-message').textContent = entry.label;
     toast.querySelector('.undo-time').textContent = `${Math.max(1, Math.ceil((entry.expires - (pausedAt || Date.now())) / 1000))} с`;
-    const composer = document.getElementById('quick-add');
-    const aboveComposer = composer && !document.getElementById('tasks-page').hidden && !document.querySelector('.quick-add-modal.is-open, dialog[open]');
-    toast.style.bottom = `${aboveComposer ? Math.max(20, innerHeight - composer.getBoundingClientRect().top + 12) : 20}px`;
     toast.hidden = false;
     if (!toast.matches(':popover-open')) toast.showPopover();
   };
@@ -75,6 +73,12 @@
     for (const [name, label] of [['habits', 'Привычка удалена'], ['events', 'Событие удалено'], ['timers', 'Таймер удалён'], ['timer-sessions', 'Сессия удалена']]) {
       const key = `lets-todo.${name}.v1`;
       if (removed(before[key], after[key])) return label;
+      if (['habits', 'timers'].includes(name)) {
+        for (const entry of before[key]) {
+          const next = after[key].find(item => item.id === entry.id);
+          if (next && removed(entry.subtasks || [], next.subtasks || [])) return 'Подзадача удалена';
+        }
+      }
     }
     return null;
   };

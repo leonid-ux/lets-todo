@@ -71,6 +71,8 @@ app.whenReady().then(async () => {
       click('#archive-list [data-id="task-new"] .task-check');
       assert(rows().length === 1, 'Task restoration updates archive');
       click('#workspace-dialog-close');
+      assert(!$('#profile-page').hidden && $('#workspace-dialog').open, 'Back from the archive returns to the profile');
+      click('#workspace-dialog-close');
       click('[data-filter-action="clear"]');
       assert($('#task-list [data-id="task-new"]'), 'Restored task appears on home');
       click('#today-habit-list [data-entry-id="habit-old"] [data-open-entry]');
@@ -94,13 +96,18 @@ app.whenReady().then(async () => {
       assert(tasks.find(item => item.id === 'task-old').archiveClearedAt && habits.find(item => item.id === 'habit-old').archiveClearedAt, 'Cleared state must be persisted on task and habit');
       assert(!habits.find(item => item.id === 'habit-private').archiveClearedAt, 'Clear leaves locked private entries untouched');
       assert(!tasks.find(item => item.id === 'task-repeat').archiveClearedAt, 'Clear leaves active recurring tasks and their history untouched');
-      click('#archive-page [data-page="profile"]');
+      assert(!$('#archive-page .back-link'), 'Archive uses only the shared back button');
+      click('#workspace-dialog-close');
       assert($('#profile-completed-count').textContent === String(window.__archiveStatsBefore.month.completedTasks), 'Profile completion metric remains correct');
       click('#open-statistics');
+      const statsHeading = $('#statistics-heading');
+      assert(statsHeading.nextElementSibling.matches('.period-switcher') && !$('#statistics-page .back-link'), 'Statistics places periods directly under the title and uses one back button');
       assert($('#stats-tasks-total').textContent === String(window.__archiveStatsBefore.month.completedTasks) && $('#stats-habit-goals').textContent === String(window.__archiveStatsBefore.month.achievedHabitGoals), 'Statistics UI retains task and habit metrics');
       click('[data-period="all"]');
       assert($('#stats-tasks-total').textContent === '2' && $('#stats-habit-goals').textContent === '2', 'All-time statistics UI retains cleared records');
       localStorage.setItem('archive-test-expected-stats', JSON.stringify(window.__archiveStatsBefore));
+      click('#workspace-dialog-close');
+      assert($('#workspace-dialog').open && !$('#profile-page').hidden, 'Back from statistics returns to the profile');
       click('#workspace-dialog-close');
       click('#task-filter-show-hidden');
       assert(!$('#task-list [data-id="task-old"]'), 'Cleared task stays absent even with hidden tasks enabled');

@@ -98,6 +98,10 @@ app.whenReady().then(async () => {
       assertRunning(!runningStored('undated').completed, 'Click completed day restores task');
       runningCell('later', '2026-12-04').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
       assertRunning(runningStored('later').dueDate === '2026-12-04' && runningCell('later', '2026-12-03').classList.contains('is-moved') && runningCell('later', '2026-12-04').classList.contains('is-planned'), 'Shift click moves a task and keeps transfer marker');
+      document.querySelector('[data-running-move]').click();
+      runningCell('later', '2026-12-05').click();
+      assertRunning(runningStored('later').dueDate === '2026-12-05' && !runningStored('later').completed && document.querySelector('[data-running-move]').getAttribute('aria-pressed') === 'false', 'Move control transfers with an ordinary tap and exits move mode');
+      runningCell('later', '2026-12-04').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
       assertRunning(document.activeElement === runningCell('later', '2026-12-04'), 'Scheduling preserves keyboard focus');
       runningCell('later', '2026-12-02').click();
       assertRunning(runningCell('later', '2026-12-02').classList.contains('is-completed') && runningCell('later', '2026-12-04').classList.contains('is-moved'), 'Off-plan completion marks original planned day as transferred');
@@ -119,8 +123,12 @@ app.whenReady().then(async () => {
       nameField.focus(); nameField.value = 'Согласовать интерфейс'; nameField.dispatchEvent(new Event('input', { bubbles: true }));
       nameField.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
       const target = runningCell('today', '2026-12-01'); target.focus(); target.click(); await runningWait(30);
-      assertRunning(runningStored('today').completed && runningStored('today').title === 'Согласовать интерфейс', 'Editing then clicking a day commits text and completes');
+      assertRunning(!runningStored('today').completed && runningStored('today').title === 'Согласовать интерфейс' && document.querySelector('[data-running-feedback]').textContent.includes('подзадачи'), 'Editing commits text but unfinished subtasks block completing on a day');
       assertRunning(document.activeElement === runningCell('today', '2026-12-01'), 'Inline rename preserves focused day');
+      assertRunning(runningRow('today').querySelector('.task-check').disabled, 'Unfinished subtasks disable the parent checkbox');
+      for (const id of ['step', 'step-2']) document.querySelector('.running-subtask[data-subtask-id="' + id + '"] [data-running-date="2026-12-01"]').click();
+      runningCell('today', '2026-12-01').click();
+      assertRunning(runningStored('today').completed, 'Parent can be completed after all subtasks');
       runningCell('today', '2026-12-01').click();
       habitCell('habit-single', '2026-12-01').click();
       assertRunning(habitCount('habit-single', '2026-12-01') === 1, 'Habit cell writes existing history');

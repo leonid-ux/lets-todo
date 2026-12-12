@@ -1,46 +1,85 @@
 (() => {
   const api = window.letsTodo?.sync;
+  if (!api) return;
   const keys = {
     tasks: 'lets-todo.tasks.v1', habits: 'lets-todo.habits.v1', events: 'lets-todo.events.v1',
-    timers: 'lets-todo.timers.v1', habitHistory: 'lets-todo.habit-history.v1', timerSessions: 'lets-todo.timer-sessions.v1', profile: 'lets-todo.profile.v1',
+    timers: 'lets-todo.timers.v1', habitHistory: 'lets-todo.habit-history.v1', timerSessions: 'lets-todo.timer-sessions.v1', profile: 'lets-todo.profile.v1', taskTags: 'lets-todo.task-tags.v1',
   };
   const metaKey = 'lets-todo.sync-meta.v1';
-  const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback)); } catch (_) { return fallback; } };
+  const collectionNames = Object.keys(keys);
+  const storageKeys = [...Object.values(keys), metaKey];
+  const parse = (raw, fallback) => {
+    try { return JSON.parse(raw) ?? fallback; } catch (_) { return fallback; }
+  };
+  const readStorage = () => Object.fromEntries(storageKeys.map(key => [key, localStorage.getItem(key)]));
+  const storageMatches = raw => storageKeys.every(key => localStorage.getItem(key) === raw[key]);
   // Java and JavaScript serialize object keys in different orders.
   const normalize = value => Array.isArray(value) ? value.map(normalize) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, normalize(value[key])])) : value;
   const stable = value => JSON.stringify(normalize(value));
-  const hash = async value => {
-    const bytes = new TextEncoder().encode(stable(value));
+  const hash = async serialized => {
+    const bytes = new TextEncoder().encode(serialized);
     const digest = await crypto.subtle.digest('SHA-256', bytes);
     return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
   };
   let deviceId = 'local';
   let captureTimer = null;
   let applying = false;
-  const privateEntryIds = () => new Set(['habits', 'events', 'timers'].flatMap(name => read(keys[name], [])).filter(item => item?.private).map(item => String(item.id)));
+  const privateEntryIds = data => new Set(['habits', 'events', 'timers'].flatMap(name => data[name]).filter(item => item?.private).map(item => String(item.id)));
 
-  function collectionItems(name) {
-    const value = read(keys[name], name === 'habitHistory' ? {} : []);
-    const privateIds = privateEntryIds();
-    if (name !== 'habitHistory') return Array.isArray(value) ? value.filter(item => !(item?.private || ((name === 'timerSessions') && privateIds.has(String(item?.timerId))))).map(item => ({ id: String(item.id), value: item })).filter(item => item.id && item.id !== 'undefined') : [];
+  function collectionItems(name, value, privateIds) {
+    if (name !== 'habitHistory') {
+      return value.filter(item => item?.id != null && !item.private && (name !== 'timerSessions' || !privateIds.has(String(item.timerId))))
+        .map(item => ({ id: String(item.id), value: item })).filter(item => item.id);
+    }
     return Object.entries(value).filter(([habitId]) => !privateIds.has(String(habitId))).flatMap(([habitId, dates]) => Object.entries(dates || {}).map(([date, count]) => ({ id: `${habitId}|${date}`, value: { habitId, date, count } })));
   }
 
-  async function captureSnapshotImpl() {
-    const meta = read(metaKey, { clock: 0, collections: {} });
-    for (const name of Object.keys(keys)) {
-      const previous = meta.collections[name] || {};
-      const current = collectionItems(name); const present = new Set();
+  async function captureState(raw) {
+    const meta = parse(raw[metaKey], { clock: 0, collections: {} });
+    const data = Object.fromEntries(collectionNames.map(name => {
+      const value = parse(raw[keys[name]], null);
+      return [name, name === 'habitHistory' ? value || {} : Array.isArray(value) ? value : []];
+    }));
+    const privateIds = privateEntryIds(data);
+    for (const name of collectionNames) {
+      const previous = Object.assign(Object.create(null), meta.collections[name]);
+      const current = collectionItems(name, data[name], privateIds);
+      const present = new Set();
       for (const item of current) {
-        present.add(item.id); const itemHash = await hash(item.value); const old = previous[item.id];
+        present.add(item.id);
+        const old = previous[item.id];
+        const serialized = stable(item.value);
+        if (old?.hash && !old.deleted && serialized === stable(old.value)) continue;
+        const itemHash = await hash(serialized);
         if (!old || old.hash !== itemHash || old.deleted) previous[item.id] = { hash: itemHash, deleted: false, revision: { counter: ++meta.clock, deviceId }, modifiedAt: Date.now() };
         previous[item.id].value = item.value;
       }
       for (const [id, old] of Object.entries(previous)) if (!present.has(id) && !old.deleted) previous[id] = { deleted: true, revision: { counter: ++meta.clock, deviceId }, modifiedAt: Date.now() };
       meta.collections[name] = previous;
     }
-    localStorage.setItem(metaKey, JSON.stringify(meta));
-    return { version: 1, deviceId, platform: api?.isClient ? 'Android' : 'Windows', generatedAt: Date.now(), collections: meta.collections };
+    return { meta, data, privateIds };
+  }
+
+  function writeIfChanged(key, value, previous) {
+    const serialized = JSON.stringify(value);
+    if (serialized === previous) return false;
+    localStorage.setItem(key, serialized);
+    return true;
+  }
+
+  function snapshotFrom(meta) {
+    return { version: 1, deviceId, platform: api.isClient ? 'Android' : 'Windows', generatedAt: Date.now(), collections: meta.collections };
+  }
+
+  async function captureSnapshotImpl() {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const raw = readStorage();
+      const { meta } = await captureState(raw);
+      if (!storageMatches(raw)) continue;
+      writeIfChanged(metaKey, meta, raw[metaKey]);
+      return snapshotFrom(meta);
+    }
+    throw new Error('Данные меняются во время синхронизации. Повторите попытку.');
   }
 
   function remoteWins(local, remote) {
@@ -51,64 +90,104 @@
     return String(remote.revision?.deviceId || '') > String(local.revision?.deviceId || '');
   }
 
-  function writeCollection(name, records) {
+  function mergedCollection(name, records, existing, privateIds) {
     if (name === 'habitHistory') {
-      const result = {};
-      Object.values(records).filter(item => !item.deleted && item.value).forEach(item => { const { habitId, date, count } = item.value; (result[habitId] ||= {})[date] = count; });
-      const privateIds = privateEntryIds(); const existing = read(keys[name], {}); Object.entries(existing).filter(([id]) => privateIds.has(String(id))).forEach(([id, dates]) => { result[id] = dates; });
-      localStorage.setItem(keys[name], JSON.stringify(result)); return;
+      const result = Object.create(null);
+      for (const item of Object.values(records)) {
+        if (item.deleted || !item.value) continue;
+        const { habitId, date, count } = item.value;
+        if (!privateIds.has(String(habitId))) (result[habitId] ||= Object.create(null))[date] = count;
+      }
+      for (const [id, dates] of Object.entries(existing)) if (privateIds.has(id)) result[id] = dates;
+      return result;
     }
-    const result = Object.values(records).filter(item => !item.deleted && item.value).map(item => item.value);
-    const privateIds = privateEntryIds(); const existing = read(keys[name], []);
-    if (['habits', 'events', 'timers'].includes(name)) result.push(...existing.filter(item => item?.private));
-    if (name === 'timerSessions') result.push(...existing.filter(item => privateIds.has(String(item?.timerId))));
-    localStorage.setItem(keys[name], JSON.stringify(result));
+    const isPrivate = item => item?.private || (name === 'timerSessions' && privateIds.has(String(item?.timerId)));
+    const privateItems = existing.filter(isPrivate);
+    const localOnlyIds = new Set(privateItems.map(item => String(item.id)));
+    const shared = Object.values(records).filter(item => !item.deleted && item.value && !isPrivate(item.value) && !localOnlyIds.has(String(item.value.id)));
+    return [...shared.map(item => item.value), ...privateItems];
+  }
+
+  function taskChange(id, previous, record) {
+    if (previous?.deleted === record.deleted && previous?.hash === record.hash) return null;
+    const before = previous?.deleted ? null : previous?.value;
+    const after = record.deleted ? null : record.value;
+    const meaningful = value => {
+      if (!value) return null;
+      const { reminderSentFor, ...rest } = value;
+      return rest;
+    };
+    if (before?.private || after?.private || stable(meaningful(before)) === stable(meaningful(after))) return null;
+    const previousCompletions = new Set(before?.completionHistory || []);
+    const completedOccurrence = after?.completionHistory?.some(at => !previousCompletions.has(at));
+    let kind = 'изменена';
+    if (!after || after.archiveClearedAt) kind = 'удалена';
+    else if (!before || before.archiveClearedAt) kind = 'добавлена';
+    else if ((!before.completed && after.completed) || completedOccurrence) kind = 'выполнена';
+    else if (!before.startedAt && after.startedAt) kind = 'начата';
+    return { kind, title: (after || before)?.title || 'Без названия', taskId: id };
+  }
+
+  async function prepareMerge(snapshot, raw) {
+    const { meta, data, privateIds } = await captureState(raw);
+    const peers = new Set(meta.taskNotificationPeers || []);
+    const notify = peers.has(snapshot.deviceId);
+    const changes = [];
+    const collections = new Map();
+    for (const name of collectionNames) {
+      const local = meta.collections[name];
+      const remote = snapshot.collections[name] || {};
+      let changed = false;
+      const localPrivateTasks = name === 'tasks' ? new Set(data.tasks.filter(task => task?.private).map(task => String(task.id))) : null;
+      for (const [id, record] of Object.entries(remote)) {
+        const counter = Number(record?.revision?.counter);
+        if (!record?.revision?.deviceId || !Number.isSafeInteger(counter) || counter < 0) continue;
+        if (!record.deleted && (!record.value || typeof record.value !== 'object' || record.value.private)) continue;
+        meta.clock = Math.max(meta.clock, counter);
+        const previous = local[id];
+        if (!remoteWins(previous, record)) continue;
+        const itemHash = record.deleted ? undefined : await hash(stable(record.value));
+        const next = { ...record, hash: itemHash };
+        if (notify && localPrivateTasks && !localPrivateTasks.has(id) && next.revision.deviceId !== deviceId) {
+          const change = taskChange(id, previous, next);
+          if (change) changes.push(change);
+        }
+        local[id] = next;
+        if (previous?.hash !== next.hash || Boolean(previous?.deleted) !== Boolean(next.deleted)) changed = true;
+      }
+      if (changed) collections.set(name, mergedCollection(name, local, data[name], privateIds));
+    }
+    peers.add(snapshot.deviceId);
+    meta.taskNotificationPeers = [...peers].slice(-50);
+    return { meta, collections, changes };
   }
 
   async function mergeSnapshotImpl(snapshot) {
     if (!snapshot || snapshot.version !== 1 || !snapshot.collections) throw new Error('Неподдерживаемый формат синхронизации');
-    // Capture edits made while a network request was in flight before applying its response.
-    await captureSnapshotImpl();
-    const meta = read(metaKey, { clock: 0, collections: {} });
-    const peers = new Set(meta.taskNotificationPeers || []);
-    const notify = peers.has(snapshot.deviceId);
-    const changes = [];
-    applying = true;
-    try {
-      for (const name of Object.keys(keys)) {
-        const local = meta.collections[name] || {}; const remote = snapshot.collections[name] || {};
-        for (const [id, record] of Object.entries(remote)) {
-          if (!record?.revision?.deviceId || !Number.isFinite(Number(record.revision.counter))) continue;
-          if (remoteWins(local[id], record)) {
-            const previous = local[id];
-            const itemHash = record.deleted ? undefined : await hash(record.value);
-            if (name === 'tasks' && notify && record.revision.deviceId !== deviceId && (!previous || previous.deleted !== record.deleted || previous.hash !== itemHash)) {
-              const before = previous?.deleted ? null : previous?.value;
-              const after = record.deleted ? null : record.value;
-              const meaningful = value => { if (!value) return null; const { reminderSentFor, ...rest } = value; return rest; };
-              if (!before?.private && !after?.private && stable(meaningful(before)) !== stable(meaningful(after))) {
-                const completedOccurrence = after?.completionHistory?.some(at => !(before?.completionHistory || []).includes(at));
-                const kind = !after || after.archiveClearedAt ? 'удалена' : !before || before.archiveClearedAt ? 'добавлена' : (!before.completed && after.completed) || completedOccurrence ? 'выполнена' : !before.startedAt && after.startedAt ? 'начата' : 'изменена';
-                changes.push({ kind, title: (after || before)?.title || 'Без названия', taskId: id });
-              }
-            }
-            local[id] = { ...record, hash: itemHash };
-          }
-          meta.clock = Math.max(meta.clock, Number(record.revision.counter || 0));
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const raw = readStorage();
+      const { meta, collections, changes } = await prepareMerge(snapshot, raw);
+      // A local edit can land while Web Crypto is hashing a snapshot.
+      if (!storageMatches(raw)) continue;
+      applying = true;
+      try {
+        const changedKeys = [];
+        for (const [name, value] of collections) {
+          const key = keys[name];
+          if (writeIfChanged(key, value, raw[key])) changedKeys.push(key);
         }
-        meta.collections[name] = local; writeCollection(name, local);
+        writeIfChanged(metaKey, meta, raw[metaKey]);
+        for (const key of changedKeys) window.dispatchEvent(new StorageEvent('storage', { key, newValue: localStorage.getItem(key) }));
+        if (changedKeys.length) window.dispatchEvent(new CustomEvent('lets-todo:data-changed', { detail: { source: 'sync' } }));
+      } finally { applying = false; }
+      if (changes.length) {
+        const source = snapshot.platform === 'Windows' ? ' на компьютере' : snapshot.platform === 'Android' ? ' на телефоне' : '';
+        const payload = changes.length === 1 ? { title: `Задача ${changes[0].kind}${source}`, body: changes[0].title } : { title: `Изменения задач${source || ' на другом устройстве'}: ${changes.length}`, body: changes.slice(0, 5).map(change => `${change.kind}: ${change.title}`).join('\n') };
+        Promise.resolve(window.letsTodo?.showNotification?.({ ...payload, category: 'task-activity' })).catch(() => {});
       }
-      peers.add(snapshot.deviceId); meta.taskNotificationPeers = [...peers].slice(-50);
-      localStorage.setItem(metaKey, JSON.stringify(meta));
-      for (const key of Object.values(keys)) window.dispatchEvent(new StorageEvent('storage', { key, newValue: localStorage.getItem(key) }));
-      window.dispatchEvent(new CustomEvent('lets-todo:data-changed', { detail: { source: 'sync' } }));
-    } finally { applying = false; }
-    if (changes.length) {
-      const source = snapshot.platform === 'Windows' ? ' на компьютере' : snapshot.platform === 'Android' ? ' на телефоне' : '';
-      const payload = changes.length === 1 ? { title: `Задача ${changes[0].kind}${source}`, body: changes[0].title } : { title: `Изменения задач${source || ' на другом устройстве'}: ${changes.length}`, body: changes.slice(0, 5).map(change => `${change.kind}: ${change.title}`).join('\n') };
-      Promise.resolve(window.letsTodo?.showNotification?.({ ...payload, category: 'task-activity' })).catch(() => {});
+      return collections.size ? captureSnapshotImpl() : snapshotFrom(meta);
     }
-    return captureSnapshotImpl();
+    throw new Error('Данные меняются во время синхронизации. Повторите попытку.');
   }
 
   let operation = Promise.resolve();
@@ -124,21 +203,30 @@
   api?.onMessage(async ({ requestId, message }) => {
     try {
       if (message.type === 'sync.pull') return api.respond(requestId, { type: 'sync.result', ok: true, snapshot: await captureSnapshot() });
-      if (message.type === 'sync.push') return api.respond(requestId, { type: 'sync.result', ok: true, snapshot: await mergeSnapshot(message.snapshot) });
+      if (message.type === 'sync.push') {
+        const snapshot = await mergeSnapshot(message.snapshot);
+        const replied = await api.respond(requestId, { type: 'sync.result', ok: true, snapshot });
+        if (replied !== false) window.dispatchEvent(new CustomEvent('lets-todo:sync-finished'));
+        return;
+      }
       return api.respond(requestId, { type: 'sync.result', ok: false, error: 'Неизвестная команда синхронизации' });
     } catch (error) { api.respond(requestId, { type: 'sync.result', ok: false, error: error.message || 'Ошибка синхронизации' }); }
   });
   api?.getState().then(state => { deviceId = state?.deviceId || deviceId; scheduleCapture(); }).catch(() => {});
 
+  if (api && !api.isClient) {
+    window.addEventListener('lets-todo:sync-request', () => {
+      captureSnapshot().catch(error => window.dispatchEvent(new CustomEvent('lets-todo:sync-error', { detail: error.message || 'Ошибка синхронизации' })));
+    });
+  }
   if (api?.isClient) {
     let running = false;
-    const ready = api.getState().then(state => { deviceId = state.deviceId; });
     async function synchronize() {
       if (running || document.hidden) return;
       running = true;
       try {
-        await ready;
         const state = await api.getState();
+        deviceId = state?.deviceId || deviceId;
         if (!state.devices?.length || state.pairing) return;
         const response = await api.exchange(await captureSnapshot());
         await mergeSnapshot(response.snapshot);

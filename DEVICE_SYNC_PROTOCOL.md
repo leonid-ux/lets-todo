@@ -24,5 +24,6 @@ Inside the secure channel:
 
 - `sync.pull` returns `sync.result` with a complete snapshot.
 - `sync.push` carries `snapshot` and returns the merged snapshot.
-- Collections are tasks, habits, events, timers, habit history and timer sessions.
+- Collections are tasks, task tags, habits, events, timers, habit history, timer sessions and profile.
+- Private tasks, habits, events, timers and their associated history stay on the originating device.
 - Every entity has a Lamport-style `{ counter, deviceId }` revision, `modifiedAt`, payload and optional tombstone (`deleted: true`). Conflicts resolve deterministically by counter, then timestamp, then device id. Returned snapshots advance the receiver clock before later offline edits.

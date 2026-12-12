@@ -55,24 +55,38 @@ app.whenReady().then(async () => {
       assert(task.priority === 'urgent' && task.reminderMinutes === 30 && task.recurrence.type === 'weekly', 'Priority, reminder and repeat saved');
       assert(task.tags.join(',') === 'работа,проект' && task.subtasks.length === 2 && !task.subtasks[0].completed, 'Tags deduplicated and subtasks created');
       assert(!$('task-title').textContent && !$('draft-time').value && !$('draft-subtasks').value, 'Fields clear after creation');
-      title('Следующий черновик'); set('draft-tags', '#новый');
-      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-      assert($('task-draft-options').hidden && $('task-draft-description').hidden && !$('task-title').textContent && !$('draft-tags').value, 'Outside click resets and collapses');
+      title('Следующий черновик'); set('draft-tags', '#новый'); set('task-draft-description', 'Подпись черновика');
+      $('task-week-label').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      $('task-week-label').click();
+      assert($('task-draft-options').hidden && $('task-draft-description').hidden && $('task-title').textContent === 'Следующий черновик' && $('draft-tags').value === '#новый', 'Opening the calendar collapses and preserves the draft');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      $('task-title').click();
+      assert(!$('task-draft-description').hidden && $('task-draft-description').value === 'Подпись черновика', 'Reopening reveals the saved description');
       $('task-title').click(); title('Ещё черновик');
-      $('header-settings').focus(); $('task-title').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      $('open-profile').focus(); $('task-title').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
       await new Promise(resolve => setTimeout(resolve, 30));
-      assert($('task-draft-options').hidden && !$('task-title').textContent, 'Leaving by keyboard resets and collapses');
+      assert($('task-draft-options').hidden && $('task-title').textContent === 'Ещё черновик', 'Leaving by keyboard preserves the draft');
+      $('task-title').click(); $('task-draft-discard').click();
+      assert($('task-draft-options').hidden && !$('task-title').textContent && !$('task-draft-description').value && !$('draft-tags').value, 'Discard explicitly clears the draft');
       $('task-title').click(); title('Проверить форму');
       return 'PASS: inline expansion, parsing, explicit properties, subtasks, creation and reset';
     })()`));
-    console.log(await run(`(() => {
+    console.log(await run(`(async () => {
       const assert = (value, message) => { if (!value) throw new Error(message); };
       assert(!document.getElementById('draft-tag-list'), 'No duplicate checkbox list below expanded creation');
       document.querySelector('[data-draft-option="tags"]').click();
       const choices = document.getElementById('draft-editor-tag-choices');
       assert(document.getElementById('draft-property-editor').matches(':popover-open') && [...choices.querySelectorAll('input')].some(input => input.dataset.pickTag === 'работа'), 'Existing tags available inside tag picker');
       assert(getComputedStyle(choices).display === 'grid' && getComputedStyle(choices).gridTemplateColumns.split(' ').length === 1, 'Tag choices form a single table column');
+      const tags = document.getElementById('draft-tags');
+      const label = choices.querySelector('label');
+      label.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+      tags.blur();
+      tags.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await new Promise(resolve => setTimeout(resolve, 30));
+      assert(document.getElementById('draft-property-editor').matches(':popover-open'), 'A touch on the tag label keeps the picker open before the checkbox receives focus');
       const pick = [...choices.querySelectorAll('input')].find(input => input.dataset.pickTag === 'работа'); pick.click();
+      await new Promise(resolve => setTimeout(resolve, 30));
       assert(!document.getElementById('task-draft-options').hidden && document.getElementById('draft-tags').value.includes('работа'), 'Selection updates draft without closing it');
       document.getElementById('quick-add').requestSubmit();
       const task = JSON.parse(localStorage.getItem('lets-todo.tasks.v1')).at(-1);
@@ -86,6 +100,10 @@ app.whenReady().then(async () => {
       await run(`(() => {
         const form = document.getElementById('quick-add');
         if (form.scrollWidth > form.clientWidth || document.documentElement.scrollWidth > innerWidth) throw new Error('Composer overflows');
+        const shell = document.querySelector('.app-shell');
+        const bottom = parseFloat(getComputedStyle(shell).paddingBottom);
+        const composerGap = shell.getBoundingClientRect().bottom - form.getBoundingClientRect().bottom;
+        if (Math.abs(composerGap - bottom) > 2) throw new Error('Composer gap: ' + composerGap + ', layout gutter: ' + bottom + ', width: ' + innerWidth);
         const buttons = [...document.querySelectorAll('[data-draft-option]')];
         if (buttons.some(button => Math.abs(button.getBoundingClientRect().top - buttons[0].getBoundingClientRect().top) > 1)) throw new Error('Options wrap to multiple rows');
         if (form.getBoundingClientRect().height > 160) throw new Error('Composer is too tall');
@@ -94,6 +112,44 @@ app.whenReady().then(async () => {
       })()`);
     }
     console.log('PASS: desktop and mobile layout');
+    console.log(await run(`(() => {
+      const $ = id => document.getElementById(id);
+      const assert = (value, message) => { if (!value) throw new Error(message); };
+      $('task-title').click();
+      const dateChip = document.querySelector('[data-draft-option="date"]');
+      dateChip.click();
+      const calendar = $('task-property-popover');
+      assert(calendar.matches(':popover-open') && calendar.querySelectorAll('[data-date-value]').length === 42, 'The draft date opens a month');
+      const handEntry = calendar.querySelector('input[type="date"]');
+      handEntry.value = '2026-12-23';
+      handEntry.form.requestSubmit();
+      assert($('draft-date').value === '2026-12-23' && !$('task-draft-options').hidden, 'The typed date is kept in the open draft');
+      $('task-draft-discard').click();
+      $('task-filter-button').click();
+      $('open-tag-manager').click();
+      const field = $('task-tag-manager-name');
+      field.value = 'заготовка';
+      field.form.requestSubmit();
+      assert($('task-tag-manager-list').textContent.includes('0 задач'), 'A tag can exist before a task uses it');
+      assert(!document.querySelector('[data-tag-delete="работа"]'), 'Used tags cannot be deleted');
+      document.querySelector('[data-tag-delete="заготовка"]').click();
+      assert(!JSON.parse(localStorage.getItem('lets-todo.task-tags.v1')).some(tag => tag.name === 'заготовка'), 'An unused tag can be deleted');
+      document.querySelector('[data-tag-show="работа"]').click();
+      assert($('task-list').textContent.includes('Задачи с тегом #работа'), 'The tag manager opens all matching tasks');
+      const light = document.querySelector('.home-light');
+      const NativeDate = Date;
+      window.Date = class extends NativeDate {
+        constructor(...args) { super(...(args.length ? args : [2026, 11, 12, 12])); }
+      };
+      document.dispatchEvent(new Event('visibilitychange'));
+      assert(light.style.getPropertyValue('--home-light-x') === '50vw' && $('current-date-heading').textContent.includes('Добрый день'), 'Local noon places the glow in the middle and shows the daytime greeting');
+      const profile = JSON.stringify([{ id: 'profile', name: 'леонид петров', emoji: '🙂' }]);
+      localStorage.setItem('lets-todo.profile.v1', profile);
+      window.dispatchEvent(new StorageEvent('storage', { key: 'lets-todo.profile.v1', newValue: profile }));
+      assert($('current-date-heading').textContent === 'Добрый день, Леонид Петров' && getComputedStyle($('current-date-heading')).textTransform === 'none', 'The greeting preserves visible name capitalization');
+      window.Date = NativeDate;
+      return 'PASS: shared month picker, independent tag management and the time-based greeting';
+    })()`));
     if (process.argv.includes('--screenshots')) {
       await run(`document.getElementById('task-title').focus()`);
       await new Promise(resolve => setTimeout(resolve, 400));

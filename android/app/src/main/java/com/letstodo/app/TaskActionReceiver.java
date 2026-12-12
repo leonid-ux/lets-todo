@@ -7,7 +7,10 @@ public class TaskActionReceiver extends BroadcastReceiver {
         String id = intent.getStringExtra("taskId"); if (id == null) return;
         if (!TaskNotifications.matchesTask(context, id, intent.getStringExtra("signature"))) return;
         if (COMPLETE.equals(intent.getAction())) {
-            try { TaskStore.complete(context, id); TaskNotifications.cancelTask(context, id); } catch (Exception ignored) { return; }
+            try {
+                if (!TaskStore.complete(context, id)) return;
+                TaskNotifications.cancelTask(context, id);
+            } catch (Exception ignored) { return; }
             TaskWidgetProvider.updateAll(context); TaskNotifications.schedule(context); TaskCompanionPlugin.signalTaskChange();
         } else if (SNOOZE.equals(intent.getAction())) TaskNotifications.snooze(context, id);
     }
