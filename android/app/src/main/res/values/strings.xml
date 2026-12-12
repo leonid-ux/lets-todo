@@ -9,4 +9,6 @@
     <string name="title_activity_main">Lets Todo</string>
     <string name="package_name">com.letstodo.app</string>
     <string name="custom_url_scheme">com.letstodo.app</string>
+    <string name="pair_qr_hint">Наведите камеру на QR-код Lets Todo на компьютере</string>
+    <string name="pair_qr_cancel">Отмена</string>
 </resources>

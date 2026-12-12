@@ -92,7 +92,7 @@ app.whenReady().then(async () => {
       row('legacy-count').querySelector('[data-open-entry]').click();
       assert($('.habit-detail-progress').textContent === '3/3', 'Detail completion status');
       const detailBounds = $('#habit-detail-page').getBoundingClientRect();
-      assert(Math.abs(detailBounds.left) <= 1 && Math.abs(detailBounds.top - 38) <= 1 && Math.abs(detailBounds.right - innerWidth) <= 1 && Math.abs(detailBounds.bottom - innerHeight) <= 1, 'Habit detail fills work area');
+      assert(Math.abs(detailBounds.left) <= 1 && Math.abs(detailBounds.top) <= 1 && Math.abs(detailBounds.right - innerWidth) <= 1 && Math.abs(detailBounds.bottom - innerHeight) <= 1, 'Habit detail background reaches the upper bar');
 
       $('#habit-detail-minus').click();
       assert(JSON.parse(localStorage.getItem('lets-todo.habit-history.v1'))['legacy-count']['2026-11-30'] === 2 && $('.habit-detail-progress').textContent === '2/3', 'Detail decrement');
@@ -187,18 +187,15 @@ app.whenReady().then(async () => {
       schedule.elements.target.value = '3';
       schedule.requestSubmit();
       assert(entry('Вода').scheduleHistory.at(-1).target === 3, 'Schedule chip saves the weekly target');
-      open('type');
-      assert(popover.matches(':popover-open') && $('[data-habit-type="timer"]').disabled, 'Type menu protects incompatible history');
-      assert(window.letsTodoNavigation.back() && !popover.matches(':popover-open') && !$('#habit-detail-page').hidden, 'Back closes only the contextual menu');
+      assert($('#habit-detail-kind').matches('span') && !$('#habit-detail-kind').hasAttribute('data-edit-habit-part'), 'Saved types are read-only');
       $('#habit-detail-page .record-back').click();
       const emptyEvent = JSON.parse(localStorage.getItem('lets-todo.events.v1')).find(item => item.name === 'Событие');
       $('[data-entry-id="' + emptyEvent.id + '"] [data-open-entry]').click();
-      open('type');
-      $('[data-habit-type="timer"]').click();
-      const converted = JSON.parse(localStorage.getItem('lets-todo.timers.v1')).find(item => item.id === emptyEvent.id);
-      assert(converted?.type === 'timer' && $('#habit-detail-kind').textContent === 'Таймер' && !popover.matches(':popover-open'), 'A compatible type change saves directly in the card');
+      $('#habit-detail-menu-toggle').click(); $('#edit-habit-entry').click();
+      assert($('#habit-editor-form .habit-type-badge').textContent === 'Событие' && !$('#habit-editor-type'), 'Even a record without history keeps its type while editing');
+      $('[data-editor-close]').click();
       $('#habit-detail-page .record-back').click();
-      return 'PASS: contextual color, icon, goal, schedule and type editing';
+      return 'PASS: contextual color, icon, goal, schedule and fixed types';
     })()`));
     if (process.argv.includes('--screenshots')) await window.webContents.insertCSS('* { transition: none !important; animation: none !important; }');
     for (const width of [1180, 680, 390, 320]) {
@@ -278,7 +275,7 @@ app.whenReady().then(async () => {
             editor.blur();
             if (editor.isConnected) editor.dispatchEvent(new FocusEvent('blur'));
           };
-          const originalTitle = title.querySelector('.habit-inline-name').textContent;
+          const originalTitle = title.querySelector('.habit-inline-name').firstChild.textContent;
           setTitle('Длинное название привычки с переносом строки в мобильной версии');
           const multiline = geometry();
           if (multiline[0][3] + 1 < 2 * parseFloat(multiline[5])) throw new Error('The title should wrap at ${width}px');
@@ -292,6 +289,7 @@ app.whenReady().then(async () => {
         esc();
         if (!detail.hidden) throw new Error('Escape did not leave habit detail');
         document.querySelector('#open-profile').click();
+        document.querySelector('[data-profile-page="profile"]').click();
         document.querySelector('#open-settings').click();
         const settings = document.querySelector('#workspace-dialog');
         const bounds = settings.getBoundingClientRect();
@@ -313,7 +311,7 @@ app.whenReady().then(async () => {
         await run('new Promise(resolve => setTimeout(resolve, 300))');
         fs.writeFileSync(path.join(output, `habit-editor-tests-${width}.png`), (await window.webContents.capturePage()).toPNG());
         await run(`document.querySelector('[data-editor-close]').click()`);
-        await run(`document.querySelector('#open-profile').click(); document.querySelector('#open-settings').click()`);
+        await run(`document.querySelector('#open-profile').click(); document.querySelector('[data-profile-page="profile"]').click(); document.querySelector('#open-settings').click()`);
         await run('new Promise(resolve => setTimeout(resolve, 200))');
         await window.webContents.capturePage();
         fs.writeFileSync(path.join(output, `settings-tests-${width}.png`), (await window.webContents.capturePage()).toPNG());

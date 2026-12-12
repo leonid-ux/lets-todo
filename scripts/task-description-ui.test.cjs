@@ -72,10 +72,10 @@ app.whenReady().then(async () => {
       const quickDescription = document.getElementById('quick-task-description');
       assert(!quickDescription.hidden && document.activeElement === quickDescription, 'Full form supports Tab');
       quickDescription.value = 'Описание из формы';
-      document.getElementById('quick-add-subtasks').value = 'Подготовиться\\nПроверить';
+      assert(!document.getElementById('quick-add-subtasks'), 'Full creation form has no subtask field');
       document.getElementById('quick-add-modal-form').requestSubmit();
       assert(tasks()[2].description === 'Описание из формы' && quickDescription.hidden && !quickDescription.value, 'Full form saves and clears description');
-      assert(tasks()[2].subtasks.map(item => item.title).join(',') === 'Подготовиться,Проверить' && !document.getElementById('quick-add-subtasks').value, 'Full form saves and clears batched subtasks');
+      assert(tasks()[2].subtasks.length === 0, 'Full form creates a task with an empty checklist');
       return 'PASS: Enter submission, date parsing, draft reset and full creation form';
     })()`));
     await run(`(() => {
@@ -91,7 +91,7 @@ app.whenReady().then(async () => {
       assert(input.value === '', 'Legacy task opens with empty description');
       const name = document.getElementById('task-detail-name');
       const detailBounds = document.getElementById('task-detail-modal').getBoundingClientRect();
-      assert(detailBounds.left === 0 && detailBounds.top === 38 && Math.abs(detailBounds.right - innerWidth) <= 1 && Math.abs(detailBounds.bottom - innerHeight) <= 1, 'Task detail fills work area');
+      assert(detailBounds.left === 0 && detailBounds.top === 0 && Math.abs(detailBounds.right - innerWidth) <= 1 && Math.abs(detailBounds.bottom - innerHeight) <= 1, 'Task detail background reaches the upper bar');
       assert(getComputedStyle(document.querySelector('.task-detail-sheet')).borderRadius === '0px', 'Task detail has no floating card corners');
       const taskBack = document.querySelector('#task-detail-close');
       assert(taskBack.getBoundingClientRect().bottom <= name.getBoundingClientRect().top && taskBack.querySelector('[data-icon="arrow-left"], .icon--arrow-left'), 'Task back arrow occupies the row above heading');

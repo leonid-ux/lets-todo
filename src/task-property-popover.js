@@ -56,7 +56,9 @@
         const date = new Date(start); date.setDate(start.getDate() + index);
         const key = dateKey(date);
         return `<button type="button" data-date-value="${key}" class="${date.getMonth() !== month.getMonth() ? 'outside' : ''}" aria-label="${escape(dayFormat.format(date))}" aria-pressed="${key === selectedDate}" ${key === currentDay ? 'aria-current="date"' : ''}>${date.getDate()}</button>`;
-      }).join('')}</div>${manual ? `<form class="task-property-date-form"><label>Ввести дату<input class="task-property-input" type="date" min="0001-01-01" max="9999-12-31" value="${escape(selectedDate || '')}" required></label><button class="task-property-option" type="submit">Готово</button></form>` : ''}<button type="button" class="task-property-option" data-date-today>Сегодня</button>${task || manual ? '<button type="button" class="task-property-option" data-property-clear>Удалить дату</button>' : ''}`;
+      }).join('')}</div>${manual ? `<form class="task-property-date-form"><label>Ввести дату<input class="task-property-input" type="date" min="0001-01-01" max="9999-12-31" value="${escape(selectedDate || '')}" required></label><button class="task-property-option" type="submit">${icon('check')}<span>Готово</span></button></form>` : ''}
+        <button type="button" class="task-property-option" data-date-today>${icon('calendar')}<span>Сегодня</span></button>
+        ${task || manual ? `<button type="button" class="task-property-option" data-property-clear>${icon('trash-2')}<span>Удалить дату</span></button>` : ''}`;
     };
     const renderTags = () => {
       const query = menu.querySelector('[data-tag-search]').value.trim().replace(/^#+/, '');
@@ -83,13 +85,16 @@
         active.month.setDate(1);
         renderCalendar();
       }
-      if (field === 'time') content.innerHTML = `<form><label>Время начала<input class="task-property-input" type="time" aria-label="Время начала" value="${escape(task.dueTime || '')}"></label></form><button type="button" class="task-property-option" data-property-clear>Удалить время</button>`;
-      if (field === 'priority') content.innerHTML = Object.entries(priorities).map(([value, label]) => `<button type="button" class="task-property-option priority-badge--${value}" data-priority-value="${value}" aria-pressed="${task.priority === value}">${icon('flag')}<span>${label}</span>${task.priority === value ? icon('check') : ''}</button>`).join('') + '<button type="button" class="task-property-option" data-property-clear>Без приоритета</button>';
+      if (field === 'time') content.innerHTML = `<form><label>Время начала<input class="task-property-input" type="time" aria-label="Время начала" value="${escape(task.dueTime || '')}"></label></form><button type="button" class="task-property-option" data-property-clear>${icon('trash-2')}<span>Удалить время</span></button>`;
+      if (field === 'priority') content.innerHTML = Object.entries(priorities).map(([value, label]) => `<button type="button" class="task-property-option priority-badge--${value}" data-priority-value="${value}" aria-pressed="${task.priority === value}">${icon(value === 'not-urgent' ? 'clock' : 'flag')}<span>${label}</span>${task.priority === value ? icon('check') : ''}</button>`).join('') + `<button type="button" class="task-property-option" data-property-clear>${icon('minus')}<span>Без приоритета</span></button>`;
       if (field === 'tag') {
-        content.innerHTML = '<input type="search" data-tag-search aria-label="Поиск тегов" placeholder="Найти или добавить тег" maxlength="80" autocomplete="off"><div data-tag-options class="task-property-tags"></div><button type="button" class="task-property-option" data-property-clear>Удалить тег</button>';
+        content.innerHTML = `<input type="search" data-tag-search aria-label="Поиск тегов" placeholder="Найти или добавить тег" maxlength="80" autocomplete="off"><div data-tag-options class="task-property-tags"></div><button type="button" class="task-property-option" data-property-clear>${icon('x')}<span>Удалить тег</span></button>`;
         renderTags();
       }
-      if (state.select) content.innerHTML = [...state.select.options].filter(option => !option.disabled && !option.hidden).map(option => `<button type="button" class="task-property-option" data-choice-value="${escape(option.value)}" aria-pressed="${option.selected}"><span>${escape(option.textContent)}</span>${option.selected ? icon('check') : ''}</button>`).join('');
+      if (state.select) content.innerHTML = [...state.select.options].filter(option => !option.disabled && !option.hidden).map(option => {
+        const choiceIcon = option.dataset.choiceIcon;
+        return `<button type="button" class="task-property-option" data-choice-value="${escape(option.value)}" aria-pressed="${option.selected}">${choiceIcon ? icon(choiceIcon) : ''}<span>${escape(option.textContent)}</span>${option.selected ? icon('check') : ''}</button>`;
+      }).join('');
       anchor.setAttribute('aria-expanded', 'true');
       menu.hidden = false;
       menu.showPopover();

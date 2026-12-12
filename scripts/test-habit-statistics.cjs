@@ -110,7 +110,7 @@ app.whenReady().then(async () => {
         click('#habit-detail-page .back-link');
       }
       assert(!$('[data-entry-id="private"]'), 'Private habits remain hidden');
-      click('#open-profile'); click('#open-archive');
+      click('#open-profile'); click('[data-profile-page="archive"]');
       click('#archive-list [data-entry-id="archived"] [data-open-entry]');
       assert(total() === 1 && $('#habit-statistics-overview').textContent.includes('В архиве'), 'Archived history visible');
       assert($('#habit-detail-plus').disabled, 'Archived habit remains read-only');
@@ -138,7 +138,7 @@ app.whenReady().then(async () => {
       click('#habit-detail-plus'); assert(total() === '22' && chartTotal() === 22, 'Header increments event and chart');
       click('#habit-detail-minus'); assert(total() === '21' && chartTotal() === 21, 'Header undoes event');
       click('#habit-detail-menu-toggle'); click('#edit-habit-entry');
-      assert($('#habit-editor-modal [data-entry-type="event"]').getAttribute('aria-pressed') === 'true' && $('#habit-goal').disabled, 'Event editing selects the current type and hides goal');
+      assert($('#habit-editor-modal .habit-type-badge').textContent === 'Событие' && $('#habit-goal').disabled, 'Event editing keeps its type and hides goal');
       click('[data-editor-close]');
       open('timer');
       assert(total() === '02:20:00' && $('#timer-stats-sessions').textContent === '4' && $('#habit-stats-active-days').textContent === '4', 'Timer totals, valid sessions and active days');
@@ -162,7 +162,7 @@ app.whenReady().then(async () => {
       click('#habit-detail-timer-toggle');
       assert(!timerButton.classList.contains('is-running') && $('#timer-stats-sessions').textContent === '5', 'Stop retains session statistics');
       const stoppedTotal = total(); await wait(400); assert(total() === stoppedTotal, 'Stopped time remains stable');
-      click('#habit-detail-menu-toggle'); click('#edit-habit-entry'); assert($('#habit-goal').disabled && $('#habit-editor-modal [data-entry-type="timer"]').getAttribute('aria-pressed') === 'true', 'Timer edit selects the current type'); click('[data-editor-close]');
+      click('#habit-detail-menu-toggle'); click('#edit-habit-entry'); assert($('#habit-goal').disabled && $('#habit-editor-modal .habit-type-badge').textContent === 'Таймер', 'Timer editing keeps its type'); click('[data-editor-close]');
       for (const id of ['empty-event', 'empty-timer']) {
         open(id);
         if (id === 'empty-timer') click('[data-timer-view="period"]');
@@ -218,7 +218,7 @@ app.whenReady().then(async () => {
       const modal = $('#habit-editor-modal');
       const backdrop = getComputedStyle(modal).backgroundColor.match(/[\\d.]+/g).map(Number);
       assert(backdrop.length === 3 || (backdrop.length === 4 && backdrop[3] >= .5), 'Editor has an opaque fullscreen surface');
-      assert(modal.querySelector('[data-entry-type="habit"][aria-pressed="true"]'), 'Editor selects the current type');
+      assert(modal.querySelector('.habit-type-badge').textContent === 'Привычка', 'Editor displays the saved type');
       assert($('#habit-name').value === 'Пить воду каждый день' && $('#habit-goal').value === '4', 'Editable name and goal restored');
       const last = modal.querySelector('[type="submit"]'); last.focus();
       last.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));

@@ -93,6 +93,7 @@ app.whenReady().then(async () => {
       });
       if (isClient) await run(() => document.documentElement.classList.add('platform-android'));
       await click('open-profile');
+      await run(() => document.querySelector('[data-profile-page="profile"]').click());
       await click('open-settings');
       assert.ok(await run(() => !document.getElementById('settings-panel-app').hidden));
       await run(() => document.getElementById('settings-tab-app').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true })));

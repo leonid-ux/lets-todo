@@ -111,7 +111,7 @@ app.whenReady().then(async () => {
       assert(!$('#task-detail-modal').classList.contains('is-open'), 'Space on subtask never opens modal');
       click('#task-list [data-id="inline"] .subtask-check');
       assert(stored('inline').subtasks[0].completed, 'Subtask completion still works');
-      click('#open-profile'); click('#open-archive');
+      click('#open-profile'); click('[data-profile-page="archive"]');
       click('#archive-list [data-id="archived"] [data-action="date"]');
       assert(isOpen() && menu().closest('#workspace-dialog'), 'Archive popover is interactive above dialog');
       esc(); assert($('#workspace-dialog').open && !isOpen(), 'Escape leaves archive open');

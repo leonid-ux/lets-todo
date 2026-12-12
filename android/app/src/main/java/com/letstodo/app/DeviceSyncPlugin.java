@@ -121,7 +121,11 @@ public class DeviceSyncPlugin extends Plugin {
     }); }
     @PluginMethod public void unpair(PluginCall call) { execute(call, () -> { transport.close(); saved = null; pairing = false; lastSync = 0; error = ""; prefs.edit().remove("peer").commit(); call.resolve(state()); changed(); }); }
     @PluginMethod public void scan(PluginCall call) {
-        ScanOptions options = new ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Отсканируйте QR-код Lets Todo на компьютере").setBeepEnabled(false).setOrientationLocked(false);
+        ScanOptions options = new ScanOptions()
+            .setCaptureActivity(PairQrActivity.class)
+            .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+            .setBeepEnabled(false)
+            .setOrientationLocked(false);
         startActivityForResult(call, options.createScanIntent(getContext()), "scanResult");
     }
     @ActivityCallback private void scanResult(PluginCall call, ActivityResult result) {

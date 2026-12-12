@@ -2,6 +2,13 @@
 
 The complete release history of Lets Todo, kept independently of installers and build folders.
 
+## 0.3.2
+
+- Updated the account menu, task filters, and date navigation. Open the archive, statistics, settings, or sync from the account menu.
+- The task list shows when private mode is active. Select the indicator to turn it off.
+- On Android, you can separately enable device authentication for opening the app and viewing private entries.
+- Updated the QR scanner screen for pairing Android with a computer.
+
 ## 0.3.1
 
 - Updated the task screen and calendar, including the layout for narrow Windows windows.

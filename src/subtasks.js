@@ -2,7 +2,6 @@
   const icon = window.letsTodoIcons.render;
   const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const create = title => ({ id: crypto.randomUUID(), title, completed: false });
-  const parse = text => text.split(/\r?\n/).map(line => line.replace(/^\s*(?:[-*+]\s+(?:\[[ xX]\]\s+)?|•\s+)/, '').trim()).filter(Boolean).map(create);
   const completedCount = items => items.filter(item => item.completed).length;
   const notice = document.getElementById('edit-notice');
   let activeEdit, noticeTimer;
@@ -183,6 +182,46 @@
     </div>`;
   }
 
+  const pendingRows = new WeakMap();
+  function renderRows(lists, animate = false) {
+    const root = lists[0][0];
+    const editor = document.activeElement;
+    if (editor?.matches('.inline-record-editor') && lists.some(([list]) => list.contains(editor))) {
+      if (pendingRows.get(root)?.editor !== editor) editor.addEventListener('blur', () => queueMicrotask(() => {
+        const pending = pendingRows.get(root);
+        if (pending?.editor === editor) renderRows(pending.lists, pending.animate);
+      }), { once: true });
+      pendingRows.set(root, { editor, lists, animate: animate || pendingRows.get(root)?.animate });
+      return;
+    }
+    pendingRows.delete(root);
+    const animated = [];
+    for (const [list, html] of lists) {
+      const current = new Map([...list.children].map(node => [node.dataset.subtaskId, node]));
+      const template = document.createElement('template');
+      template.innerHTML = html.trim();
+      [...template.content.children].forEach((next, index) => {
+        const previous = current.get(next.dataset.subtaskId);
+        current.delete(next.dataset.subtaskId);
+        const node = previous?.isEqualNode(next) ? previous : next;
+        if (node !== previous) {
+          const focused = previous?.contains(document.activeElement) ? document.activeElement : null;
+          previous?.replaceWith(node);
+          if (focused) node.querySelector(`.${focused.classList[0]}`)?.focus({ preventScroll: true });
+          animated.push(node);
+        }
+        if (list.children[index] !== node) list.insertBefore(node, list.children[index] || null);
+      });
+      current.forEach(node => node.remove());
+    }
+    if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      animated.forEach((node, index) => node.animate(
+        [{ opacity: .46, translate: '0 3px' }, { opacity: 1, translate: '0 0' }],
+        { duration: 210, delay: Math.min(index, 6) * 35, easing: 'ease-out', fill: 'backwards' }
+      ));
+    }
+  }
+
   function composer(root, add, onFocus) {
     const form = root.querySelector('.subtask-add-form');
     const input = form.elements.title;
@@ -281,5 +320,5 @@
     event.stopImmediatePropagation();
   }, true);
 
-  window.letsTodoSubtasks = { row, composer, parse, status, completedCount, editRows, enableRowCopy, editText, watchEdit, backFromEdit, positionNotice, hideEditNotice };
+  window.letsTodoSubtasks = { row, renderRows, composer, status, completedCount, editRows, enableRowCopy, editText, watchEdit, backFromEdit, positionNotice, hideEditNotice };
 })();

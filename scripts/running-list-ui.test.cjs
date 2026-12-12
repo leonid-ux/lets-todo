@@ -71,7 +71,7 @@ app.whenReady().then(async () => {
     })()`);
     console.log(await run(`(async () => {
       const panel = document.getElementById('task-calendar-panel');
-      const toggle = document.getElementById('task-calendar-toggle');
+      const toggle = document.getElementById('task-week-label');
       assertRunning(panel.hidden && toggle.getAttribute('aria-expanded') === 'false', 'Calendar initially hidden');
       assertRunning(document.querySelector('[data-task-view="list"]').getAttribute('aria-pressed') === 'true', 'Ordinary list default');
       toggle.click(); await runningSettlePanel();
@@ -164,10 +164,10 @@ app.whenReady().then(async () => {
       assertRunning(document.querySelectorAll('.running-task').length === 2 && runningRow('today') && runningRow('later'), 'Tag filter');
       document.querySelector('[data-filter-action="clear"]').click();
       assertRunning(runningRow('hidden'), 'Show hidden includes completed week tasks');
-      document.getElementById('task-calendar-toggle').click(); await runningSettlePanel();
+      document.getElementById('task-week-label').click(); await runningSettlePanel();
       document.querySelector('[data-task-period="1"]').click();
       assertRunning(runningRow('next') && !runningRow('today'), 'Navigation shows next week');
-      document.getElementById('task-calendar-toggle').click(); await runningSettlePanel();
+      document.getElementById('task-week-label').click(); await runningSettlePanel();
       document.getElementById('task-go-today').click();
       document.querySelector('[data-running-select="2026-12-04"]').click();
       assertRunning(document.querySelector('[data-running-select="2026-12-04"]').getAttribute('aria-pressed') === 'true', 'Column heading selects day');
@@ -204,13 +204,13 @@ app.whenReady().then(async () => {
         const scroll = list.querySelector('.running-list-scroll');
         assertRunning(list.getBoundingClientRect().right <= innerWidth && list.scrollWidth <= list.clientWidth, 'No page overflow');
         document.querySelectorAll('.running-title-editor').forEach(field => assertRunning(field.scrollHeight <= field.clientHeight + 1, 'Row text fits after resizing'));
-        const cal = document.getElementById('task-calendar-toggle').getBoundingClientRect();
-        const today = document.getElementById('task-go-today').getBoundingClientRect();
-        assertRunning(cal.right <= today.left, 'Calendar before Today');
+        const cal = document.querySelector('.task-day-navigation').getBoundingClientRect();
+        const today = document.getElementById('task-go-today');
+        if (!today.hidden) assertRunning(cal.right <= today.getBoundingClientRect().left, 'Calendar before Today');
         assertRunning(getComputedStyle(document.getElementById('task-filter-button')).backgroundColor !== 'rgba(0, 0, 0, 0)', 'Filters have background');
         assertRunning(document.getElementById('task-filter-panel').contains(document.querySelector('.task-view-switcher')), 'View selector belongs to filters');
         const filter = document.getElementById('task-filter-button').getBoundingClientRect();
-        assertRunning(filter.left >= today.right && Math.abs(filter.top - cal.top) < 3, 'Filter follows Today in calendar row');
+        assertRunning(filter.right <= cal.left && Math.abs(filter.top - cal.top) < 3, 'Filter precedes the calendar in the same row');
         if (innerWidth < 500) { scroll.scrollLeft = scroll.scrollWidth; assertRunning(scroll.scrollLeft > 0, 'Table scrolls on mobile'); scroll.scrollLeft = 0; }
         return 'PASS: weekly table at ' + innerWidth + 'px';
       })()`));

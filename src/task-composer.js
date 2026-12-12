@@ -1,10 +1,11 @@
 (() => {
+  const icon = window.letsTodoIcons.render;
   const { parse, rebaseIgnored } = window.letsTodoTaskLanguage;
   const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   const labels = { date: 'Дата', time: 'Время', repeat: 'Повтор', priority: 'Приоритет', tag: 'Тег' };
   const menu = document.createElement('section');
   menu.id = 'composer-token-menu';
-  menu.className = 'composer-token-menu'; menu.hidden = true;
+  menu.className = 'composer-token-menu property-surface'; menu.hidden = true;
   menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Распознанный текст');
   document.body.append(menu);
   let active = null;
@@ -89,7 +90,12 @@
       const literal = range.kind === 'literal';
       const editable = ['date', 'time'].includes(range.kind);
       menu.setAttribute('aria-label', literal ? 'Обычный текст' : labels[range.kind] || 'Распознанный текст');
-      menu.innerHTML = `<p>${escape(raw.slice(range.start, range.end))}</p>${editable ? `<form><label>${range.kind === 'date' ? 'Изменить дату' : 'Изменить время'}<input aria-label="${range.kind === 'date' ? 'Дата' : 'Время'}" type="${range.kind}" value="${escape(range.value)}" required></label>${range.endTime ? `<label>Окончание<input aria-label="Окончание" type="time" value="${escape(range.endTime)}" required></label>` : ''}<button class="ui-button ui-button--secondary" type="submit">Применить</button></form>` : ''}<button type="button" data-token-literal>${literal ? 'Распознать снова' : 'Оставить обычным текстом'}</button><button type="button" data-token-edit>Редактировать в тексте</button><button type="button" data-token-delete>Удалить из текста</button><small>В кавычках «…» слова не распознаются.</small>`;
+      menu.innerHTML = `<p>${escape(raw.slice(range.start, range.end))}</p>
+        ${editable ? `<form><label>${range.kind === 'date' ? 'Изменить дату' : 'Изменить время'}<input aria-label="${range.kind === 'date' ? 'Дата' : 'Время'}" type="${range.kind}" value="${escape(range.value)}" required></label>${range.endTime ? `<label>Окончание<input aria-label="Окончание" type="time" value="${escape(range.endTime)}" required></label>` : ''}<button class="ui-button ui-button--secondary menu-option" type="submit">${icon('check')}<span>Применить</span></button></form>` : ''}
+        <button class="menu-option" type="button" data-token-literal>${icon(literal ? 'rotate-ccw' : 'text')}<span>${literal ? 'Распознать снова' : 'Оставить обычным текстом'}</span></button>
+        <button class="menu-option" type="button" data-token-edit>${icon('pencil')}<span>Редактировать в тексте</span></button>
+        <button class="menu-option" type="button" data-token-delete>${icon('trash-2')}<span>Удалить из текста</span></button>
+        <small>В кавычках «…» слова не распознаются.</small>`;
       menu.hidden = false;
       const anchor = target.querySelector(`[data-composer-range="${range.start}"]`).getBoundingClientRect();
       menu.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - menu.offsetWidth - 8))}px`;

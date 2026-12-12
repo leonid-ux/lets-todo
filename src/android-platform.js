@@ -3,6 +3,10 @@
   document.documentElement.classList.add('platform-android');
   const native = window.Capacitor.Plugins.DeviceSync;
   const privacy = window.Capacitor.Plugins.Privacy;
+  const deviceProtection = typeof privacy?.getDeviceProtection === 'function' && {
+    get: () => privacy.getDeviceProtection(),
+    authenticate: (scope, enabled) => privacy.authenticateDevice(enabled === undefined ? { scope } : { scope, enabled }),
+  };
   const companion = window.Capacitor.Plugins.TaskCompanion;
   const updater = window.Capacitor.Plugins.AppUpdater;
   const dataExport = window.Capacitor.Plugins.DataExport;
@@ -30,6 +34,7 @@
       verify: pin => privacy.verify({ pin }),
       setEnabled: enabled => privacy.setEnabled({ enabled }),
     },
+    deviceProtection,
     sync: native && {
       isClient: true,
       getState: () => native.getState(),
@@ -43,4 +48,39 @@
       onMessage: () => {},
     },
   };
+  if (!deviceProtection) return;
+  document.documentElement.classList.add('device-lock-required');
+  document.addEventListener('DOMContentLoaded', async () => {
+    const screen = document.getElementById('device-lock-screen');
+    const button = document.getElementById('device-lock-open');
+    const message = document.getElementById('device-lock-message');
+    let busy = false;
+    function unlock() {
+      screen.hidden = true;
+      document.documentElement.classList.remove('device-lock-required');
+    }
+    async function requestEntry() {
+      if (busy) return;
+      busy = true;
+      button.disabled = true;
+      try {
+        const status = await deviceProtection.get();
+        if (!status.app) { unlock(); return; }
+        screen.hidden = false;
+        const result = await deviceProtection.authenticate('app');
+        if (result.ok) unlock();
+        else message.textContent = result.message || 'Подтвердите вход, чтобы открыть Lets Todo.';
+      } catch (error) {
+        if (error.code === 'UNIMPLEMENTED') { unlock(); return; }
+        screen.hidden = false;
+        message.textContent = 'Не удалось проверить вход. Попробуйте ещё раз.';
+      } finally {
+        busy = false;
+        button.disabled = false;
+        if (!screen.hidden) button.focus();
+      }
+    }
+    button.addEventListener('click', requestEntry);
+    await requestEntry();
+  });
 })();

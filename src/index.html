@@ -6,30 +6,85 @@
   <link rel="icon" href="../assets/app-icon.png"><link rel="stylesheet" href="design-tokens.css"><link rel="stylesheet" href="components.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="state-tracking.css">
 </head>
 <body>
+  <section id="device-lock-screen" role="dialog" aria-modal="true" aria-labelledby="device-lock-heading" hidden>
+    <h1 id="device-lock-heading">Lets Todo</h1>
+    <p id="device-lock-message" class="muted" role="status">Подтвердите вход на телефоне.</p>
+    <button id="device-lock-open" class="ui-button ui-button--primary" type="button">Разблокировать</button>
+  </section>
   <header class="window-titlebar">
     <div class="window-brand"><img class="window-brand-mark" src="../assets/app-icon.png" alt=""><span>Lets Todo</span></div>
     <div class="window-controls"><button id="window-minimize" type="button" aria-label="Свернуть"><span data-icon="minus"></span></button><button id="window-maximize" type="button" aria-label="Развернуть"><span data-icon="maximize"></span></button><button id="window-close" class="window-close" type="button" aria-label="Закрыть"><span data-icon="x"></span></button></div>
   </header>
+  <div class="android-status-glass" aria-hidden="true"></div>
   <div id="home-light" class="page-glow home-light" aria-hidden="true"></div>
   <main class="app-shell">
     <section id="tasks-page" class="app-page">
       <header class="page-header task-date-header">
-        <div class="page-header-actions"><div class="task-privacy-controls"><button id="open-private-entries" type="button" role="switch" aria-label="Личные записи" aria-checked="false" title="Личные записи"><span class="privacy-switch-thumb"><span data-icon="lock-keyhole"></span><span data-icon="lock-keyhole-open" hidden></span></span></button></div><button id="open-profile" class="profile-badge" type="button" aria-label="Открыть профиль" aria-haspopup="dialog" aria-controls="workspace-dialog"><canvas id="profile-badge-emoji" width="72" height="72" aria-hidden="true">🙂</canvas></button></div>
         <div class="task-date-title"><h1><span id="current-date-heading"></span></h1><p id="date-label" class="muted" aria-live="polite"></p></div>
+        <div class="page-header-actions">
+          <button id="task-private-indicator" class="task-private-indicator" type="button" aria-label="Личное. Отключить личный режим" hidden><span data-icon="lock-keyhole"></span><span>Личное</span></button>
+          <button id="open-profile" class="profile-badge" type="button" aria-label="Меню аккаунта" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-menu" popovertarget="profile-menu">
+            <span class="profile-badge-avatar"><canvas id="profile-badge-emoji" class="profile-emoji-canvas" width="48" height="48" aria-hidden="true">🙂</canvas></span>
+            <span id="profile-badge-name" class="profile-badge-name">Профиль</span>
+            <span class="profile-badge-chevron" data-icon="chevron-down"></span>
+          </button>
+          <div id="profile-menu" class="composer-token-menu property-surface profile-menu" popover="auto" role="menu" aria-label="Меню аккаунта">
+            <button class="profile-menu-account" type="button" role="menuitem" tabindex="-1" data-profile-page="profile" autofocus>
+              <span class="profile-badge-avatar"><canvas id="profile-menu-emoji" class="profile-emoji-canvas" width="64" height="64" aria-hidden="true">🙂</canvas></span>
+              <span class="profile-menu-identity"><strong id="profile-menu-name" class="profile-badge-name">Мой профиль</strong><small id="profile-menu-caption" hidden>Мой профиль</small></span>
+              <span data-icon="chevron-right"></span>
+            </button>
+            <button type="button" role="menuitem" tabindex="-1" data-profile-page="statistics"><span data-icon="chart-column"></span><span>Статистика</span></button>
+            <button type="button" role="menuitem" tabindex="-1" data-profile-page="settings"><span data-icon="settings"></span><span>Настройки</span></button>
+            <button type="button" role="menuitem" tabindex="-1" data-profile-page="sync"><span data-icon="repeat"></span><span>Синхронизация</span></button>
+            <button type="button" role="menuitem" tabindex="-1" data-profile-page="archive"><span data-icon="archive"></span><span>Архив</span></button>
+          </div>
+        </div>
         <div class="task-header-controls">
-          <div class="task-date-actions"><button id="task-calendar-toggle" class="task-icon-button" type="button" aria-label="Показать календарь" title="Показать календарь" aria-expanded="false" aria-controls="task-calendar-panel"><span data-icon="calendar"></span></button>
-          <nav class="task-day-navigation" aria-label="Переключение дней"><button type="button" data-task-period="-1" aria-label="Предыдущий день" title="Предыдущий день"><span data-icon="chevron-left"></span></button><button id="task-week-label" type="button" aria-live="polite" aria-expanded="false" aria-haspopup="dialog" aria-controls="task-property-popover"></button><button type="button" data-task-period="1" aria-label="Следующий день" title="Следующий день"><span data-icon="chevron-right"></span></button></nav>
-          <button id="task-go-today" type="button" title="Вернуться к сегодняшнему дню">Сегодня</button><button id="task-filter-button" class="task-filter-button" type="button" aria-label="Показать или скрыть фильтры" aria-expanded="false" aria-haspopup="dialog" aria-controls="task-filter-panel" popovertarget="task-filter-panel"><span data-icon="sliders-horizontal"></span></button></div>
+          <div class="task-date-actions">
+            <button id="task-filter-button" class="task-filter-button" type="button" aria-label="Показать или скрыть фильтры" aria-expanded="false" aria-haspopup="dialog" aria-controls="task-filter-panel" popovertarget="task-filter-panel"><span data-icon="sliders-horizontal"></span></button>
+            <nav class="task-day-navigation" aria-label="Переключение дней">
+              <button type="button" data-task-period="-1" aria-label="Предыдущий день" title="Предыдущий день"><span data-icon="chevron-left"></span></button>
+              <button id="task-week-label" type="button" aria-expanded="false" aria-controls="task-calendar-panel"><span id="task-period-label" aria-live="polite"></span><span class="task-date-chevron" data-icon="chevron-down"></span></button>
+              <button type="button" data-task-period="1" aria-label="Следующий день" title="Следующий день"><span data-icon="chevron-right"></span></button>
+            </nav>
+            <button id="task-go-today" type="button" title="Вернуться к сегодняшнему дню" hidden>Сегодня</button>
+          </div>
         </div>
       </header>
-      <section id="task-calendar-panel" class="week-calendar task-week-calendar" aria-label="Выбор дня" hidden>
+      <section id="task-calendar-panel" class="week-calendar task-week-calendar property-surface" aria-label="Выбор дня" hidden>
         <div id="task-calendar-body" class="task-calendar-body">
           <div id="task-calendar-weekdays" class="calendar-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
           <div id="task-week-days" class="week-days"></div>
         </div>
         <div class="task-calendar-footer"><button id="task-calendar-mode" class="task-calendar-mode" type="button" aria-label="Развернуть календарь на месяц" title="Развернуть календарь на месяц" aria-expanded="false" aria-controls="task-week-days"><span data-icon="chevron-down"></span></button></div>
       </section>
-      <section id="task-filter-panel" class="task-filter-panel composer-token-menu property-surface" popover="auto" role="dialog" aria-label="Фильтры"><div id="task-filter-controls"><header><button type="button" data-filter-action="clear">Сбросить</button></header><div class="task-filter-group"><span>Вид списка</span><div class="task-view-switcher" role="group" aria-label="Вид списка задач"><button type="button" data-task-view="list" aria-pressed="true">Список</button><button type="button" data-task-view="running" aria-pressed="false">План недели</button></div></div><div class="task-filter-group"><span>Теги</span><div id="task-filter-tags" class="task-filter-options"></div><button id="open-tag-manager" class="task-property-option" type="button">Управление тегами</button></div><div class="task-filter-group"><span>Важность</span><div class="task-filter-options"><button type="button" data-filter-priority="urgent"><span data-icon="flag"></span> Срочно</button><button type="button" data-filter-priority="important"><span data-icon="flag"></span> Важно</button><button type="button" data-filter-priority="not-urgent">Не срочно</button></div></div><div class="task-filter-group"><span>Отображение</span><label class="task-filter-toggle"><span>Показывать скрытые</span><input id="task-filter-show-hidden" type="checkbox"></label></div><p id="task-filter-summary" class="task-filter-summary"></p></div><section id="task-tag-manager" aria-labelledby="task-tag-manager-heading" hidden><header><button id="task-tag-manager-back" class="task-property-option" type="button"><span data-icon="arrow-left"></span>Назад</button><strong id="task-tag-manager-heading">Управление тегами</strong></header><form id="task-tag-manager-form" class="task-tag-create"><input id="task-tag-manager-name" class="ui-input task-property-input" maxlength="80" placeholder="Новый тег" aria-label="Новый тег" required><button class="ui-button ui-button--secondary" type="submit">Добавить</button></form><ul id="task-tag-manager-list"></ul><p id="task-tag-manager-status" class="muted" role="status"></p></section></section>
+      <section id="task-filter-panel" class="task-filter-panel composer-token-menu property-surface" popover="auto" role="dialog" aria-label="Фильтры">
+        <div id="task-filter-controls">
+          <header><button class="menu-option" type="button" data-filter-action="clear"><span data-icon="rotate-ccw"></span><span>Сбросить</span></button></header>
+          <div class="task-filter-group"><span>Вид списка</span>
+            <div class="task-view-switcher" role="group" aria-label="Вид списка задач">
+              <button class="menu-option" type="button" data-task-view="list" aria-pressed="true"><span data-icon="list-checks"></span><span>Список</span></button>
+              <button class="menu-option" type="button" data-task-view="running" aria-pressed="false"><span data-icon="calendar"></span><span>План недели</span></button>
+            </div>
+          </div>
+          <div class="task-filter-group"><span>Теги</span><div id="task-filter-tags" class="task-filter-options"></div><button id="open-tag-manager" class="task-property-option menu-option" type="button"><span data-icon="settings"></span><span>Управление тегами</span></button></div>
+          <div class="task-filter-group"><span>Важность</span>
+            <div class="task-filter-options">
+              <button class="menu-option" type="button" data-filter-priority="urgent"><span data-icon="flag"></span><span>Срочно</span></button>
+              <button class="menu-option" type="button" data-filter-priority="important"><span data-icon="flag"></span><span>Важно</span></button>
+              <button class="menu-option" type="button" data-filter-priority="not-urgent"><span data-icon="clock"></span><span>Не срочно</span></button>
+            </div>
+          </div>
+          <label class="settings-toggle-row task-filter-private"><span class="menu-option-label"><span data-icon="lock-keyhole"></span>Личные записи</span><input id="open-private-entries" type="checkbox" role="switch"><i aria-hidden="true"></i></label>
+          <p id="task-filter-summary" class="task-filter-summary"></p>
+        </div>
+        <section id="task-tag-manager" aria-labelledby="task-tag-manager-heading" hidden>
+          <header><button id="task-tag-manager-back" class="task-property-option menu-option" type="button"><span data-icon="arrow-left"></span><span>Назад</span></button><strong id="task-tag-manager-heading">Управление тегами</strong></header>
+          <form id="task-tag-manager-form" class="task-tag-create"><input id="task-tag-manager-name" class="ui-input task-property-input" maxlength="80" placeholder="Новый тег" aria-label="Новый тег" required><button class="ui-button ui-button--secondary menu-option" type="submit"><span data-icon="plus"></span><span>Добавить</span></button></form>
+          <ul id="task-tag-manager-list"></ul><p id="task-tag-manager-status" class="muted" role="status"></p>
+        </section>
+      </section>
       <section class="today-habits" aria-label="Привычки">
         <div class="habits-toolbar"><button id="today-habits-toggle" class="section-toggle" type="button" aria-expanded="true" aria-controls="today-habits-content"><span class="section-toggle-label"><span id="today-habits-label">Привычки</span><span class="section-toggle-arrow" data-icon="chevron-down"></span></span><span id="today-habits-summary" class="section-toggle-count">0/0</span></button><button id="add-habit-entry" class="habit-add-button" type="button" aria-label="Добавить привычку, событие, таймер или состояние" title="Добавить"><span data-icon="plus"></span></button></div>
         <div id="today-habits-content">
@@ -61,21 +116,19 @@
             <button type="button" data-draft-option="repeat" aria-expanded="false" aria-controls="draft-property-editor"><span data-icon="repeat"></span><span data-draft-label>Повтор</span></button>
             <button type="button" data-draft-option="priority" aria-expanded="false" aria-controls="draft-property-editor"><span data-icon="flag"></span><span data-draft-label>Приоритет</span></button>
             <button type="button" data-draft-option="tags" aria-expanded="false" aria-controls="draft-property-editor"><span data-icon="hash"></span><span data-draft-label>Теги</span></button>
-            <button type="button" data-draft-option="subtasks" aria-expanded="false" aria-controls="draft-property-editor"><span data-icon="list-checks"></span><span data-draft-label>Подзадачи</span></button>
           </section>
           <section id="draft-property-editor" class="composer-token-menu draft-property-editor property-surface" popover="manual" role="dialog" aria-label="Параметры задачи" hidden>
             <div data-draft-editor-field="date" hidden><label>Дата<input id="draft-date" type="date"></label></div>
             <div data-draft-editor-field="time" hidden>
               <label>Время<input id="draft-time" type="time"></label>
               <label>Окончание<input id="draft-end-time" type="time"></label>
-              <select id="draft-reminder" hidden><option value="auto">Автоматически</option><option value="0">Не напоминать</option><option value="10">За 10 минут</option><option value="30">За 30 минут</option><option value="60">За 1 час</option></select>
+              <select id="draft-reminder" hidden><option value="auto" data-choice-icon="bell">Автоматически</option><option value="0" data-choice-icon="bell-off">Не напоминать</option><option value="10" data-choice-icon="clock">За 10 минут</option><option value="30" data-choice-icon="clock">За 30 минут</option><option value="60" data-choice-icon="clock">За 1 час</option></select>
               <span id="draft-reminder-heading" class="draft-property-label">Напомнить</span><div id="draft-reminder-choices" class="draft-reminder-choices" role="group" aria-labelledby="draft-reminder-heading"></div>
             </div>
-            <div data-draft-editor-field="repeat" hidden><label>Повтор<select id="draft-repeat" aria-label="Повтор"><option value="">Не повторяется</option><option value="каждый день">Каждый день</option><option value="по будням">По будням</option><option value="каждую неделю">Каждую неделю</option><option value="каждый месяц">Каждый месяц</option><option value="text" hidden>Из названия</option></select></label></div>
-            <div data-draft-editor-field="priority" hidden><label>Приоритет<select id="draft-priority" aria-label="Приоритет"><option value="">Без приоритета</option><option value="urgent">Срочно</option><option value="important">Важно</option><option value="not-urgent">Не срочно</option></select></label></div>
+            <div data-draft-editor-field="repeat" hidden><label>Повтор<select id="draft-repeat" aria-label="Повтор"><option value="" data-choice-icon="minus">Не повторяется</option><option value="каждый день" data-choice-icon="repeat">Каждый день</option><option value="по будням" data-choice-icon="calendar">По будням</option><option value="каждую неделю" data-choice-icon="calendar">Каждую неделю</option><option value="каждый месяц" data-choice-icon="calendar">Каждый месяц</option><option value="text" hidden>Из названия</option></select></label></div>
+            <div data-draft-editor-field="priority" hidden><label>Приоритет<select id="draft-priority" aria-label="Приоритет"><option value="" data-choice-icon="minus">Без приоритета</option><option value="urgent" data-choice-icon="flag">Срочно</option><option value="important" data-choice-icon="flag">Важно</option><option value="not-urgent" data-choice-icon="clock">Не срочно</option></select></label></div>
             <div data-draft-editor-field="tags" hidden><div id="draft-editor-tag-choices" class="task-tag-choices" role="group" aria-label="Доступные теги"></div><label>Теги<input id="draft-tags" type="text" placeholder="#работа, #личное" autocomplete="off" list="draft-tag-suggestions"></label><datalist id="draft-tag-suggestions"></datalist></div>
-            <div data-draft-editor-field="subtasks" hidden><label>Подзадачи<textarea id="draft-subtasks" class="subtask-batch-input" rows="3" placeholder="Каждая подзадача с новой строки"></textarea></label></div>
-            <button type="button" data-draft-editor-apply>Готово</button>
+            <button class="menu-option" type="button" data-draft-editor-apply><span data-icon="check"></span><span>Готово</span></button>
           </section>
         </div><button id="task-draft-discard" class="task-icon-button task-draft-discard" type="button" aria-label="Отменить черновик" title="Отменить черновик" hidden><span data-icon="x"></span></button><button class="ui-button ui-button--primary" aria-label="Добавить задачу"><span class="quick-add-plus" data-icon="plus"></span><span class="quick-add-send" data-icon="arrow-up-right"></span></button>
       </form>
@@ -86,8 +139,8 @@
         <button class="back-link dialog-close record-back" type="button" data-page="tasks" aria-label="Назад к привычкам"><span data-icon="arrow-left"></span><span>Назад</span></button>
         <div id="habit-detail-header-actions" class="habit-detail-header-actions">
           <div id="habit-detail-completion" class="habit-detail-completion" hidden></div>
-          <button id="habit-detail-menu-toggle" class="ui-button ui-button--secondary habit-detail-more" type="button" popovertarget="habit-detail-menu" aria-label="Другие действия" aria-haspopup="menu" aria-expanded="false"><span data-icon="ellipsis-vertical"></span></button>
-          <div id="habit-detail-menu" class="habit-detail-menu" popover="auto" role="menu" aria-label="Действия с записью"></div>
+          <button id="habit-detail-menu-toggle" class="ui-button ui-button--secondary habit-detail-more record-actions-trigger" type="button" popovertarget="habit-detail-menu" aria-label="Другие действия" aria-haspopup="menu" aria-expanded="false"><span data-icon="ellipsis-vertical"></span></button>
+          <div id="habit-detail-menu" class="habit-detail-menu record-actions-menu property-surface" popover="auto" role="menu" aria-label="Действия с записью"></div>
         </div>
         <div class="habit-detail-heading"><h1 id="habit-detail-title" class="habit-record-title"></h1><p id="habit-detail-date-label" class="muted"></p><div id="habit-detail-state-slot"></div></div>
       </header>
@@ -221,6 +274,11 @@
           <h2>Личные записи</h2><p>Скрывайте привычки, события и таймеры из общих разделов. PIN ограничивает доступ к записям в приложении.</p>
           <div class="settings-actions"><button id="privacy-open-action" class="ui-button ui-button--secondary" type="button">Открыть личные записи</button><button id="privacy-pin-action" class="ui-button ui-button--secondary" type="button">Установить PIN</button><button id="privacy-protection-action" class="ui-button ui-button--secondary" type="button" hidden></button></div>
           <p id="privacy-settings-status" class="update-status" aria-live="polite"></p>
+          <div id="device-protection-settings" hidden>
+            <label class="settings-toggle-row"><span><strong>Блокировка приложения</strong><small>Подтверждать вход при запуске Lets Todo</small></span><input id="device-protection-app" type="checkbox" role="switch"><i aria-hidden="true"></i></label>
+            <label class="settings-toggle-row"><span><strong>Системный вход в личные записи</strong><small>Отпечаток или код телефона</small></span><input id="device-protection-private" type="checkbox" role="switch"><i aria-hidden="true"></i></label>
+            <p id="device-protection-status" class="update-status" aria-live="polite"></p>
+          </div>
         </section>
         <section class="settings-section data-export-section">
           <h2>Экспорт</h2><p>Сохраните задачи или сводную статистику в JSON-файл.</p>
@@ -259,9 +317,8 @@
       <header class="record-header"><button id="quick-add-close" class="dialog-close record-back" type="button" aria-label="Назад"><span data-icon="arrow-left"></span><span>Назад</span></button><div><p class="eyebrow">НОВАЯ ЗАДАЧА</p><h2 id="quick-add-title">Добавить задачу</h2></div></header>
       <form id="quick-add-modal-form" class="quick-add-modal-form">
         <div id="quick-task-title" class="quick-input task-composer" contenteditable="true" role="textbox" aria-multiline="false" data-placeholder="Что нужно сделать?"></div><textarea id="quick-task-description" class="task-draft-description" rows="2" aria-label="Подпись задачи" placeholder="Подпись задачи…" hidden></textarea>
-        <details id="quick-task-tag-picker" class="task-property-tags-picker"><summary class="task-property"><span class="task-property-icon" data-icon="hash"></span><span class="task-property-label">Теги</span><span id="quick-task-tag-value" class="task-property-value">Добавить теги</span></summary><div class="task-tags-editor"><div id="quick-task-tags" class="task-tag-choices" role="group" aria-label="Доступные теги"></div><div class="task-tag-create"><input id="quick-task-new-tag" class="ui-input" aria-label="Новый тег" placeholder="Новый тег" maxlength="80"><button id="quick-task-add-tag" class="ui-button ui-button--secondary" type="button">Добавить</button></div></div></details>
+        <details id="quick-task-tag-picker" class="task-property-tags-picker"><summary class="task-property"><span class="task-property-icon" data-icon="hash"></span><span class="task-property-label">Теги</span><span id="quick-task-tag-value" class="task-property-value">Добавить теги</span></summary><div class="task-tags-editor property-surface"><div id="quick-task-tags" class="task-tag-choices" role="group" aria-label="Доступные теги"></div><div class="task-tag-create"><input id="quick-task-new-tag" class="ui-input" aria-label="Новый тег" placeholder="Новый тег" maxlength="80"><button id="quick-task-add-tag" class="ui-button ui-button--secondary menu-option" type="button"><span data-icon="plus"></span><span>Добавить</span></button></div></div></details>
         <section class="full-add-properties"><label><span>Дата</span><input id="quick-add-date" class="task-property-input" type="date"></label><label><span>Время</span><input id="quick-add-time" class="task-property-input" type="time"></label><label><span>Напомнить</span><select id="quick-add-reminder" class="task-property-select"><option value="0">Не напоминать</option><option value="10">За 10 минут</option><option value="30">За 30 минут</option><option value="60">За 1 час</option></select></label></section>
-        <label class="habit-form-field quick-add-subtasks"><span>Подзадачи</span><textarea id="quick-add-subtasks" class="ui-input subtask-batch-input" rows="2" placeholder="Каждая подзадача с новой строки"></textarea></label>
         <footer><button class="ui-button ui-button--primary" type="submit">Создать задачу</button></footer>
       </form>
       <div class="quick-add-list-header"><span>Активные задачи</span><span id="quick-active-count"></span></div>
@@ -278,10 +335,10 @@
           <p id="task-detail-started" class="task-detail-started" hidden>В работе</p>
         </div>
         <details id="task-detail-menu" class="task-detail-menu">
-          <summary class="ui-button ui-button--secondary" aria-label="Действия с задачей"><span aria-hidden="true">⋯</span></summary>
-          <div class="task-detail-menu-actions">
-            <button id="task-detail-pause" type="button" hidden>Приостановить задачу</button>
-            <button id="task-detail-delete" type="button">Удалить задачу</button>
+          <summary class="ui-button ui-button--secondary record-actions-trigger" aria-label="Действия с задачей"><span data-icon="ellipsis-vertical"></span></summary>
+          <div class="task-detail-menu-actions record-actions-menu property-surface">
+            <button id="task-detail-pause" class="menu-option" type="button" hidden><span data-icon="pause"></span><span>Приостановить задачу</span></button>
+            <button id="task-detail-delete" class="menu-option" type="button"><span data-icon="trash-2"></span><span>Удалить задачу</span></button>
           </div>
         </details>
       </header>
@@ -292,10 +349,10 @@
         <label class="task-description-field" for="task-detail-description"><textarea id="task-detail-description" aria-label="Описание задачи" rows="1" placeholder="Добавьте подпись…"></textarea></label>
         <div class="task-detail-quick-properties" role="group" aria-label="Параметры задачи">
           <button id="task-detail-schedule-toggle" class="task-detail-chip" type="button" aria-expanded="false" aria-controls="task-detail-schedule"><span data-icon="calendar"></span><span id="task-detail-schedule-label">Дата и время</span></button>
-          <div class="task-detail-chip task-detail-select-chip task-detail-repeat-chip"><span data-icon="repeat"></span><span class="task-detail-chip-label" aria-hidden="true">Повтор</span><select id="task-repeat-label" aria-label="Повтор" data-placeholder="Повтор"><option value="">Без повтора</option><option value="каждый день">Каждый день</option><option value="по будням">По будням</option><option value="каждую неделю">Каждую неделю</option><option value="каждый месяц">Каждый месяц</option><option value="custom" hidden>Другой повтор</option></select></div>
+          <div class="task-detail-chip task-detail-select-chip task-detail-repeat-chip"><span data-icon="repeat"></span><span class="task-detail-chip-label" aria-hidden="true">Повтор</span><select id="task-repeat-label" aria-label="Повтор" data-placeholder="Повтор"><option value="" data-choice-icon="minus">Без повтора</option><option value="каждый день" data-choice-icon="repeat">Каждый день</option><option value="по будням" data-choice-icon="calendar">По будням</option><option value="каждую неделю" data-choice-icon="calendar">Каждую неделю</option><option value="каждый месяц" data-choice-icon="calendar">Каждый месяц</option><option value="custom" hidden>Другой повтор</option></select></div>
           <button id="task-detail-priority" class="task-detail-chip" type="button" aria-haspopup="dialog" aria-expanded="false"><span data-icon="flag"></span><span id="task-detail-priority-label">Приоритет</span></button>
           <button id="task-detail-tag-toggle" class="task-detail-chip" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="task-detail-tag-picker"><span data-icon="hash"></span><span id="task-detail-tag-value">Теги</span></button>
-          <div class="task-detail-chip task-detail-select-chip task-detail-reminder-chip"><span data-icon="bell"></span><span class="task-detail-chip-label" aria-hidden="true">Напомнить</span><select id="task-reminder" aria-label="Напоминание" data-placeholder="Напомнить"><option value="0">Без напоминания</option><option value="10">За 10 минут</option><option value="30">За 30 минут</option><option value="60">За 1 час</option></select></div>
+          <div class="task-detail-chip task-detail-select-chip task-detail-reminder-chip"><span data-icon="bell"></span><span class="task-detail-chip-label" aria-hidden="true">Напомнить</span><select id="task-reminder" aria-label="Напоминание" data-placeholder="Напомнить"><option value="0" data-choice-icon="bell-off">Без напоминания</option><option value="10" data-choice-icon="clock">За 10 минут</option><option value="30" data-choice-icon="clock">За 30 минут</option><option value="60" data-choice-icon="clock">За 1 час</option></select></div>
         </div>
         <section id="task-detail-schedule" class="task-detail-panel task-detail-schedule property-surface" aria-label="Дата и время" hidden>
           <label class="habit-form-field"><span>Дата</span><input id="task-detail-date" class="ui-input" type="date"></label>
@@ -304,7 +361,7 @@
         <section id="task-detail-tag-picker" class="composer-token-menu property-surface" role="dialog" aria-label="Теги задачи" popover="auto" hidden>
           <div class="task-tags-editor">
             <div id="task-detail-tags" class="task-tag-choices" role="group" aria-label="Выбрать или снять теги задачи"></div>
-            <div class="task-tag-create"><input id="task-detail-new-tag" class="ui-input" aria-label="Новый тег задачи" placeholder="Новый тег" maxlength="80"><button id="task-detail-add-tag" class="ui-button ui-button--secondary" type="button">Добавить</button></div>
+            <div class="task-tag-create"><input id="task-detail-new-tag" class="ui-input" aria-label="Новый тег задачи" placeholder="Новый тег" maxlength="80"><button id="task-detail-add-tag" class="ui-button ui-button--secondary menu-option" type="button"><span data-icon="plus"></span><span>Добавить</span></button></div>
           </div>
         </section>
         <section id="task-detail-checklist" class="subtasks" aria-labelledby="task-subtasks-heading">

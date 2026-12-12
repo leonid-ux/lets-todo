@@ -23,7 +23,7 @@ Protected frames are `{ "type":"secure", "iv", "data", "tag" }`, using AES-256-G
 Inside the secure channel:
 
 - `sync.pull` returns `sync.result` with a complete snapshot.
-- `sync.push` carries `snapshot` and returns the merged snapshot.
+- `sync.push` carries `snapshot` and returns the merged snapshot. An optional `peerAppliedChanges` boolean in the returned snapshot reports whether the push changed application data on the receiving device. It is used for sync feedback. Older versions can omit or ignore it.
 - Collections are tasks, task tags, habits, events, timers, habit history, timer sessions and profile.
 - Private tasks, habits, events, timers and their associated history stay on the originating device.
 - Every entity has a Lamport-style `{ counter, deviceId }` revision, `modifiedAt`, payload and optional tombstone (`deleted: true`). Conflicts resolve deterministically by counter, then timestamp, then device id. Returned snapshots advance the receiver clock before later offline edits.

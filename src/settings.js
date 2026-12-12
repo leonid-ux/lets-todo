@@ -311,6 +311,41 @@
     companion.addListener('resume', refreshPreferences);
   }
   const privacyApi = window.letsTodo?.privacy;
+  const deviceProtection = window.letsTodo?.deviceProtection;
+  if (deviceProtection) {
+    const controls = {
+      app: $('device-protection-app'),
+      private: $('device-protection-private'),
+    };
+    const status = $('device-protection-status');
+    async function refreshDeviceProtection(message = '') {
+      try {
+        const state = await deviceProtection.get();
+        $('device-protection-settings').hidden = false;
+        for (const [scope, control] of Object.entries(controls)) {
+          control.checked = state[scope];
+          control.disabled = !state.available;
+        }
+        status.textContent = message || (state.available ? '' : 'Установите код блокировки телефона в настройках Android.');
+      } catch {
+        status.textContent = 'Не удалось прочитать настройки защиты телефона.';
+      }
+    }
+    for (const [scope, control] of Object.entries(controls)) {
+      control.addEventListener('change', async () => {
+        const enabled = control.checked;
+        control.checked = !enabled;
+        Object.values(controls).forEach(input => { input.disabled = true; });
+        let message = '';
+        try {
+          const result = await deviceProtection.authenticate(scope, enabled);
+          if (!result.ok) message = result.message || 'Настройка не изменена.';
+        } catch { message = 'Не удалось подтвердить действие на телефоне.'; }
+        await refreshDeviceProtection(message);
+      });
+    }
+    window.addEventListener('lets-todo:page-shown', event => { if (event.detail === 'settings') refreshDeviceProtection(); });
+  }
   async function refreshPrivacy() { if (!privacyApi) return; const status = await privacyApi.get(); const pinButton = $('privacy-pin-action'); const protectionButton = $('privacy-protection-action'); pinButton.textContent = status.hasPin ? 'Изменить PIN' : 'Установить PIN'; protectionButton.hidden = !status.hasPin; protectionButton.textContent = status.enabled ? 'Отключить защиту PIN' : 'Включить защиту PIN'; $('privacy-settings-status').textContent = status.hasPin ? (status.enabled ? 'Защита PIN включена.' : 'Личные записи открываются без PIN.') : 'PIN ещё не установлен.'; }
   $('privacy-open-action').addEventListener('click', () => window.dispatchEvent(new CustomEvent('lets-todo:privacy-configure', { detail: 'enter' })));
   $('privacy-pin-action').addEventListener('click', () => window.dispatchEvent(new CustomEvent('lets-todo:privacy-configure', { detail: $('privacy-pin-action').textContent.includes('Изменить') ? 'change' : 'setup' })));

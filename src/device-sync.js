@@ -177,7 +177,10 @@
           if (writeIfChanged(key, value, raw[key])) changedKeys.push(key);
         }
         writeIfChanged(metaKey, meta, raw[metaKey]);
-        for (const key of changedKeys) window.dispatchEvent(new StorageEvent('storage', { key, newValue: localStorage.getItem(key) }));
+        for (const key of changedKeys) {
+          const event = new StorageEvent('storage', { key, newValue: localStorage.getItem(key) });
+          window.dispatchEvent(Object.assign(event, { fromDeviceSync: true }));
+        }
         if (changedKeys.length) window.dispatchEvent(new CustomEvent('lets-todo:data-changed', { detail: { source: 'sync' } }));
       } finally { applying = false; }
       if (changes.length) {

@@ -32,22 +32,37 @@ app.whenReady().then(async () => {
     for (const width of [1000, 390, 320]) {
       win.setContentSize(width, 850);
       console.log(await run(`${helpers}
-        const calendar = $('task-calendar-toggle').getBoundingClientRect(), today = $('task-go-today').getBoundingClientRect(), filter = $('task-filter-button').getBoundingClientRect();
-        assert(Math.abs(calendar.top - filter.top) < 3 && filter.left >= today.right, 'Filters should follow Today in the calendar row at ${width}px');
+        assert($('task-go-today').hidden, 'Today is hidden on the current date');
+        document.querySelector('[data-task-period="1"]').click();
+        const calendar = document.querySelector('.task-day-navigation').getBoundingClientRect(), today = $('task-go-today').getBoundingClientRect(), filter = $('task-filter-button').getBoundingClientRect();
+        assert(Math.abs(calendar.top - filter.top) < 3 && filter.right <= calendar.left && calendar.right <= today.left, 'Filters, calendar and Today stay in that order at ${width}px');
         assert(calendar.height === today.height && filter.height === calendar.height, 'Calendar, Today and filters have equal height');
-        assert(filter.right <= innerWidth, 'Calendar row overflows');
+        assert(filter.width === filter.height && parseFloat(getComputedStyle($('task-filter-button')).borderRadius) >= filter.width / 2, 'The filter button is round');
+        assert(filter.left >= 0 && today.right <= innerWidth, 'Calendar row fits the viewport');
+        $('task-go-today').click();
         const account = document.querySelector('.task-date-header .page-header-actions').getBoundingClientRect();
-        const greeting = document.querySelector('.task-date-title').getBoundingClientRect();
+        const dateHeading = document.querySelector('.task-date-title').getBoundingClientRect();
         const header = document.querySelector('.task-date-header').getBoundingClientRect();
-        assert(account.bottom <= greeting.top && Math.abs(account.right - header.right) < 1 && Math.abs(greeting.left - header.left) < 1, 'Privacy switch and profile are above the greeting at the right edge');
+        assert(Math.abs(account.top - dateHeading.top) < 1 && Math.abs(account.right - header.right) < 1 && dateHeading.right <= account.left, 'Profile sits to the right of the date heading in the same row');
+        assert(dateHeading.top - header.top >= 24, 'The header has extra space above the date and profile');
         const avatar = $('profile-badge-emoji').getBoundingClientRect();
+        const avatarCircle = $('profile-badge-emoji').closest('.profile-badge-avatar').getBoundingClientRect();
         const avatarControl = $('open-profile').getBoundingClientRect();
-        assert(avatar.width === 36 && avatar.height === 36 && avatar.left > avatarControl.left && avatar.right < avatarControl.right, 'Avatar fits inside the control');
-        assert(Math.abs(avatar.left + avatar.right - avatarControl.left - avatarControl.right) < 1
-          && Math.abs(avatar.top + avatar.bottom - avatarControl.top - avatarControl.bottom) < 1, 'Avatar is centered in its circle');
-        assert(Math.abs($('open-private-entries').getBoundingClientRect().top - account.top) < 1, 'Privacy switch aligns with the top of the account row');
+        assert(avatar.width === 24 && avatar.height === 24 && avatar.left > avatarCircle.left && avatar.right < avatarCircle.right, 'Compact avatar fits inside its circle');
+        assert(Math.abs(avatar.left + avatar.right - avatarCircle.left - avatarCircle.right) < 1
+          && Math.abs(avatar.top + avatar.bottom - avatarCircle.top - avatarCircle.bottom) < 1, 'Avatar is centered in its circle');
+        assert($('profile-badge-name').textContent && $('open-profile').querySelector('.profile-badge-chevron .icon'), 'The profile button includes a name and a dropdown chevron');
+        assert($('task-private-indicator').hidden && $('task-filter-panel').contains($('open-private-entries')), 'The privacy switch lives in filters and the inactive indicator is hidden');
+        $('open-profile').click(); await frame();
+        const accountMenu = $('profile-menu');
+        const menuBounds = accountMenu.getBoundingClientRect();
+        assert(accountMenu.matches(':popover-open') && menuBounds.left >= 0 && menuBounds.right <= innerWidth, 'Account menu fits the viewport');
+        accountMenu.querySelector('[data-profile-page="settings"]').click();
+        assert($('workspace-dialog').open && !$('settings-page').hidden, 'The account menu opens settings directly');
+        $('workspace-dialog-close').click();
+        assert(!$('workspace-dialog').open, 'Back from the direct settings link returns to the main page');
         const avatarStyle = getComputedStyle($('open-profile'));
-        assert(avatarControl.width === 50 && avatarControl.height === 50 && avatarStyle.borderRadius === '50%' && avatarStyle.overflow === 'hidden', 'Avatar sits inside a 50px circle without overflow');
+        assert(avatarControl.width > avatarControl.height && avatarControl.height === 38 && parseFloat(avatarStyle.borderRadius) >= avatarControl.height / 2, 'The profile button is a compact pill');
         assert(!document.querySelector('.day-overview'), 'The day summary is absent');
         assert(getComputedStyle($('home-light')).top === '0px', 'Gradient reaches the top of the viewport');
         assert($('task-filter-panel').contains(document.querySelector('[data-task-view]')), 'View selector must live in filters');
@@ -65,14 +80,16 @@ app.whenReady().then(async () => {
     win.setContentSize(390, 850);
     console.log(await run(`${helpers}
       for (const emoji of ['🦊', '🎯', '🚀']) {
-        $('open-profile').click(); $('edit-profile').click();
+        $('open-profile').click(); document.querySelector('[data-profile-page="profile"]').click(); $('edit-profile').click();
         document.querySelector('[data-profile-emoji="' + emoji + '"]').click();
+        $('profile-name-input').value = 'Леонид Петров с длинным именем';
         const form = $('profile-editor-form');
         form.requestSubmit(form.querySelector('[value="save"]'));
         window.letsTodoNavigation.back();
         const canvas = $('profile-badge-emoji');
         const { width, height } = canvas;
         assert(canvas.dataset.emoji === emoji, 'Saving a profile repaints the header avatar');
+        assert($('profile-badge-name').textContent === $('profile-name-input').value && $('profile-menu-name').textContent === $('profile-badge-name').textContent, 'Saving a profile updates the name in both places');
         const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
         const columns = [], rows = [];
         for (let i = 0; i < width * height; i++) {

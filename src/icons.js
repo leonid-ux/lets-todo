@@ -5,7 +5,14 @@
   // App-specific icons use the same stroke and viewBox as the existing controls.
   const appIconPaths = {
     'ellipsis-vertical': 'M12 5h.01M12 12h.01M12 19h.01',
+    'chart-column': 'M3 3v18h18M8 16v-3m5 3V8m5 8v-6',
+    archive: 'M4 8v11a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8M3 4h18v4H3zm7 8h4',
+    'archive-restore': 'M4 8v11a1 1 0 0 0 1 1h3m8 0h3a1 1 0 0 0 1-1V8M3 4h18v4H3zm9 16v-8m-3 3 3-3 3 3',
+    'bell-off': 'M3 3l18 18M10 21a2 2 0 0 0 4 0M9 3a6 6 0 0 1 9 5c0 2 .3 3.5 1 5m-4 4H4a1 1 0 0 1-.7-1.7C4.8 13.9 6 12.5 6 8V6',
     pencil: 'm14 6 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11Z',
+    'skip-forward': 'm5 5 10 7-10 7ZM19 5v14',
+    text: 'M4 5h16M4 10h16M4 15h12M4 20h8',
+    'trash-2': 'M3 6h18M8 6V3h8v3M5 6l1 14h12l1-14M10 10v6m4-6v6',
     'habit-dot': 'M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0Z',
     'habit-water': 'M12 3.5c2.4 3.6 6 6.7 6 10.1a6 6 0 0 1-12 0c0-3.4 3.6-6.5 6-10.1Z',
     'habit-book': 'M12 6.5c-2-2-5.3-2.6-9-1.6v13c3.7-1 7-.4 9 1.6m0-13c2-2 5.3-2.6 9-1.6v13c-3.7-1-7-.4-9 1.6m0-13v13',

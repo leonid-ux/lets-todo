@@ -29,6 +29,7 @@ app.whenReady().then(async () => {
       assert($('task-draft-options').hidden, 'Initially collapsed');
       document.querySelector('#quick-add > .ui-button').click();
       assert(!$('task-draft-options').hidden && $('task-draft-description').hidden, 'Plus reveals options while keeping description hidden');
+      assert(!document.querySelector('[data-draft-option="subtasks"]') && !$('draft-subtasks'), 'Draft has no subtask entry');
       assert(!$('quick-add-modal').classList.contains('is-open') && !stored().length, 'Expands inline without creating empty task');
       assert(document.querySelector('[data-draft-option="date"] [data-draft-label]').textContent === 'Дата' && document.querySelector('[data-draft-option="time"] [data-draft-label]').textContent === 'Время' && document.querySelector('[data-draft-option="repeat"] [data-draft-label]').textContent === 'Повтор', 'Compact empty labels');
       assert($('draft-property-editor').hidden, 'Property controls remain hidden until requested');
@@ -37,7 +38,6 @@ app.whenReady().then(async () => {
       set('draft-date', '2026-12-20'); set('draft-time', '09:15'); set('draft-end-time', '10:00');
       set('draft-priority', 'urgent'); set('draft-repeat', 'каждую неделю'); set('draft-reminder', '30');
       set('draft-tags', '#работа, #проект, #работа'); set('task-draft-description', 'Подготовить вопросы');
-      set('draft-subtasks', 'Открыть макет\\nПозвать команду');
       title('Обсудить макет завтра в 18:30 #проект важно');
       assert($('draft-time').value === '09:15', 'Manual values survive further title edits');
       document.querySelector('[data-draft-option="tags"]').click();
@@ -53,13 +53,13 @@ app.whenReady().then(async () => {
       assert(task.title === 'Обсудить макет' && task.description === 'Подготовить вопросы', 'Clean title and description saved');
       assert(task.dueDate === '2026-12-20' && task.dueTime === '09:15' && task.endTime === '10:00', 'Explicit schedule overrides title');
       assert(task.priority === 'urgent' && task.reminderMinutes === 30 && task.recurrence.type === 'weekly', 'Priority, reminder and repeat saved');
-      assert(task.tags.join(',') === 'работа,проект' && task.subtasks.length === 2 && !task.subtasks[0].completed, 'Tags deduplicated and subtasks created');
-      assert(!$('task-title').textContent && !$('draft-time').value && !$('draft-subtasks').value, 'Fields clear after creation');
+      assert(task.tags.join(',') === 'работа,проект' && task.subtasks.length === 0, 'Tags deduplicated and the new task has an empty checklist');
+      assert(!$('task-title').textContent && !$('draft-time').value, 'Fields clear after creation');
       title('Следующий черновик'); set('draft-tags', '#новый'); set('task-draft-description', 'Подпись черновика');
       $('task-week-label').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       $('task-week-label').click();
       assert($('task-draft-options').hidden && $('task-draft-description').hidden && $('task-title').textContent === 'Следующий черновик' && $('draft-tags').value === '#новый', 'Opening the calendar collapses and preserves the draft');
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      $('task-week-label').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       $('task-title').click();
       assert(!$('task-draft-description').hidden && $('task-draft-description').value === 'Подпись черновика', 'Reopening reveals the saved description');
       $('task-title').click(); title('Ещё черновик');
@@ -69,7 +69,7 @@ app.whenReady().then(async () => {
       $('task-title').click(); $('task-draft-discard').click();
       assert($('task-draft-options').hidden && !$('task-title').textContent && !$('task-draft-description').value && !$('draft-tags').value, 'Discard explicitly clears the draft');
       $('task-title').click(); title('Проверить форму');
-      return 'PASS: inline expansion, parsing, explicit properties, subtasks, creation and reset';
+      return 'PASS: inline expansion, parsing, explicit properties, creation and reset';
     })()`));
     console.log(await run(`(async () => {
       const assert = (value, message) => { if (!value) throw new Error(message); };
@@ -142,13 +142,14 @@ app.whenReady().then(async () => {
         constructor(...args) { super(...(args.length ? args : [2026, 11, 12, 12])); }
       };
       document.dispatchEvent(new Event('visibilitychange'));
-      assert(light.style.getPropertyValue('--home-light-x') === '50vw' && $('current-date-heading').textContent.includes('Добрый день'), 'Local noon places the glow in the middle and shows the daytime greeting');
+      $('task-go-today').click();
+      assert(light.style.getPropertyValue('--home-light-x') === '50vw' && $('current-date-heading').textContent === 'Суббота', 'Local noon places the glow in the middle and the heading shows Saturday');
       const profile = JSON.stringify([{ id: 'profile', name: 'леонид петров', emoji: '🙂' }]);
       localStorage.setItem('lets-todo.profile.v1', profile);
       window.dispatchEvent(new StorageEvent('storage', { key: 'lets-todo.profile.v1', newValue: profile }));
-      assert($('current-date-heading').textContent === 'Добрый день, Леонид Петров' && getComputedStyle($('current-date-heading')).textTransform === 'none', 'The greeting preserves visible name capitalization');
+      assert($('current-date-heading').textContent === 'Суббота', 'Changing the profile name leaves the weekday heading intact');
       window.Date = NativeDate;
-      return 'PASS: shared month picker, independent tag management and the time-based greeting';
+      return 'PASS: shared month picker, independent tag management and the weekday heading';
     })()`));
     if (process.argv.includes('--screenshots')) {
       await run(`document.getElementById('task-title').focus()`);

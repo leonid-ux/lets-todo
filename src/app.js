@@ -18,7 +18,6 @@
   const selectedTaskTags = new Set();
   let managedTagFilter = null;
   let selectedTaskPriority = null;
-  let showHiddenTasks = false;
   const taskIsVisible = task => !task.private || Boolean(window.letsTodoPrivateEntries?.canShow());
   const upcomingTaskLimit = 5;
   const upcomingTaskPageSize = 10;
@@ -39,6 +38,7 @@
   const runningEdits = new Map();
   const runningEditKey = (type, id, subtaskId = '') => JSON.stringify([type, id, subtaskId]);
   const fullDateFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+  const taskWeekdayFormat = new Intl.DateTimeFormat('ru-RU', { weekday: 'long' });
   const taskDateFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
   const taskMonthFormat = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' });
   const taskShortMonthFormat = new Intl.DateTimeFormat('ru-RU', { month: 'short' });
@@ -57,19 +57,23 @@
     const ratio = (time - homePalette[part][0]) / 6;
     const rgb = homePalette[part].slice(1).map((value, index) => Math.round(value + (homePalette[part + 1][index + 1] - value) * ratio + weekdayTint[now.getDay()][index]));
     const light = $('home-light');
+    const strength = Math.min(1, time / 1.5, (24 - time) / 1.5);
     for (const layer of [light, $('task-detail-light')]) {
       layer.style.setProperty('--home-light-x', `${time / 24 * 100}vw`);
       layer.style.setProperty('--home-light-color', rgb.join(' '));
-      layer.style.setProperty('--home-light-strength', Math.min(1, time / 1.5, (24 - time) / 1.5));
+      layer.style.setProperty('--home-light-strength', layer === light ? .55 + .45 * strength : strength);
     }
     if (!light.classList.contains('is-positioned')) requestAnimationFrame(() => light.classList.add('is-positioned'));
-    const greeting = time < 5 ? 'Доброй ночи' : time < 12 ? 'Доброе утро' : time < 18 ? 'Добрый день' : 'Добрый вечер';
-    const name = profile.name?.trim();
-    const displayName = name?.replace(/(^|[\s-])(\p{Ll})/gu, (_, separator, letter) => separator + letter.toLocaleUpperCase('ru'));
-    $('current-date-heading').textContent = name && name.toLocaleLowerCase('ru') !== 'мой профиль' ? `${greeting}, ${displayName}` : greeting;
   }
   setInterval(renderHomeAtmosphere, 60_000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) renderHomeAtmosphere(); });
+  const chromeScrollers = [$('task-detail-modal'), $('habit-detail-page'), document.querySelector('.app-shell')];
+  function updateChromeScroll() {
+    const [task, habit, home] = chromeScrollers;
+    const active = task.classList.contains('is-open') ? task : habit.hidden ? home : habit;
+    document.body.classList.toggle('has-chrome-scroll', active.scrollTop > 0);
+  }
+  window.addEventListener('lets-todo:page-shown', updateChromeScroll);
   for (const [scroller, layer] of [
     [document.querySelector('.app-shell'), $('home-light')],
     [$('habit-detail-page'), $('habit-detail-light')],
@@ -79,7 +83,9 @@
     scroller.addEventListener('scroll', () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
-        layer.style.setProperty('--glow-drift', `${-scroller.scrollTop * .32}px`);
+        const drift = -scroller.scrollTop * .32;
+        layer.style.setProperty('--glow-drift', `${layer.id === 'home-light' ? Math.max(-96, drift) : drift}px`);
+        updateChromeScroll();
         frame = 0;
       });
     }, { passive: true });
@@ -153,7 +159,7 @@
   const parseTagText = text => [...new Set(text.split(/[,;\s]+/u).map(tag => tag.replace(/^#+/, '').toLocaleLowerCase('ru-RU')).filter(Boolean))];
   const renderTagChoices = (id, selected = []) => {
     const choices = [...new Map([...tagCatalog().map(tag => tag.name), ...selected].map(tag => [tagId(tag), tag])).values()];
-    $(id).innerHTML = choices.length ? choices.map(tag => `<label class="task-tag-choice"><input type="checkbox" data-pick-tag="${escape(tag)}" ${selected.some(value => value.toLocaleLowerCase('ru-RU') === tag.toLocaleLowerCase('ru-RU')) ? 'checked' : ''}><span>#${escape(tag)}</span></label>`).join('') : '<span class="task-tags-empty">Тегов пока нет</span>';
+    $(id).innerHTML = choices.length ? choices.map(tag => `<label class="task-tag-choice"><input type="checkbox" data-pick-tag="${escape(tag)}" ${selected.some(value => value.toLocaleLowerCase('ru-RU') === tag.toLocaleLowerCase('ru-RU')) ? 'checked' : ''}><span class="menu-option-label">${icon('hash')}<span>${escape(tag)}</span></span></label>`).join('') : '<span class="task-tags-empty">Тегов пока нет</span>';
   };
   const toggleTag = (selected, value, checked) => checked ? [...new Set([...selected, value])] : selected.filter(tag => tag.toLocaleLowerCase('ru-RU') !== value.toLocaleLowerCase('ru-RU'));
   const taskDescription = task => typeof task.description === 'string' ? task.description : '';
@@ -332,8 +338,18 @@
     $('stats-habit-list').innerHTML = habits.rows.length ? habits.rows.map(row => `<div class="habit-stat-row"><div class="habit-stat-heading"><span class="habit-dot" style="--habit-color:${escape(row.color)}"></span><span>${escape(row.name)}</span><strong>${row.percent}%</strong></div><div class="habit-progress"><span style="width:${row.percent}%;--habit-color:${escape(row.color)}"></span></div></div>`).join('') : '<div class="stats-empty">Нет данных о привычках за выбранный период</div>';
   }
   function renderProfileBadge() {
-    const avatar = $('profile-badge-emoji');
+    const name = typeof profile.name === 'string' ? profile.name.trim() : '';
+    const customName = name && name !== 'Мой профиль';
+    $('profile-badge-name').textContent = customName ? name : 'Профиль';
+    $('profile-menu-name').textContent = customName ? name : 'Мой профиль';
+    $('profile-menu-caption').hidden = !customName;
+    $('open-profile').setAttribute('aria-label', `${customName ? name : 'Профиль'}, меню аккаунта`);
+    $('open-profile').title = customName ? name : 'Мой профиль';
     const emoji = profile.emoji || '🙂';
+    paintProfileAvatar($('profile-badge-emoji'), emoji);
+    paintProfileAvatar($('profile-menu-emoji'), emoji);
+  }
+  function paintProfileAvatar(avatar, emoji) {
     if (avatar.dataset.emoji === emoji) return;
     avatar.dataset.emoji = emoji;
     const output = avatar.getContext('2d');
@@ -383,11 +399,12 @@
   }
   const workspaceDialog = $('workspace-dialog');
   const modalPages = ['settings', 'profile', 'statistics', 'archive'];
+  let workspaceReturnPage = 'tasks';
   const reduceScreenMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   document.addEventListener('animationend', event => {
     if (event.animationName === 'screen-reveal') event.target.classList.remove('screen-entering');
   });
-  const showPage = page => {
+  const showPage = (page, returnPage) => {
     if (page === 'habits') page = 'tasks';
     const workspaceWasOpen = workspaceDialog.open;
     const previousPage = workspaceWasOpen ? workspaceDialog.querySelector('.app-page:not([hidden])') : $(`${currentPage}-page`);
@@ -395,6 +412,7 @@
     const isModal = modalPages.includes(page);
     if (isModal) window.dispatchEvent(new CustomEvent('lets-todo:privacy-lock'));
     if (isModal) {
+      if (returnPage || nextPage !== previousPage) workspaceReturnPage = returnPage || (page === 'profile' ? 'tasks' : 'profile');
       currentPage = 'tasks';
       $('tasks-page').hidden = false;
       $('habit-detail-page').hidden = true;
@@ -429,21 +447,19 @@
     }
     window.dispatchEvent(new CustomEvent('lets-todo:page-shown', { detail: page }));
   };
-  const backFromWorkspace = () => {
-    const goToProfile = ['statistics', 'archive', 'settings'].some(page => !$(`${page}-page`).hidden);
-    showPage(goToProfile ? 'profile' : 'tasks');
-  };
+  const backFromWorkspace = () => showPage(workspaceReturnPage);
   $('workspace-dialog-close').addEventListener('click', backFromWorkspace);
   workspaceDialog.addEventListener('cancel', event => { event.preventDefault(); showPage('tasks'); });
   workspaceDialog.addEventListener('click', event => { if (event.target !== workspaceDialog) return; const bounds = workspaceDialog.getBoundingClientRect(); if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) showPage('tasks'); });
-  let privacyReturnPage = null;
+  let privacyReturn = null;
   window.addEventListener('lets-todo:privacy-configure', event => {
-    privacyReturnPage = document.documentElement.classList.contains('platform-android') && event.detail !== 'enter' && workspaceDialog.open ? modalPages.find(name => !$(`${name}-page`).hidden) : null;
+    const page = document.documentElement.classList.contains('platform-android') && event.detail !== 'enter' && workspaceDialog.open ? modalPages.find(name => !$(`${name}-page`).hidden) : null;
+    privacyReturn = page ? { page, returnPage: workspaceReturnPage } : null;
     showPage('tasks');
   });
   window.addEventListener('lets-todo:privacy-closed', () => {
-    const page = privacyReturnPage; privacyReturnPage = null;
-    if (page) showPage(page);
+    const destination = privacyReturn; privacyReturn = null;
+    if (destination) showPage(destination.page, destination.returnPage);
   });
   window.letsTodoExports = {
     tasks: () => ({ exportedAt: new Date().toISOString(), profile: { name: profile.name, emoji: profile.emoji }, tasks, tags: readTagCatalog() }),
@@ -456,7 +472,7 @@
       const uses = tagUses(id);
       const visible = uses.filter(taskIsVisible).length;
       const action = visible
-        ? `<button type="button" class="task-property-option" data-tag-show="${escape(id)}" aria-label="Показать задачи с тегом ${escape(name)}">Показать задачи</button>`
+        ? `<button type="button" class="task-property-option menu-option" data-tag-show="${escape(id)}" aria-label="Показать задачи с тегом ${escape(name)}">${icon('list-checks')}<span>Показать задачи</span></button>`
         : uses.length ? '<span class="muted">Используется</span>'
           : `<button type="button" class="task-property-option tag-delete" data-tag-delete="${escape(id)}" aria-label="Удалить тег ${escape(name)}">${icon('x')}</button>`;
       return `<li><span>#${escape(name)}${visible || !uses.length ? `<small class="muted">${visible} ${taskWord(visible)}</small>` : ''}</span>${action}</li>`;
@@ -472,17 +488,21 @@
   }
   function renderTaskFilters(sourceTasks, visibleCount) {
     const tags = tagCatalog();
-    $('task-filter-tags').innerHTML = tags.length ? tags.map(({ id, name }) => `<button class="${selectedTaskTags.has(id) ? 'active' : ''}" type="button" data-filter-tag="${escape(id)}">#${escape(name)}</button>`).join('') : '<span class="task-filter-empty">Тегов пока нет</span>';
+    $('task-filter-tags').innerHTML = tags.length ? tags.map(({ id, name }) => `<button class="menu-option${selectedTaskTags.has(id) ? ' active' : ''}" type="button" data-filter-tag="${escape(id)}">${icon('hash')}<span>${escape(name)}</span></button>`).join('') : '<span class="task-filter-empty">Тегов пока нет</span>';
     if (!$('task-tag-manager').hidden) renderTagManager();
     document.querySelectorAll('[data-filter-priority]').forEach(button => button.classList.toggle('active', button.dataset.filterPriority === selectedTaskPriority));
-    const hiddenFilterActive = showHiddenTasks;
-    $('task-filter-show-hidden').checked = hiddenFilterActive;
-    const activeFilters = selectedTaskTags.size + (selectedTaskPriority ? 1 : 0) + (hiddenFilterActive ? 1 : 0);
+    const privateMode = Boolean(window.letsTodoPrivateEntries?.canShow());
+    $('open-private-entries').checked = privateMode;
+    $('task-private-indicator').hidden = !privateMode;
+    const filterButton = $('task-filter-button');
+    filterButton.classList.toggle('has-private-mode', privateMode);
+    filterButton.setAttribute('aria-label', privateMode ? 'Фильтры. Личный режим включён' : 'Показать или скрыть фильтры');
+    const activeFilters = selectedTaskTags.size || selectedTaskPriority || privateMode;
     renderTaskFilterSummary(sourceTasks.length, visibleCount);
-    $('task-filter-button').classList.toggle('has-filters', Boolean(activeFilters) || taskViewMode === 'running');
+    filterButton.classList.toggle('has-filters', Boolean(activeFilters) || taskViewMode === 'running');
   }
   function renderTaskFilterSummary(totalCount, visibleCount) {
-    const activeFilters = selectedTaskTags.size || selectedTaskPriority || showHiddenTasks;
+    const activeFilters = selectedTaskTags.size || selectedTaskPriority || window.letsTodoPrivateEntries?.canShow();
     $('task-filter-summary').textContent = activeFilters ? `Показано ${visibleCount} из ${totalCount}` : `Вид списка: ${taskViewMode === 'running' ? 'План недели' : 'Список'}`;
   }
   const taskNavigationPeriod = () => taskCalendarVisible ? (taskCalendarMonth ? 'month' : 'week') : 'day';
@@ -502,6 +522,8 @@
     const length = taskCalendarMonth ? Math.ceil(((new Date(selected.getFullYear(), selected.getMonth(), 1).getDay() + 6) % 7 + new Date(selected.getFullYear(), selected.getMonth() + 1, 0).getDate()) / 7) * 7 : 7;
     const end = new Date(start); end.setDate(end.getDate() + 6);
     const monthLabel = date => taskMonthFormat.format(date);
+    const weekday = taskWeekdayFormat.format(selected);
+    $('current-date-heading').textContent = weekday.charAt(0).toLocaleUpperCase('ru-RU') + weekday.slice(1);
     $('date-label').textContent = formatDate(selectedTaskDate);
     const shortDate = date => taskShortDateFormat.format(date);
     const sameYear = start.getFullYear() === end.getFullYear();
@@ -512,13 +534,14 @@
     const label = $('task-week-label');
     const labels = {
       day: narrow ? shortDate(selected) : formatTaskDate(selectedTaskDate),
-      week: narrow ? `${start.getDate()}–${end.getDate()}` : weekRange,
+      week: narrow ? `${start.getDate()}–${end.getDate()}` : `${weekRange} ${end.getFullYear()}`,
       month: narrow ? taskShortMonthFormat.format(selected).replace(/\.$/, '') : monthLabel(selected),
     };
-    label.textContent = labels[navigationPeriod];
-    if (navigationPeriod === 'week' && !narrow) label.insertAdjacentHTML('beforeend', `<span class="${sameYear ? 'task-week-year' : ''}"> ${end.getFullYear()}</span>`);
-    label.title = navigationPeriod === 'day' ? formatDate(selectedTaskDate) : navigationPeriod === 'month' ? monthLabel(selected) : `${weekRange} ${end.getFullYear()}`;
-    label.setAttribute('aria-label', label.title);
+    $('task-period-label').textContent = labels[navigationPeriod];
+    const period = navigationPeriod === 'day' ? formatDate(selectedTaskDate) : navigationPeriod === 'month' ? monthLabel(selected) : `${weekRange} ${end.getFullYear()}`;
+    label.setAttribute('aria-expanded', String(taskCalendarVisible));
+    label.title = taskCalendarVisible ? 'Скрыть календарь' : 'Показать календарь';
+    label.setAttribute('aria-label', `${label.title}, ${period}`);
     $('task-calendar-mode').setAttribute('aria-expanded', String(taskCalendarMonth));
     $('task-calendar-mode').setAttribute('aria-label', taskCalendarMonth ? 'Свернуть календарь до недели' : 'Развернуть календарь на месяц');
     $('task-calendar-mode').title = $('task-calendar-mode').getAttribute('aria-label');
@@ -530,10 +553,7 @@
     });
     $('task-week-days').closest('.task-week-calendar').classList.toggle('task-calendar-month', taskCalendarMonth);
     const todayKey = today();
-    const todaySelected = selectedTaskDate === todayKey;
-    const todayButton = $('task-go-today');
-    todayButton.disabled = todaySelected;
-    todayButton.setAttribute('aria-pressed', String(todaySelected));
+    $('task-go-today').hidden = selectedTaskDate === todayKey;
     const countsByDate = new Map();
     for (const task of availableTasks) {
       const key = task.dueDate || todayKey;
@@ -585,7 +605,6 @@
   }
   function setTaskCalendarVisible(visible) {
     const panel = $('task-calendar-panel');
-    const toggle = $('task-calendar-toggle');
     const previousHeight = panel.hidden ? 0 : panel.getBoundingClientRect().height;
     const previousMargin = panel.hidden ? 0 : parseFloat(getComputedStyle(panel).marginBottom);
     taskCalendarVisibilityAnimation?.cancel();
@@ -594,9 +613,6 @@
     if (visible && panel.hidden) taskCalendarMonth = false;
     panel.hidden = false;
     panel.inert = !visible;
-    toggle.setAttribute('aria-expanded', String(visible));
-    toggle.setAttribute('aria-label', visible ? 'Скрыть календарь' : 'Показать календарь');
-    toggle.title = toggle.getAttribute('aria-label');
     renderTaskWeek();
     const targetHeight = visible ? panel.getBoundingClientRect().height : 0;
     const targetMargin = visible ? parseFloat(getComputedStyle(panel).marginBottom) : 0;
@@ -869,8 +885,6 @@
     renderQuickTaskList([...active].sort(compareCompletionOrder));
     renderProfileBadge();
     renderHomeAtmosphere();
-    $('open-profile').setAttribute('aria-label', `Открыть профиль: ${profile.name || 'Мой профиль'}`);
-    $('open-profile').title = profile.name || 'Мой профиль';
     if (workspaceDialog.open && !$('profile-page').hidden) renderProfile();
     if (workspaceDialog.open && !$('statistics-page').hidden) renderStatistics();
     if (managedTagFilter) {
@@ -886,21 +900,19 @@
       renderTaskFilters(availableTasks, 0);
       renderRunningList(availableTasks.filter(matchesTaskFilters), availableTasks.length);
     } else {
-      renderDayTaskList(availableTasks, active, todayKey, matchesTaskFilters);
+      renderDayTaskList(active, todayKey, matchesTaskFilters);
     }
     window.letsTodoCompletionEffects?.refresh();
   }
 
-  function renderDayTaskList(availableTasks, active, todayKey, matchesTaskFilters) {
-    const archived = showHiddenTasks ? availableTasks.filter(task => task.completed && !isCompletionPending(task)) : [];
-    const sourceTasks = showHiddenTasks ? [...new Map([...active, ...archived].map(task => [task.id, task])).values()] : active;
-    const filteredTasks = sourceTasks.filter(matchesTaskFilters);
+  function renderDayTaskList(active, todayKey, matchesTaskFilters) {
+    const filteredTasks = active.filter(matchesTaskFilters);
     const visible = filteredTasks.filter(task => (task.dueDate || todayKey) === selectedTaskDate || (selectedTaskDate === todayKey && task.dueDate < todayKey && (!task.completed || isCompletionPending(task) || completedToday(task))));
     const upcomingTasks = selectedTaskDate === todayKey ? filteredTasks.filter(task => (!task.completed || isCompletionPending(task) || completedToday(task)) && task.dueDate > todayKey)
       .sort((left, right) => left.dueDate.localeCompare(right.dueDate) || compareCompletionOrder(left, right) || (left.dueTime || '99:99').localeCompare(right.dueTime || '99:99')) : [];
     if (!upcomingTasks.length) upcomingVisibleLimit = upcomingTaskLimit;
-    upcomingTaskState = { items: upcomingTasks, renderedCount: Math.min(upcomingVisibleLimit, upcomingTasks.length), dayTaskCount: visible.length, totalTaskCount: sourceTasks.length };
-    renderTaskFilters(sourceTasks, visible.length + upcomingTaskState.renderedCount);
+    upcomingTaskState = { items: upcomingTasks, renderedCount: Math.min(upcomingVisibleLimit, upcomingTasks.length), dayTaskCount: visible.length, totalTaskCount: active.length };
+    renderTaskFilters(active, visible.length + upcomingTaskState.renderedCount);
     const groupTasksByTime = groupTasks => [...groupTasks].sort((left, right) => {
       const completedOrder = compareCompletionOrder(left, right);
       if (completedOrder) return completedOrder;
@@ -917,16 +929,13 @@
       return deadline.charAt(0).toLocaleUpperCase('ru-RU') + deadline.slice(1);
     };
     const groups = [];
-    const hiddenTaskIds = new Set(showHiddenTasks ? visible.filter(task => task.completed && !isCompletionPending(task) && !completedToday(task)).map(task => task.id) : []);
-    const groupedVisible = visible.filter(task => !hiddenTaskIds.has(task.id));
     const belongsToToday = task => task.dueDate === selectedTaskDate || (!task.dueDate && selectedTaskDate === todayKey);
-    const todayTasks = groupedVisible.filter(belongsToToday);
+    const todayTasks = visible.filter(belongsToToday);
     const todayTaskIds = new Set(todayTasks.map(task => task.id));
     groups.push({ key: 'today', label: dateLabel(selectedTaskDate), tasks: groupTasksByTime(todayTasks) });
-    const remainingVisible = groupedVisible.filter(task => !todayTaskIds.has(task.id));
+    const remainingVisible = visible.filter(task => !todayTaskIds.has(task.id));
     const overdueTasks = remainingVisible.filter(task => task.dueDate && task.dueDate < todayKey);
     if (overdueTasks.length) groups.push({ key: 'overdue', label: 'Просроченные', tasks: groupTasksByTime(overdueTasks).sort((left, right) => compareCompletionOrder(left, right) || right.dueDate.localeCompare(left.dueDate)) });
-    if (hiddenTaskIds.size) groups.push({ key: 'hidden', label: 'Скрытые', tasks: groupTasksByTime(visible.filter(task => hiddenTaskIds.has(task.id))) });
     $('task-list').innerHTML = groups.map(group => {
       const groupTasks = group.tasks;
       const rows = groupTasks.map(task => renderTaskRow(task)).join('');
@@ -936,9 +945,8 @@
     const moreUpcomingTasks = $('upcoming-tasks-more');
     if (moreUpcomingTasks) upcomingTaskObserver.observe(moreUpcomingTasks);
   }
-  $('task-calendar-toggle').addEventListener('click', () => setTaskCalendarVisible(!taskCalendarVisible));
   narrowTaskCalendar.addEventListener('change', () => renderTaskWeek());
-  $('task-week-label').addEventListener('click', event => taskPropertyPopover.openDatePicker(selectedTaskDate, event.currentTarget, selectTaskDate));
+  $('task-week-label').addEventListener('click', () => setTaskCalendarVisible(!taskCalendarVisible));
   let runningEditorWidth = 0;
   new ResizeObserver(([entry]) => {
     if (Math.abs(entry.contentRect.width - runningEditorWidth) < .5) return;
@@ -1080,7 +1088,14 @@
     selectTaskDate(toIsoDate(date));
     $('task-week-days').querySelector(`[data-task-date="${selectedTaskDate}"]`)?.focus({ preventScroll: true });
   });
-  $('task-go-today').addEventListener('click', () => selectTaskDate(today()));
+  $('task-go-today').addEventListener('click', () => {
+    selectTaskDate(today());
+    $('task-week-label').focus({ preventScroll: true });
+  });
+  function closeTaskCalendar() {
+    setTaskCalendarVisible(false);
+    $('task-week-label').focus({ preventScroll: true });
+  }
   $('task-calendar-mode').addEventListener('click', () => { taskCalendarMonth = !taskCalendarMonth; renderTaskWeek(true); });
   document.querySelectorAll('[data-task-period]').forEach(button => button.addEventListener('click', () => {
     const date = new Date(`${selectedTaskDate}T12:00:00`);
@@ -1100,17 +1115,18 @@
   $('window-close').addEventListener('click', () => window.letsTodo?.closeWindow?.());
   const taskFilterButton = $('task-filter-button');
   const taskFilterPanel = $('task-filter-panel');
-  function positionTaskFilters() {
-    if (!taskFilterPanel.matches(':popover-open')) return;
-    const anchor = taskFilterButton.getBoundingClientRect();
+  function positionHeaderPopover(button, panel) {
+    if (!panel.matches(':popover-open')) return;
+    const anchor = button.getBoundingClientRect();
     const height = window.visualViewport?.height || innerHeight;
     const above = Math.max(0, anchor.top - 16);
     const below = Math.max(0, height - anchor.bottom - 16);
-    const openBelow = taskFilterPanel.scrollHeight + 2 <= below || below >= above;
-    taskFilterPanel.style.maxHeight = `${openBelow ? below : above}px`;
-    taskFilterPanel.style.left = `${Math.max(8, Math.min(anchor.right - taskFilterPanel.offsetWidth, innerWidth - taskFilterPanel.offsetWidth - 8))}px`;
-    taskFilterPanel.style.top = `${openBelow ? anchor.bottom + 8 : anchor.top - taskFilterPanel.offsetHeight - 8}px`;
+    const openBelow = panel.scrollHeight + 2 <= below || below >= above;
+    panel.style.maxHeight = `${openBelow ? below : above}px`;
+    panel.style.left = `${Math.max(8, Math.min(anchor.right - panel.offsetWidth, innerWidth - panel.offsetWidth - 8))}px`;
+    panel.style.top = `${openBelow ? anchor.bottom + 8 : anchor.top - panel.offsetHeight - 8}px`;
   }
+  function positionTaskFilters() { positionHeaderPopover(taskFilterButton, taskFilterPanel); }
   function closeTaskFilters(returnFocus = false) {
     if (!taskFilterPanel.matches(':popover-open')) return;
     taskFilterPanel.hidePopover();
@@ -1202,11 +1218,58 @@
     }
     const priorityButton = event.target.closest('[data-filter-priority]');
     if (priorityButton) { selectedTaskPriority = selectedTaskPriority === priorityButton.dataset.filterPriority ? null : priorityButton.dataset.filterPriority; upcomingVisibleLimit = upcomingTaskLimit; render(); return; }
-    if (event.target.closest('[data-filter-action="clear"]')) { managedTagFilter = null; selectedTaskTags.clear(); selectedTaskPriority = null; showHiddenTasks = false; upcomingVisibleLimit = upcomingTaskLimit; window.dispatchEvent(new CustomEvent('lets-todo:show-hidden-changed', { detail: false })); render(); }
+    if (event.target.closest('[data-filter-action="clear"]')) { managedTagFilter = null; selectedTaskTags.clear(); selectedTaskPriority = null; upcomingVisibleLimit = upcomingTaskLimit; window.dispatchEvent(new CustomEvent('lets-todo:privacy-lock')); render(); }
   });
-  $('task-filter-show-hidden').addEventListener('change', event => { showHiddenTasks = event.target.checked; upcomingVisibleLimit = upcomingTaskLimit; window.dispatchEvent(new CustomEvent('lets-todo:show-hidden-changed', { detail: showHiddenTasks })); render(); });
-  window.addEventListener('lets-todo:show-hidden-visibility', event => { if (event.detail !== false || !showHiddenTasks) return; showHiddenTasks = false; render(); });
-  $('open-profile').addEventListener('click', () => showPage('profile'));
+  const profileButton = $('open-profile');
+  const profileMenu = $('profile-menu');
+  const profileMenuItems = [...profileMenu.querySelectorAll('[data-profile-page]')];
+  const positionProfileMenu = () => positionHeaderPopover(profileButton, profileMenu);
+  function closeProfileMenu(returnFocus = false) {
+    if (!profileMenu.matches(':popover-open')) return;
+    profileMenu.hidePopover();
+    if (returnFocus) profileButton.focus({ preventScroll: true });
+  }
+  profileMenu.addEventListener('beforetoggle', event => {
+    const open = event.newState === 'open';
+    profileButton.setAttribute('aria-expanded', String(open));
+    if (open) window.dispatchEvent(new CustomEvent('lets-todo:popover-open', { detail: profileMenu }));
+  });
+  profileMenu.addEventListener('toggle', event => {
+    if (event.newState !== 'open') return;
+    positionProfileMenu();
+    if (!profileMenu.contains(document.activeElement)) profileMenuItems[0].focus({ preventScroll: true });
+  });
+  profileButton.addEventListener('keydown', event => {
+    if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+    event.preventDefault();
+    if (!profileMenu.matches(':popover-open')) profileMenu.showPopover();
+    positionProfileMenu();
+    profileMenuItems.at(event.key === 'ArrowUp' ? -1 : 0).focus({ preventScroll: true });
+  });
+  profileMenu.addEventListener('keydown', event => {
+    if (event.key === 'Tab') { closeProfileMenu(true); return; }
+    if (event.key === 'Escape') {
+      event.preventDefault(); event.stopPropagation(); closeProfileMenu(true); return;
+    }
+    const index = profileMenuItems.indexOf(document.activeElement);
+    const count = profileMenuItems.length;
+    const target = { Home: 0, End: count - 1, ArrowDown: (index + 1) % count, ArrowUp: (index - 1 + count) % count }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    profileMenuItems[target].focus({ preventScroll: true });
+  });
+  profileMenu.addEventListener('click', event => {
+    const page = event.target.closest('[data-profile-page]')?.dataset.profilePage;
+    if (!page) return;
+    closeProfileMenu();
+    if (page === 'settings' || page === 'sync') openSettings(page === 'sync' ? 'sync' : 'app', 'tasks');
+    else showPage(page, 'tasks');
+  });
+  window.addEventListener('resize', positionProfileMenu);
+  window.visualViewport?.addEventListener('resize', positionProfileMenu);
+  document.querySelector('.app-shell').addEventListener('scroll', () => closeProfileMenu(), { passive: true });
+  window.addEventListener('lets-todo:page-shown', () => closeProfileMenu());
+  window.addEventListener('lets-todo:popover-open', event => { if (event.detail !== profileMenu) closeProfileMenu(); });
   $('open-statistics').addEventListener('click', () => showPage('statistics'));
   const profileDialog = $('profile-editor-dialog');
   const profileEmojis = ['🙂', '😊', '😎', '🧠', '💻', '🎯', '🚀', '🔥', '🌿', '⭐', '🐱', '🦊'];
@@ -1218,8 +1281,8 @@
   document.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', () => showPage(button.dataset.page)));
   window.addEventListener('lets-todo:navigate', event => showPage(event.detail));
   document.querySelectorAll('[data-period]').forEach(button => button.addEventListener('click', () => { statsPeriod = button.dataset.period; document.querySelectorAll('[data-period]').forEach(item => item.classList.toggle('active', item === button)); renderStatistics(); }));
-  function openSettings(section) {
-    showPage('settings');
+  function openSettings(section, returnPage) {
+    showPage('settings', returnPage);
     window.dispatchEvent(new CustomEvent('lets-todo:settings-section', { detail: section }));
   }
   $('open-settings').addEventListener('click', () => openSettings('app'));
@@ -1230,14 +1293,12 @@
     const repeat = draftFields.recurrence;
     const priority = draftFields.priority;
     const tags = draftFields.tags.value.trim();
-    const subtaskCount = $('draft-subtasks').value.split(/\r?\n/).filter(line => line.trim()).length;
     const values = {
       date: draftFields.dueDate.value,
       time: draftFields.dueTime.value,
       repeat: repeat.value,
       priority: priority.value,
       tags,
-      subtasks: subtaskCount,
     };
     const labels = {
       date: draftFields.dueDate.value ? formatTaskDate(draftFields.dueDate.value) : 'Дата',
@@ -1245,7 +1306,6 @@
       repeat: repeat.value ? repeat.selectedOptions[0].textContent : 'Повтор',
       priority: priority.value ? priority.selectedOptions[0].textContent : 'Приоритет',
       tags: tags || 'Теги',
-      subtasks: subtaskCount ? `Подзадачи · ${subtaskCount}` : 'Подзадачи',
     };
     document.querySelectorAll('[data-draft-option]').forEach(button => {
       const option = button.dataset.draftOption;
@@ -1281,7 +1341,6 @@
     renderDraftTags();
   };
   Object.entries(draftFields).forEach(([key, input]) => input.addEventListener('input', () => { editedDraftFields.add(key); refreshDraftOptionLabels(); }));
-  $('draft-subtasks').addEventListener('input', refreshDraftOptionLabels);
   const renderDraftPreview = (parsed, value = '') => {
     syncDraftFields(parsed);
     const raw = value.trim();
@@ -1347,7 +1406,7 @@
   const draftEditor = $('draft-property-editor');
   const draftReminder = $('draft-reminder');
   const draftReminderChoices = $('draft-reminder-choices');
-  draftReminderChoices.innerHTML = [...draftReminder.options].map(option => `<button type="button" class="task-property-option draft-reminder-choice" data-draft-reminder="${escape(option.value)}">${escape(option.textContent)}</button>`).join('');
+  draftReminderChoices.innerHTML = [...draftReminder.options].map(option => `<button type="button" class="task-property-option draft-reminder-choice" data-draft-reminder="${escape(option.value)}">${icon(option.dataset.choiceIcon)}<span>${escape(option.textContent)}</span></button>`).join('');
   const renderDraftReminders = () => draftReminderChoices.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.draftReminder === draftReminder.value)));
   draftReminderChoices.addEventListener('click', event => {
     const choice = event.target.closest('[data-draft-reminder]');
@@ -1382,7 +1441,7 @@
     window.dispatchEvent(new CustomEvent('lets-todo:popover-open', { detail: draftEditor }));
     draftEditorAnchor = button;
     if (field === 'time') renderDraftReminders();
-    const headings = { date: 'Дата', time: 'Время', repeat: 'Повтор', priority: 'Приоритет', tags: 'Теги', subtasks: 'Подзадачи' };
+    const headings = { time: 'Время', tags: 'Теги' };
     draftEditor.setAttribute('aria-label', headings[field]);
     draftEditor.querySelectorAll('[data-draft-editor-field]').forEach(group => { group.hidden = group.dataset.draftEditorField !== field; });
     draftEditor.hidden = false;
@@ -1391,19 +1450,21 @@
     const rect = button.getBoundingClientRect();
     draftEditor.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - draftEditor.offsetWidth - 8))}px`;
     draftEditor.style.top = `${Math.max(8, rect.top - draftEditor.offsetHeight - 8)}px`;
-    draftEditor.querySelector('[data-draft-editor-field]:not([hidden]) input, [data-draft-editor-field]:not([hidden]) select, [data-draft-editor-field]:not([hidden]) textarea')?.focus();
+    draftEditor.querySelector('[data-draft-editor-field]:not([hidden]) input')?.focus();
   });
   draftEditor.querySelector('[data-draft-editor-apply]').addEventListener('click', () => closeDraftEditor(true));
   document.addEventListener('pointerdown', event => {
     if (draftEditorAnchor && !draftEditor.contains(event.target) && !draftEditorAnchor.contains(event.target)) closeDraftEditor();
   });
   window.letsTodoNavigation = { back() {
+    if (document.documentElement.classList.contains('device-lock-required')) return false;
     if (taskSubtasks.backFromEdit()) return true;
     const popovers = [...document.querySelectorAll(':popover-open:not(.undo-notice)')];
     if (popovers.length) {
       const top = popovers.at(-1);
       if (top.id === 'task-property-popover') taskPropertyPopover.close(true);
       else if (top === taskFilterPanel) backFromTaskFilters();
+      else if (top === profileMenu) closeProfileMenu(true);
       else if (top === detailTagPicker) closeTaskDetailSection();
       else top.hidePopover();
       return true;
@@ -1432,8 +1493,10 @@
       else $('habit-detail-page').querySelector('.back-link').click();
       return true;
     }
-    const calendar = $('task-calendar-panel');
-    if (calendar && !calendar.hidden) { $('task-calendar-toggle').click(); return true; }
+    if (taskCalendarVisible) {
+      closeTaskCalendar();
+      return true;
+    }
     return false;
   } };
   document.addEventListener('keydown', event => {
@@ -1456,7 +1519,6 @@
     mainInput.clear();
     clearDraftDescription('task-draft-description');
     $('draft-reminder').value = 'auto';
-    $('draft-subtasks').value = '';
     refreshDraftOptionLabels();
     collapseQuickAdd();
   };
@@ -1525,7 +1587,6 @@
     const reminder = $('draft-reminder').value;
     const options = {
       reminderMinutes: values.dueTime ? reminder === 'auto' ? 10 : Number(reminder) : 0,
-      subtasks: taskSubtasks.parse($('draft-subtasks').value),
     };
     const shouldOpen = openCreatedTask;
     openCreatedTask = false;
@@ -1550,12 +1611,10 @@
       dueDate: parsed.dueDate || explicitDate || defaultTaskDate() || (!parsed.dueTime && explicitTime ? today() : null),
       dueTime: parsed.dueTime || explicitTime || null,
       reminderMinutes,
-      subtasks: taskSubtasks.parse($('quick-add-subtasks').value),
     };
     createTask(rawTitle, parsed, () => {
       quickSelectedTags = []; quickTagsEdited = false;
       $('quick-task-new-tag').value = '';
-      $('quick-add-subtasks').value = '';
       quickInput.clear();
       clearDraftDescription('quick-task-description');
       closeQuickAdd();
@@ -1768,7 +1827,7 @@
     return true;
   };
   let taskDetailFromArchive = false;
-  const closeTaskDetail = () => { if (detailModal.contains(document.activeElement)) document.activeElement.blur(); taskChecklist.reset(); taskPropertyPopover.close(); showDetailPanel(null); taskSubtasks.hideEditNotice(); detailModal.classList.remove('is-open'); detailModal.setAttribute('aria-hidden', 'true'); detailTaskId = null; if (taskDetailFromArchive) { taskDetailFromArchive = false; showPage('archive'); } };
+  const closeTaskDetail = () => { if (detailModal.contains(document.activeElement)) document.activeElement.blur(); taskChecklist.reset(); taskPropertyPopover.close(); showDetailPanel(null); taskSubtasks.hideEditNotice(); detailModal.classList.remove('is-open'); detailModal.setAttribute('aria-hidden', 'true'); detailTaskId = null; updateChromeScroll(); if (taskDetailFromArchive) { taskDetailFromArchive = false; showPage('archive'); } };
   function updateTaskCompletion(task) {
     const completed = isDetailTaskCompleted(task);
     $('task-detail-pause').hidden = completed || Boolean(task.archiveClearedAt) || !task.startedAt;
@@ -1785,12 +1844,13 @@
     $('task-detail-complete-label').textContent = completed ? 'Выполнено' : 'Выполнить задачу';
     taskChecklist.setProgress(subtasks);
   }
-  const renderTaskDetail = () => {
+  const renderTaskDetail = (fromDeviceSync = false) => {
     const task = tasks.find(item => item.id === detailTaskId);
     if (!task || !taskIsVisible(task)) return closeTaskDetail();
     updateTaskCompletion(task);
-    $('task-detail-name').innerHTML = renderTaskEditor(task.title);
-    detailDescription.value = taskDescription(task);
+    const title = $('task-detail-name');
+    if (!fromDeviceSync || document.activeElement !== title) title.innerHTML = renderTaskEditor(task.title);
+    if (!fromDeviceSync || document.activeElement !== detailDescription) detailDescription.value = taskDescription(task);
     renderDetailDescription(document.activeElement === detailDescription);
     $('task-detail-date').value = task.dueDate || '';
     $('task-detail-time').value = task.dueTime || '';
@@ -1810,7 +1870,7 @@
     repeat.querySelector('[value="custom"]').textContent = repeatLabel || 'Другой повтор';
     repeat.value = !task.recurrence ? '' : [...repeat.options].some(option => option.value === repeatLabel) ? repeatLabel : 'custom';
     renderDetailSelectChip(repeat);
-    $('subtask-list').innerHTML = (task.subtasks || []).map(subtask => taskSubtasks.row(subtask)).join('');
+    taskSubtasks.renderRows([[$('subtask-list'), (task.subtasks || []).map(subtask => taskSubtasks.row(subtask)).join('')]], fromDeviceSync);
   };
   function openTaskDetail(task, focusSubtask = false) {
     if (!taskIsVisible(task)) return;
@@ -1823,6 +1883,7 @@
     detailModal.querySelector('.record-panel').scrollTop = 0;
     detailModal.classList.add('is-open');
     detailModal.setAttribute('aria-hidden', 'false');
+    updateChromeScroll();
     renderTaskDetail();
     $('task-detail-new-tag').value = '';
     taskChecklist.reset();
@@ -2037,6 +2098,7 @@
     if (quickAddModal.classList.contains('is-open')) { event.preventDefault(); closeQuickAdd(); return; }
     if (workspaceDialog.open) { event.preventDefault(); backFromWorkspace(); return; }
     if (!$('habit-detail-page').hidden) { event.preventDefault(); window.letsTodoNavigation.back(); }
+    else if (taskCalendarVisible && event.target.closest?.('.task-day-navigation, #task-calendar-panel')) { event.preventDefault(); closeTaskCalendar(); }
   });
   document.addEventListener('click', event => { const link = event.target.closest('a[href^="http"]'); if (!link || !window.letsTodo?.openExternal) return; event.preventDefault(); window.letsTodo.openExternal(link.href); });
   window.letsTodo?.onQuickAddOpen?.(openQuickAdd);
@@ -2049,6 +2111,7 @@
     if (event.key === storageKey) { try { tasks = JSON.parse(event.newValue || '[]'); rememberTags(); } catch (_) {} }
     if (event.key === profileKey) { try { const value = JSON.parse(event.newValue || '[]'); if (value[0]) profile = value[0]; } catch (_) {} }
     if (!event.key || event.key === storageKey || event.key === profileKey || event.key === taskTagsKey || /habit|event/i.test(event.key)) render();
+    if (event.fromDeviceSync && event.key === storageKey && detailTaskId) renderTaskDetail(true);
   });
   window.addEventListener('focus', () => {
     const hasPendingCompletions = pendingTaskStatusChanges.size || pendingRecurringCompletions.size;

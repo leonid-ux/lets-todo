@@ -47,6 +47,7 @@ app.whenReady().then(async () => {
       assert(!$('#tasks-page [data-view="archive"]') && !$('#tasks-page #clear-completed'), 'Archive controls must be absent from home');
       click('[data-filter-priority="important"]');
       click('#open-profile');
+      click('[data-profile-page="profile"]');
       assert($('#workspace-dialog').open && !$('#profile-page').hidden, 'Profile must open in dialog');
       click('#open-archive');
       assert($('#workspace-dialog').open && !$('#archive-page').hidden && $('#profile-page').hidden, 'Archive opens from profile in dialog');
@@ -109,15 +110,15 @@ app.whenReady().then(async () => {
       click('#workspace-dialog-close');
       assert($('#workspace-dialog').open && !$('#profile-page').hidden, 'Back from statistics returns to the profile');
       click('#workspace-dialog-close');
-      click('#task-filter-show-hidden');
-      assert(!$('#task-list [data-id="task-old"]'), 'Cleared task stays absent even with hidden tasks enabled');
+      assert(!$('#task-filter-show-hidden') && $('#task-filter-panel #open-private-entries'), 'Filters offer private entries without restoring archived tasks');
+      assert(!$('#task-list [data-id="task-old"]'), 'Cleared task stays absent from the task list');
       return 'PASS: profile navigation, mixed archive, details, restoration, cancellation, clearing, statistics and privacy';
     })()`));
     await load();
     console.log(await run(`(() => {
       const $ = selector => document.querySelector(selector);
       if (JSON.stringify(window.letsTodoExports.statistics().periods) !== localStorage.getItem('archive-test-expected-stats')) throw new Error('Statistics changed after reload');
-      $('#open-profile').click(); $('#open-archive').click();
+      $('#open-profile').click(); $('[data-profile-page="archive"]').click();
       if ($('#archive-list').textContent !== 'Архив пуст' || !$('#clear-completed').disabled) throw new Error('Cleared archive reappeared after reload');
       if ($('#today-habit-list [data-entry-id="habit-old"]')) throw new Error('Cleared habit reappeared as active');
       return 'PASS: cleared archive and full statistics survive reload';

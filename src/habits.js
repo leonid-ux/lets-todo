@@ -451,10 +451,6 @@
     }
     const visibleEvents = events.filter(entry => !entry.archivedAt && (!entry.private || canShowPrivate));
     const visibleTimers = timers.filter(entry => !entry.archivedAt && (!entry.private || canShowPrivate));
-    const privateSwitch = $('open-private-entries');
-    privateSwitch.setAttribute('aria-checked', String(canShowPrivate));
-    privateSwitch.querySelector('[data-icon="lock-keyhole"]').hidden = canShowPrivate;
-    privateSwitch.querySelector('[data-icon="lock-keyhole-open"]').hidden = !canShowPrivate;
     const activeTimerId = activeSession()?.timerId;
     const now = Date.now();
     const timerRows = [];
@@ -565,7 +561,7 @@
     $('active-timer-clock').textContent = locked ? '' : formatClock(sessionOverlap(session, { start: Number(session.startedAt), end: now }, now));
     if (!running) indicatorHideTimeout = setTimeout(renderActiveTimer, remaining);
   }
-  function renderDetail({ timerTick = false } = {}) {
+  function renderDetail({ timerTick = false, fromDeviceSync = false } = {}) {
     const entry = findEntry(detailId); if (!entry) return;
     const page = $('habit-detail-page');
     page.classList.toggle('habit-color-transition', page.dataset.goalEntry === entry.id);
@@ -577,7 +573,7 @@
     const isTimer = entry.type === 'timer';
     const now = Date.now();
     const today = localDateKey(now);
-    if (!timerTick) renderHabitChecklist(entry);
+    if (!timerTick) renderHabitChecklist(entry, fromDeviceSync);
     let timer = null;
     const timeGoal = isTimer ? timerGoal(entry) : 0;
     $('habit-timer-controls').hidden = !timeGoal;
@@ -586,7 +582,7 @@
     const headerSignature = JSON.stringify([entry.id, entry.name, entryIconName(entry), Boolean(entry.archivedAt)]);
     if (!timerTick && title.dataset.signature !== headerSignature && !title.querySelector('.inline-record-editor')) {
       const readOnly = entry.archivedAt ? 'disabled' : '';
-      title.innerHTML = `${entryAppearanceControl(entry)}<button type="button" class="habit-inline-name" data-edit-habit-name aria-label="Редактировать название: ${escape(entry.name)}" ${readOnly}>${escape(entry.name)}<span class="habit-title-dot" aria-hidden="true"></span></button>`;
+      title.innerHTML = `${entryAppearanceControl(entry)}<button type="button" class="habit-inline-name" data-edit-habit-name aria-label="Редактировать название: ${escape(entry.name)}" ${readOnly}>${escape(entry.name)}<span class="habit-title-dot" aria-hidden="true">.</span></button>`;
       title.dataset.signature = headerSignature;
     }
     if (!timerTick) renderEntryProperties(entry);
@@ -676,10 +672,10 @@
     if (menu.dataset.recordId !== entry.id) { menu.hidePopover(); menu.dataset.recordId = entry.id; }
     const dayBreak = isHabit && habitSchedule.breakOn(entry, today);
     const breakActions = !isHabit || entry.archivedAt ? '' : dayBreak
-      ? `<button id="resume-habit" type="button" role="menuitem">${dayBreak.kind === 'skip' ? 'Отменить пропуск' : 'Возобновить'}</button>`
-      : '<button id="skip-habit-today" type="button" role="menuitem">Пропустить сегодня</button><button id="pause-habit" type="button" role="menuitem">Пауза до даты…</button>';
+      ? `<button id="resume-habit" class="menu-option" type="button" role="menuitem">${icon(dayBreak.kind === 'skip' ? 'rotate-ccw' : 'play')}<span>${dayBreak.kind === 'skip' ? 'Отменить пропуск' : 'Возобновить'}</span></button>`
+      : `<button id="skip-habit-today" class="menu-option" type="button" role="menuitem">${icon('skip-forward')}<span>Пропустить сегодня</span></button><button id="pause-habit" class="menu-option" type="button" role="menuitem">${icon('pause')}<span>Пауза до даты…</span></button>`;
     if (dayBreak) $('habit-detail-date-label').textContent += ` · ${dayBreak.kind === 'skip' ? 'Сегодня пропущено' : breakLabel(dayBreak)}`;
-    const menuItems = `<button id="edit-habit-entry" type="button" role="menuitem">Изменить</button>${breakActions}<button id="archive-habit-entry" type="button" role="menuitem">${entry.archivedAt ? 'Вернуть из архива' : 'В архив'}</button><button id="delete-habit-entry" class="habit-detail-menu-danger" type="button" role="menuitem">Удалить</button>`;
+    const menuItems = `<button id="edit-habit-entry" class="menu-option" type="button" role="menuitem">${icon('pencil')}<span>Изменить</span></button>${breakActions}<button id="archive-habit-entry" class="menu-option" type="button" role="menuitem">${icon(entry.archivedAt ? 'archive-restore' : 'archive')}<span>${entry.archivedAt ? 'Вернуть из архива' : 'В архив'}</span></button><button id="delete-habit-entry" class="menu-option habit-detail-menu-danger" type="button" role="menuitem">${icon('trash-2')}<span>Удалить</span></button>`;
     if (menu.innerHTML !== menuItems) menu.innerHTML = menuItems;
     if (timerTick && timer && $('habit-stats-total')) {
       $('habit-stats-total').textContent = formatClock(timer.records.reduce((sum, record) => sum + record.count, 0));
@@ -1065,9 +1061,15 @@
     totalLabel.textContent = total.slice(0, -3);
     totalLabel.title = total;
   }
-  function renderAll() {
+  function renderAll(fromDeviceSync = false) {
     renderToday();
-    if (detailId && !$('habit-detail-page').hidden) renderDetail();
+    if (detailId && !$('habit-detail-page').hidden) {
+      const entry = findEntry(detailId);
+      if (fromDeviceSync && (!entry || entry.archiveClearedAt || (entry.private && !privateUnlocked))) {
+        detailId = null;
+        window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'habits' }));
+      } else renderDetail({ fromDeviceSync });
+    }
     window.dispatchEvent(new CustomEvent('lets-todo:archive-changed'));
     window.letsTodoCompletionEffects?.refresh();
   }
@@ -1142,25 +1144,8 @@
   const modal = $('habit-editor-modal');
   const editorContent = $('habit-editor-content');
   function entryTypeName(type) { return ({ habit: 'Привычка', event: 'Событие', timer: 'Таймер', scale: 'Состояние' })[type] || 'Запись'; }
-  function canChangeEntryType(entry, type) {
-    if (!entry || entry.type === type) return true;
-    if (entry.archivedAt) return false;
-    if (timerSessions(entry.id).length) return false;
-    return !Object.keys(history[entry.id] || {}).length || ['habit', 'event'].every(name => name === entry.type || name === type);
-  }
-  function setEntryType(entry, type) {
-    if (entry.type && !canChangeEntryType(entry, type)) return false;
-    const collection = value => value === 'habit' ? habits : value === 'timer' ? timers : events;
-    const previous = entry.type ? collection(entry.type) : null;
-    const next = collection(type);
-    entry.type = type;
-    if (type === 'scale' && !entry.levels?.length) entry.levels = defaultLevels();
-    if (type === 'habit' && !entry.goal) setEntryGoal(entry, 'single', 1);
-    if (previous !== next) {
-      if (previous) previous.splice(previous.indexOf(entry), 1);
-      next.push(entry);
-    }
-    return true;
+  function entryTypeBadge(type, id = '') {
+    return `<span ${id ? `id="${id}"` : ''} class="task-detail-chip has-value habit-type-badge">${icon(entryTypeIcons[type])}<span>${entryTypeName(type)}</span></span>`;
   }
   function setEntryGoal(entry, mode, amount) {
     entry.goalMode = mode;
@@ -1222,7 +1207,7 @@
     editorContent.querySelectorAll('[data-entry-type]').forEach(button => { button.classList.toggle('active', button.dataset.entryType === type); button.setAttribute('aria-pressed', String(button.dataset.entryType === type)); });
     updateGoalFields();
   }
-  function renderEditorForm(entry = null, part = null) {
+  function renderEditorForm(entry = null) {
     const type = entry?.type || editorType;
     const typeOptions = `
       <fieldset id="habit-editor-type" class="habit-type-field">
@@ -1250,7 +1235,7 @@
           </div>
         </header>
         <div class="habit-editor-fields">
-          ${typeOptions}
+          ${entry ? entryTypeBadge(entry.type) : typeOptions}
           <fieldset id="habit-goal-mode-field" class="habit-type-field">
             <legend>Дневная цель</legend>
             <div class="habit-goal-mode-switch">${goalModes}</div>
@@ -1284,16 +1269,10 @@
     $('habit-goal-mode-field').insertAdjacentHTML('beforebegin', '<fieldset id="scale-editor" class="habit-type-field scale-editor"><legend>Шкала состояний</legend><p class="muted">От 2 до 5 уровней. Одна отметка в день — её можно изменить или очистить.</p><div id="scale-level-list"></div><button id="scale-add-level" class="ui-button ui-button--secondary" type="button">Добавить уровень</button><p class="muted">Изменения шкалы применяются к новым отметкам. История сохраняет названия и цвета.</p></fieldset>');
     renderLevelEditor(); refreshEditorAppearance(); setEditorType(type);
     const nameInput = $('habit-name');
-    if (entry) {
-      subtasks.watchEdit(nameInput);
-      const options = [...editorContent.querySelectorAll('[data-entry-type]')];
-      options.forEach(button => { button.disabled = !canChangeEntryType(entry, button.dataset.entryType); });
-      if (options.some(button => button.disabled)) $('habit-editor-type').insertAdjacentHTML('beforeend', '<p class="muted type-change-note">Некоторые типы недоступны, пока у записи есть история.</p>');
-    }
+    if (entry) subtasks.watchEdit(nameInput);
     setTimeout(() => {
       if (!modal.classList.contains('is-open') || !nameInput.isConnected) return;
-      const focus = part === 'type' ? editorContent.querySelector('[data-entry-type].active') : nameInput;
-      focus?.focus();
+      nameInput.focus();
     }, 40);
   }
   function openEditor(entry = null) {
@@ -1317,18 +1296,13 @@
   const privacyModal = $('privacy-modal');
   const privacyContent = $('privacy-modal-content');
   let privacyMode = 'open';
-  const closePrivacyModal = () => { const wasOpen = privacyModal.classList.contains('is-open'); privacyModal.classList.remove('is-open'); privacyModal.setAttribute('aria-hidden', 'true'); if (hiddenUnlockPending && !privateUnlocked) { hiddenUnlockPending = false; showHiddenInToday = false; window.dispatchEvent(new CustomEvent('lets-todo:show-hidden-visibility', { detail: false })); renderToday(); } if (wasOpen) window.dispatchEvent(new CustomEvent('lets-todo:privacy-closed')); };
-  async function openPrivateEntries(allowWithoutPin = false) {
-    const status = await window.letsTodo?.privacy?.get?.();
-    if (!status?.hasPin) { if (allowWithoutPin) { privateUnlocked = true; renderAll(); } else openPrivacyModal('setup'); return; }
-    if (status.enabled === false) { privateUnlocked = true; renderAll(); return; }
-    openPrivacyModal('open');
-  }
+  const closePrivacyModal = () => { const wasOpen = privacyModal.classList.contains('is-open'); privacyModal.classList.remove('is-open'); privacyModal.setAttribute('aria-hidden', 'true'); if (hiddenUnlockPending && !privateUnlocked) { hiddenUnlockPending = false; showHiddenInToday = false; renderToday(); } if (wasOpen) window.dispatchEvent(new CustomEvent('lets-todo:privacy-closed')); };
   function openPrivacyModal(mode) {
     privacyMode = mode; const labels = { open: ['Личные записи', 'Введите PIN для просмотра личных записей.', 'Открыть'], setup: ['Установить PIN', 'PIN состоит из 4–6 цифр.', 'Сохранить'], change: ['Изменить PIN', 'Сначала подтвердите текущий PIN, затем введите новый.', 'Сохранить'], disable: ['Отключить защиту', 'Подтвердите текущий PIN. Личные записи останутся личными.', 'Отключить'], enable: ['Включить защиту', 'Подтвердите текущий PIN.', 'Включить'] };
     const [title, text, submit] = labels[mode]; const current = mode === 'change' || mode === 'disable' || mode === 'enable'; const confirmation = mode === 'setup' || mode === 'change';
     privacyContent.innerHTML = `<form id="privacy-form" class="quick-add-sheet habit-editor-sheet"><header><div><p class="eyebrow">ПРИВАТНОСТЬ</p><h2>${title}</h2></div><button class="dialog-close" data-privacy-close type="button" aria-label="Закрыть">${icon('x')}</button></header><div class="habit-editor-fields"><p class="muted">${text}</p>${current ? '<label class="habit-form-field"><span>Текущий PIN</span><input id="privacy-current-pin" class="ui-input" inputmode="numeric" pattern="[0-9]*" type="password" maxlength="6" required></label>' : ''}${mode !== 'disable' ? `<label class="habit-form-field"><span>${confirmation ? 'Новый PIN' : 'PIN'}</span><input id="privacy-pin" class="ui-input" inputmode="numeric" pattern="[0-9]*" type="password" maxlength="6" required></label>` : ''}${confirmation ? '<label class="habit-form-field"><span>Повторите PIN</span><input id="privacy-pin-confirm" class="ui-input" inputmode="numeric" pattern="[0-9]*" type="password" maxlength="6" required></label>' : ''}<p id="privacy-error" class="privacy-error"></p></div><footer><button class="ui-button ui-button--primary" type="submit">${submit}</button></footer></form>`;
     if (mode === 'enable') $('privacy-pin')?.closest('label')?.remove();
+    window.dispatchEvent(new CustomEvent('lets-todo:popover-open', { detail: privacyModal }));
     privacyModal.classList.add('is-open'); privacyModal.setAttribute('aria-hidden', 'false'); setTimeout(() => $('privacy-current-pin')?.focus() || $('privacy-pin')?.focus(), 30);
   }
   async function verifyCurrent() { const result = await window.letsTodo?.privacy?.verify?.($('privacy-current-pin')?.value || $('privacy-pin').value); if (result?.ok) return true; window.letsTodo?.haptics?.feedback('error'); $('privacy-error').textContent = result?.retryAfter ? `Слишком много попыток. Повторите через ${result.retryAfter} с.` : `Неверный PIN${result?.attemptsLeft ? `. Осталось попыток: ${result.attemptsLeft}` : ''}`; return false; }
@@ -1343,16 +1317,56 @@
     window.letsTodo?.haptics?.feedback('success');
     closePrivacyModal(); privateUnlocked = true; renderAll(); window.dispatchEvent(new CustomEvent('lets-todo:privacy-status-changed'));
   });
-  const showPrivateEntries = async () => { showHiddenInToday = true; hiddenUnlockPending = true; await openPrivateEntries(true); if (privateUnlocked) hiddenUnlockPending = false; renderAll(); };
-  $('open-private-entries').addEventListener('click', () => {
-    if ($('open-private-entries').getAttribute('aria-checked') === 'false') { showPrivateEntries(); return; }
+  const showPrivateEntries = async () => {
+    if (hiddenUnlockPending || canShowPrivateEntries()) return;
+    privateUnlocked = false;
+    showHiddenInToday = true;
+    hiddenUnlockPending = true;
+    try {
+      const status = await window.letsTodo?.privacy?.get?.();
+      const deviceProtection = window.letsTodo?.deviceProtection;
+      const protectedByPhone = (await deviceProtection?.get())?.private;
+      if (!hiddenUnlockPending || !showHiddenInToday) return;
+      const protectedByPin = status?.hasPin && status.enabled !== false;
+      if (protectedByPhone) {
+        const result = await deviceProtection.authenticate('private');
+        if (!hiddenUnlockPending || !showHiddenInToday) return;
+        if (!result.ok && !protectedByPin) { hidePrivateEntries(); return; }
+        if (result.ok) {
+          privateUnlocked = true;
+          hiddenUnlockPending = false;
+          renderAll();
+          return;
+        }
+      }
+      if (protectedByPin) {
+        openPrivacyModal('open');
+        return;
+      }
+      privateUnlocked = true;
+    } catch {
+      showHiddenInToday = false;
+    }
+    hiddenUnlockPending = false;
+    renderAll();
+  };
+  function hidePrivateEntries() {
     privateUnlocked = false; showHiddenInToday = false; hiddenUnlockPending = false; detailId = null;
-    renderAll(); window.dispatchEvent(new CustomEvent('lets-todo:show-hidden-visibility', { detail: false }));
-    window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'habits' }));
+    renderAll();
+  }
+  $('open-private-entries').addEventListener('change', event => {
+    if (canShowPrivateEntries()) hidePrivateEntries();
+    else {
+      event.target.checked = false;
+      showPrivateEntries();
+    }
   });
-  window.addEventListener('lets-todo:privacy-lock', () => { if (!privateUnlocked && !showHiddenInToday) return; privateUnlocked = false; showHiddenInToday = false; hiddenUnlockPending = false; detailId = null; closeEditor(); closePrivacyModal(); renderAll(); window.dispatchEvent(new CustomEvent('lets-todo:show-hidden-visibility', { detail: false })); });
+  $('task-private-indicator').addEventListener('click', () => {
+    hidePrivateEntries();
+    $('task-filter-button').focus({ preventScroll: true });
+  });
+  window.addEventListener('lets-todo:privacy-lock', () => { if (!privateUnlocked && !showHiddenInToday) return; privateUnlocked = false; showHiddenInToday = false; hiddenUnlockPending = false; detailId = null; closeEditor(); closePrivacyModal(); renderAll(); });
   window.addEventListener('lets-todo:privacy-configure', event => event.detail === 'enter' ? showPrivateEntries() : openPrivacyModal(event.detail));
-  window.addEventListener('lets-todo:show-hidden-changed', async event => { showHiddenInToday = Boolean(event.detail); if (!showHiddenInToday) { hiddenUnlockPending = false; renderAll(); return; } if (privateUnlocked) { renderAll(); return; } hiddenUnlockPending = true; await openPrivateEntries(true); if (privateUnlocked) hiddenUnlockPending = false; renderAll(); });
   $('add-habit-entry').addEventListener('click', () => openEditor());
   modal.addEventListener('click', event => {
     if (event.target === modal || event.target.closest('[data-editor-close]')) { closeEditor(); return; }
@@ -1400,12 +1414,8 @@
       if (editorLevels.length < 2 || editorLevels.length > 5 || !$('habit-editor-form').reportValidity()) return;
     }
     const existing = findEntry(editingId);
-    if (!canChangeEntryType(existing, editorType)) {
-      renderEditorForm(existing, 'type');
-      return;
-    }
-    const entry = existing || { id: uid(), createdAt: localDateKey(new Date()) };
-    setEntryType(entry, editorType);
+    if (editingId && !existing) { closeEditor(); return; }
+    const entry = existing || { id: uid(), type: editorType, createdAt: localDateKey(new Date()) };
     entry.name = name; entry.color = editorAppearance.color; entry.private = $('habit-private').checked;
     if (hasChecklist(entry.type)) entry.description = $('habit-editor-description').value;
     setEntryIcon(entry, editorAppearance.icon);
@@ -1417,6 +1427,7 @@
     }
     if (entry.type === 'timer') entry.goalMinutes = Number($('habit-timer-goal').value) || 0;
     if (entry.type === 'scale') entry.levels = editorLevels.map(level => ({ ...level }));
+    if (!existing) (entry.type === 'habit' ? habits : entry.type === 'timer' ? timers : events).push(entry);
     closeEditor(); persistEntryChanges(entry);
   });
   const checklistSection = $('habit-detail-checklist');
@@ -1454,7 +1465,7 @@
   }
   checklistToggle.addEventListener('click', () => setHabitSubtasksExpanded(checklistBody.hidden));
 
-  function renderHabitChecklist(entry) {
+  function renderHabitChecklist(entry, fromDeviceSync = false) {
     checklistSection.hidden = !hasChecklist(entry.type);
     const properties = $('habit-detail-properties');
     if (checklistSection.hidden) {
@@ -1488,8 +1499,10 @@
     const pages = Math.ceil(completed.length / completedChecklistPageSize);
     completedChecklistPage = Math.max(0, Math.min(completedChecklistPage, pages - 1));
     const pageStart = completedChecklistPage * completedChecklistPageSize;
-    checklistList.innerHTML = pending.map(renderRow).join('');
-    completedChecklistList.innerHTML = completed.slice(pageStart, pageStart + completedChecklistPageSize).map(renderRow).join('');
+    subtasks.renderRows([
+      [checklistList, pending.map(renderRow).join('')],
+      [completedChecklistList, completed.slice(pageStart, pageStart + completedChecklistPageSize).map(renderRow).join('')],
+    ], fromDeviceSync);
     completedChecklistCount.textContent = completed.length;
     completedChecklist.hidden = completed.length === 0;
     if (completedChecklist.hidden) completedChecklist.open = false;
@@ -1569,14 +1582,14 @@
   const detailMenu = $('habit-detail-menu');
   const detailMenuToggle = $('habit-detail-menu-toggle');
   const habitPropertyPopover = $('habit-property-popover');
-  const propertyTitles = { type: 'Тип записи', icon: 'Оформление', goal: 'Дневная цель', schedule: 'Расписание', access: 'Доступ', state: 'Состояние' };
+  const propertyTitles = { icon: 'Оформление', goal: 'Дневная цель', schedule: 'Расписание', access: 'Доступ', state: 'Состояние' };
   let propertyAnchor = null;
   let propertyPart = '';
   let propertyDate = null;
 
   function renderEntryProperties(entry) {
     const rhythm = habitSchedule.scheduleOn(entry, localDateKey(new Date()));
-    const chips = [['type', entryTypeIcons[entry.type], entryTypeName(entry.type), true]];
+    const chips = [];
     if (entry.type === 'habit' || entry.type === 'timer') {
       const goal = entry.type === 'timer' ? (entry.goalMinutes ? `${entry.goalMinutes} мин в день` : '')
         : (isSingleHabit(entry) ? '1 раз в день' : `${goalFor(entry)} в день`);
@@ -1588,12 +1601,12 @@
     }
     chips.push(['access', entry.private ? 'lock-keyhole' : 'lock-keyhole-open', entry.private ? 'Личная' : 'Доступ', entry.private]);
     const root = $('habit-detail-properties');
-    const signature = JSON.stringify([entry.id, entry.archivedAt, chips]);
+    const signature = JSON.stringify([entry.id, entry.type, entry.archivedAt, chips]);
     if (root.dataset.signature === signature) return;
     root.dataset.signature = signature;
-    root.innerHTML = chips.map(([part, symbol, label, active]) => {
+    root.innerHTML = entryTypeBadge(entry.type, 'habit-detail-kind') + chips.map(([part, symbol, label, active]) => {
       const title = propertyTitles[part];
-      return `<button ${part === 'type' ? 'id="habit-detail-kind"' : ''} class="task-detail-chip${active ? ' has-value' : ''}" data-edit-habit-part="${part}" type="button" aria-haspopup="dialog" aria-controls="habit-property-popover" aria-expanded="false" aria-label="${escape(title === label ? title : `${title}: ${label}`)}" ${entry.archivedAt ? 'disabled' : ''}>${icon(symbol)}<span>${escape(label)}</span></button>`;
+      return `<button class="task-detail-chip${active ? ' has-value' : ''}" data-edit-habit-part="${part}" type="button" aria-haspopup="dialog" aria-controls="habit-property-popover" aria-expanded="false" aria-label="${escape(title === label ? title : `${title}: ${label}`)}" ${entry.archivedAt ? 'disabled' : ''}>${icon(symbol)}<span>${escape(label)}</span></button>`;
     }).join('');
   }
 
@@ -1617,16 +1630,12 @@
         const pressed = value?.levelId === level.id;
         return `<button class="task-property-option" type="button" data-habit-state-level="${escape(level.id)}" aria-pressed="${pressed}"><i class="scale-state-color" style="--level-color:${escape(level.color)}" aria-hidden="true"></i><span>${escape(level.name)}</span>${pressed ? icon('check') : ''}</button>`;
       }).join('');
-    } else if (propertyPart === 'type') {
-      const unavailable = entryTypes.some(type => !canChangeEntryType(entry, type));
-      content = entryTypes.map(type => `<button class="task-property-option" type="button" data-habit-type="${type}" aria-pressed="${entry.type === type}" ${canChangeEntryType(entry, type) ? '' : 'disabled'}>${icon(entryTypeIcons[type])}<span>${entryTypeName(type)}</span>${entry.type === type ? icon('check') : ''}</button>`).join('');
-      if (unavailable) content += '<p class="muted habit-property-note">История доступна для совместимых типов.</p>';
     } else if (propertyPart === 'icon') {
       const colorButtons = colors.map(([value, name]) => `<button type="button" data-habit-color="${value}" style="--swatch:${value}" aria-label="${name}" title="${name}" aria-pressed="${entry.color === value}"></button>`).join('');
       const iconButtons = entryIcons.map(({ name, label }) => `<button type="button" data-habit-icon="${name}" aria-label="${label}" title="${label}" aria-pressed="${entryIconName(entry) === name}">${icon(name)}</button>`).join('');
       content = `<fieldset class="habit-property-fieldset"><legend>Цвет</legend><div class="habit-property-palette">${colorButtons}</div></fieldset><fieldset class="habit-property-fieldset"><legend>Иконка</legend><div class="habit-property-icons" style="--entry-color:${escape(entry.color || defaultEntryColor)}">${iconButtons}</div></fieldset>`;
     } else {
-      const checkbox = (name, label, checked) => `<label class="settings-toggle-row"><span>${label}</span><input type="checkbox" name="${name}" role="switch" ${checked ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
+      const checkbox = (name, label, symbol, checked) => `<label class="settings-toggle-row"><span class="menu-option-label">${icon(symbol)}<span>${label}</span></span><input type="checkbox" name="${name}" role="switch" ${checked ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
       if (propertyPart === 'goal') {
         content = entry.type === 'timer'
           ? `<label>Минуты в день<input class="task-property-input" name="minutes" type="number" min="1" max="720" value="${entry.goalMinutes || ''}" placeholder="Без цели"></label>`
@@ -1639,9 +1648,9 @@
           <label data-habit-schedule-target>Раз в неделю<input class="task-property-input" name="target" type="number" min="1" max="7" value="${rhythm.target || 3}" required></label>
           <label>Время дня в списке<input class="task-property-input" name="time" type="time" value="${escape(entry.habitTime || '')}"></label>`;
       } else {
-        content = checkbox('private', 'Личная запись', entry.private) + (entry.type === 'habit' ? checkbox('widget', 'Виджет Android', entry.showInHabitWidget) : '');
+        content = checkbox('private', 'Личная запись', 'lock-keyhole', entry.private) + (entry.type === 'habit' ? checkbox('widget', 'Виджет Android', 'smartphone', entry.showInHabitWidget) : '');
       }
-      content = `<form class="habit-property-form">${content}<button class="ui-button ui-button--secondary" type="submit">Готово</button></form>`;
+      content = `<form class="habit-property-form">${content}<button class="ui-button ui-button--secondary menu-option" type="submit">${icon('check')}<span>Готово</span></button></form>`;
     }
     habitPropertyPopover.innerHTML = content;
     habitPropertyPopover.setAttribute('aria-label', propertyTitles[propertyPart]);
@@ -1718,15 +1727,6 @@
     const fromEditor = modal.contains(propertyAnchor);
     const entry = fromEditor ? editorAppearance : findEntry(detailId);
     if (!entry || entry.archivedAt) return;
-    const type = event.target.closest('[data-habit-type]')?.dataset.habitType;
-    if (type) {
-      if (setEntryType(entry, type)) {
-        closeHabitProperty(false);
-        persistEntryChanges(entry);
-        $('habit-detail-kind')?.focus({ preventScroll: true });
-      }
-      return;
-    }
     const color = event.target.closest('[data-habit-color]')?.dataset.habitColor;
     const symbol = event.target.closest('[data-habit-icon]')?.dataset.habitIcon;
     if (!color && !symbol) return;
@@ -1971,7 +1971,7 @@
     }
   });
   window.addEventListener('lets-todo:page-shown', event => { detailMenu.hidePopover(); if (event.detail === 'tasks') renderAll(); if (event.detail === 'habit-detail') renderDetail(); });
-  window.addEventListener('storage', event => { if (![habitsKey, eventsKey, historyKey, timersKey, sessionsKey].includes(event.key)) return; habits = read(habitsKey, []); events = read(eventsKey, []); history = read(historyKey, {}); timers = read(timersKey, []); sessions = read(sessionsKey, []); renderAll(); });
+  window.addEventListener('storage', event => { if (![habitsKey, eventsKey, historyKey, timersKey, sessionsKey].includes(event.key)) return; habits = read(habitsKey, []); events = read(eventsKey, []); history = read(historyKey, {}); timers = read(timersKey, []); sessions = read(sessionsKey, []); renderAll(event.fromDeviceSync); });
   document.addEventListener('keydown', event => {
     if (!modal.classList.contains('is-open')) return;
     if (event.key === 'Escape') {
