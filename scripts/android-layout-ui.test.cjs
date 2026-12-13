@@ -35,11 +35,16 @@ app.whenReady().then(async () => {
         assert($('task-go-today').hidden, 'Today is hidden on the current date');
         document.querySelector('[data-task-period="1"]').click();
         const calendar = document.querySelector('.task-day-navigation').getBoundingClientRect(), today = $('task-go-today').getBoundingClientRect(), filter = $('task-filter-button').getBoundingClientRect();
-        assert(Math.abs(calendar.top - filter.top) < 3 && filter.right <= calendar.left && calendar.right <= today.left, 'Filters, calendar and Today stay in that order at ${width}px');
-        assert(calendar.height === today.height && filter.height === calendar.height, 'Calendar, Today and filters have equal height');
+        const composer = $('quick-add').getBoundingClientRect();
+        assert(calendar.right <= today.left && calendar.height === today.height, 'Calendar and Today are aligned at ${width}px');
+        assert(filter.right <= composer.left && Math.abs(filter.top - composer.top) < 1 && filter.height === composer.height, 'Filter matches the height of the task composer to its right');
         assert(filter.width === filter.height && parseFloat(getComputedStyle($('task-filter-button')).borderRadius) >= filter.width / 2, 'The filter button is round');
         assert(filter.left >= 0 && today.right <= innerWidth, 'Calendar row fits the viewport');
         $('task-go-today').click();
+        $('task-title').click();
+        assert(getComputedStyle($('task-filter-button')).display === 'none', 'Filter is hidden when the task composer expands');
+        $('open-profile').click();
+        assert(!$('profile-menu').matches(':popover-open') && getComputedStyle($('task-filter-button')).display !== 'none', 'First outside click collapses the composer without opening the account menu');
         const account = document.querySelector('.task-date-header .page-header-actions').getBoundingClientRect();
         const dateHeading = document.querySelector('.task-date-title').getBoundingClientRect();
         const header = document.querySelector('.task-date-header').getBoundingClientRect();
@@ -129,6 +134,19 @@ app.whenReady().then(async () => {
       assert(window.letsTodoNavigation.back(), 'PIN editor back not handled');
       assert(!$('privacy-modal').classList.contains('is-open') && $('workspace-dialog').open, 'PIN back should restore settings');
       return 'PASS: PIN save/cancel returns to Android settings';`));
+    console.log(await run(`${helpers}
+      navigate('tasks');
+      document.body.style.setProperty('--record-top', '24px');
+      $('add-habit-entry').click();
+      const editor = $('habit-editor-modal');
+      const panel = $('habit-editor-form');
+      assert(editor.getBoundingClientRect().top === 0, 'Habit creation owns the Android status-bar background');
+      assert(parseFloat(getComputedStyle(panel).paddingBlockStart) >= 40, 'Habit editor clears the Android status bar');
+      assert(panel.querySelector('[data-editor-close]').textContent.includes('Назад'), 'Back has a visible label');
+      window.letsTodoNavigation.back();
+      document.body.style.removeProperty('--record-top');
+      assert(!editor.classList.contains('is-open'), 'Back closes habit creation');
+      return 'PASS: Android habit editor spans the status area and keeps a labeled Back button';`));
     app.exit(0);
   } catch (error) { console.error(error); app.exit(1); }
 });

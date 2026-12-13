@@ -1,4 +1,5 @@
 (() => {
+  const t = window.letsTodoUi.t;
   const api = window.letsTodo?.sync;
   if (!api) return;
   const keys = {
@@ -79,7 +80,7 @@
       writeIfChanged(metaKey, meta, raw[metaKey]);
       return snapshotFrom(meta);
     }
-    throw new Error('Данные меняются во время синхронизации. Повторите попытку.');
+    throw new Error(t('Данные меняются во время синхронизации. Повторите попытку.'));
   }
 
   function remoteWins(local, remote) {
@@ -120,12 +121,12 @@
     if (before?.private || after?.private || stable(meaningful(before)) === stable(meaningful(after))) return null;
     const previousCompletions = new Set(before?.completionHistory || []);
     const completedOccurrence = after?.completionHistory?.some(at => !previousCompletions.has(at));
-    let kind = 'изменена';
-    if (!after || after.archiveClearedAt) kind = 'удалена';
-    else if (!before || before.archiveClearedAt) kind = 'добавлена';
-    else if ((!before.completed && after.completed) || completedOccurrence) kind = 'выполнена';
-    else if (!before.startedAt && after.startedAt) kind = 'начата';
-    return { kind, title: (after || before)?.title || 'Без названия', taskId: id };
+    let kind = t('изменена');
+    if (!after || after.archiveClearedAt) kind = t('удалена');
+    else if (!before || before.archiveClearedAt) kind = t('добавлена');
+    else if ((!before.completed && after.completed) || completedOccurrence) kind = t('выполнена');
+    else if (!before.startedAt && after.startedAt) kind = t('начата');
+    return { kind, title: (after || before)?.title || t('Без названия'), taskId: id };
   }
 
   async function prepareMerge(snapshot, raw) {
@@ -163,7 +164,7 @@
   }
 
   async function mergeSnapshotImpl(snapshot) {
-    if (!snapshot || snapshot.version !== 1 || !snapshot.collections) throw new Error('Неподдерживаемый формат синхронизации');
+    if (!snapshot || snapshot.version !== 1 || !snapshot.collections) throw new Error(t('Неподдерживаемый формат синхронизации'));
     for (let attempt = 0; attempt < 3; attempt++) {
       const raw = readStorage();
       const { meta, collections, changes } = await prepareMerge(snapshot, raw);
@@ -184,8 +185,8 @@
         if (changedKeys.length) window.dispatchEvent(new CustomEvent('lets-todo:data-changed', { detail: { source: 'sync' } }));
       } finally { applying = false; }
       if (changes.length) {
-        const source = snapshot.platform === 'Windows' ? ' на компьютере' : snapshot.platform === 'Android' ? ' на телефоне' : '';
-        const payload = changes.length === 1 ? { title: `Задача ${changes[0].kind}${source}`, body: changes[0].title } : { title: `Изменения задач${source || ' на другом устройстве'}: ${changes.length}`, body: changes.slice(0, 5).map(change => `${change.kind}: ${change.title}`).join('\n') };
+        const source = snapshot.platform === 'Windows' ? t(' на компьютере') : snapshot.platform === 'Android' ? t(' на телефоне') : '';
+        const payload = changes.length === 1 ? { title: t`Задача ${changes[0].kind}${source}`, body: changes[0].title } : { title: t`Изменения задач${source || t(' на другом устройстве')}: ${changes.length}`, body: changes.slice(0, 5).map(change => `${change.kind}: ${change.title}`).join('\n') };
         Promise.resolve(window.letsTodo?.showNotification?.({ ...payload, category: 'task-activity' })).catch(() => {});
       }
       return {
@@ -193,7 +194,7 @@
         changed: changedKeys.length > 0,
       };
     }
-    throw new Error('Данные меняются во время синхронизации. Повторите попытку.');
+    throw new Error(t('Данные меняются во время синхронизации. Повторите попытку.'));
   }
 
   let operation = Promise.resolve();
@@ -221,18 +222,18 @@
         if (replied !== false) window.dispatchEvent(new CustomEvent('lets-todo:sync-finished', { detail: { changesSent } }));
         return;
       }
-      return api.respond(requestId, { type: 'sync.result', ok: false, error: 'Неизвестная команда синхронизации' });
-    } catch (error) { api.respond(requestId, { type: 'sync.result', ok: false, error: error.message || 'Ошибка синхронизации' }); }
+      return api.respond(requestId, { type: 'sync.result', ok: false, error: t('Неизвестная команда синхронизации') });
+    } catch (error) { api.respond(requestId, { type: 'sync.result', ok: false, error: error.message || t('Ошибка синхронизации') }); }
   });
   api?.getState().then(state => { deviceId = state?.deviceId || deviceId; scheduleCapture(); }).catch(() => {});
 
   if (api && !api.isClient) {
     window.addEventListener('lets-todo:sync-request', () => {
-      captureSnapshot().catch(error => window.dispatchEvent(new CustomEvent('lets-todo:sync-error', { detail: error.message || 'Ошибка синхронизации' })));
+      captureSnapshot().catch(error => window.dispatchEvent(new CustomEvent('lets-todo:sync-error', { detail: error.message || t('Ошибка синхронизации') })));
     });
   }
   if (api?.isClient) {
-    let running = false;
+    let activeExchange;
     let lastSentRevision = 0;
     function latestLocalRevision(snapshot) {
       let revision = 0;
@@ -243,9 +244,7 @@
       }
       return revision;
     }
-    async function synchronize() {
-      if (running || document.hidden) return;
-      running = true;
+    async function exchange() {
       try {
         const state = await api.getState();
         deviceId = state?.deviceId || deviceId;
@@ -258,9 +257,19 @@
         lastSentRevision = Math.max(lastSentRevision, revision);
         window.dispatchEvent(new CustomEvent('lets-todo:sync-finished', { detail: { changesSent } }));
       } catch (error) {
-        window.dispatchEvent(new CustomEvent('lets-todo:sync-error', { detail: error.message || 'Ошибка синхронизации' }));
-      } finally { running = false; }
+        const message = error.message || t('Ошибка синхронизации');
+        window.dispatchEvent(new CustomEvent('lets-todo:sync-error', { detail: message }));
+        return { error: message };
+      }
     }
+    function synchronize() {
+      if (document.hidden) return;
+      if (!activeExchange) {
+        activeExchange = exchange().finally(() => { activeExchange = null; });
+      }
+      return activeExchange;
+    }
+    window.letsTodoDeviceSync = { synchronize };
     setInterval(synchronize, 5000);
     window.addEventListener('lets-todo:sync-request', synchronize);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) synchronize(); });

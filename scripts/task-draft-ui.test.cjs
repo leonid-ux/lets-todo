@@ -56,9 +56,12 @@ app.whenReady().then(async () => {
       assert(task.tags.join(',') === 'работа,проект' && task.subtasks.length === 0, 'Tags deduplicated and the new task has an empty checklist');
       assert(!$('task-title').textContent && !$('draft-time').value, 'Fields clear after creation');
       title('Следующий черновик'); set('draft-tags', '#новый'); set('task-draft-description', 'Подпись черновика');
-      $('task-week-label').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      $('task-week-label').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, isPrimary: true }));
+      $('task-week-label').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      assert($('task-week-label').getAttribute('aria-expanded') === 'false', 'First outside tap does not open the calendar');
+      assert($('task-draft-options').hidden && $('task-draft-description').hidden && $('task-title').textContent === 'Следующий черновик' && $('draft-tags').value === '#новый', 'Outside tap collapses and preserves the draft');
       $('task-week-label').click();
-      assert($('task-draft-options').hidden && $('task-draft-description').hidden && $('task-title').textContent === 'Следующий черновик' && $('draft-tags').value === '#новый', 'Opening the calendar collapses and preserves the draft');
+      assert($('task-week-label').getAttribute('aria-expanded') === 'true', 'Second tap opens the calendar');
       $('task-week-label').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       $('task-title').click();
       assert(!$('task-draft-description').hidden && $('task-draft-description').value === 'Подпись черновика', 'Reopening reveals the saved description');

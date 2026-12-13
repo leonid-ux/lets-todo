@@ -210,7 +210,8 @@ app.whenReady().then(async () => {
         assertRunning(getComputedStyle(document.getElementById('task-filter-button')).backgroundColor !== 'rgba(0, 0, 0, 0)', 'Filters have background');
         assertRunning(document.getElementById('task-filter-panel').contains(document.querySelector('.task-view-switcher')), 'View selector belongs to filters');
         const filter = document.getElementById('task-filter-button').getBoundingClientRect();
-        assertRunning(filter.right <= cal.left && Math.abs(filter.top - cal.top) < 3, 'Filter precedes the calendar in the same row');
+        const composer = document.getElementById('quick-add').getBoundingClientRect();
+        assertRunning(filter.right <= composer.left && Math.abs(filter.top - composer.top) < 1, 'Filter precedes the task composer in the same row');
         if (innerWidth < 500) { scroll.scrollLeft = scroll.scrollWidth; assertRunning(scroll.scrollLeft > 0, 'Table scrolls on mobile'); scroll.scrollLeft = 0; }
         return 'PASS: weekly table at ' + innerWidth + 'px';
       })()`));

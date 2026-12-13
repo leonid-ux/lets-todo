@@ -1,4 +1,5 @@
 (() => {
+  const t = window.letsTodoUi.t;
   const $ = id => document.getElementById(id);
   const icon = window.letsTodoIcons.render;
   const api = window.letsTodo?.sync;
@@ -7,12 +8,45 @@
   let countdown = null;
   let actionError = '';
   let pairingBusy = false;
+  let scanning = false;
+  let pairingIssue = null;
+  let pairingMethod = 'scan';
+  let offerDeadline = 0;
   let transferTimer = null;
   let transferError = '';
   let lastTransfer = 0;
   let devicesMarkup = '';
+  const unpairingDevices = new Set();
   const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-  const dateTime = value => value ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
+  const dateTime = value => value ? window.letsTodoUi.calendarFormat({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
+
+  function setPairingIssue(error, options) {
+    const message = String(error?.message || error || '');
+    if (/отклонен|отклонён|не подтвердил|rejected|declined/iu.test(message)) pairingIssue = { kind: 'declined' };
+    else if (/ист[её]к|устарел|expired|invalid code|неверный.*код/iu.test(message)) pairingIssue = { kind: 'expired' };
+    else if (/компьютер не найден|компьютер недоступен|соединение.*закрыто|timeout|timed out|refused|unreachable|unknownhost| failed to connect|network/iu.test(message)) pairingIssue = { kind: 'network', options };
+    else pairingIssue = { kind: 'other', message: message ? t(message) : t('Не удалось подключиться.') };
+  }
+  function renderPairingFeedback() {
+    const feedback = $('sync-pair-feedback');
+    feedback.hidden = !pairingIssue;
+    if (!pairingIssue) return;
+    const { kind } = pairingIssue;
+    const messages = {
+      expired: isClient ? t('Код недействителен. Откройте новый код на компьютере.') : t('Срок действия кода истёк. Создайте новый код.'),
+      declined: t('Подключение отклонено. Для новой попытки откройте новый код на компьютере.'),
+      network: t('Компьютер не отвечает. Проверьте, что оба устройства в одной Wi-Fi-сети и Lets Todo открыт на компьютере.'),
+      camera: t('Не удалось открыть камеру. Введите код с компьютера.'),
+      other: pairingIssue.message,
+    };
+    $('sync-pair-message').textContent = messages[kind];
+    const retry = $('sync-pair-retry');
+    retry.hidden = !state.available;
+    retry.disabled = pairingBusy || scanning || Boolean(state.pairing);
+    retry.textContent = !isClient ? t('Получить новый код')
+      : kind === 'network' && pairingIssue.options ? t('Повторить подключение')
+        : kind === 'camera' || pairingMethod === 'code' ? t('Ввести код') : t('Сканировать снова');
+  }
 
   const tabs = [...document.querySelectorAll('.settings-tabs [role="tab"]')];
   function selectTab(selected, focus = false) {
@@ -51,8 +85,10 @@
     button.disabled = !state.available || Boolean(transferTimer) || pairingBusy || Boolean(state.pairing);
     const status = $('sync-transfer-status');
     const timestamp = isClient ? lastTransfer : Math.max(lastTransfer, Number(state.lastSync) || 0);
-    const message = !hasDevices ? '' : transferTimer ? (isClient ? 'Синхронизация…' : 'Ждём обмена с телефоном…')
-      : transferError || (timestamp ? `Последний обмен: ${dateTime(timestamp)}` : 'Обмен начнётся, когда Lets Todo открыт на обоих устройствах.');
+    const waiting = isClient ? t('Откройте Lets Todo на компьютере и проверьте, что оба устройства в одной сети Wi-Fi.')
+      : t('Откройте Lets Todo на телефоне. Если обмен не начнётся, нажмите «Синхронизировать» на телефоне.');
+    const message = !hasDevices ? '' : transferTimer ? (isClient ? t('Синхронизация…') : t('Ждём обмена с телефоном…'))
+      : transferError || (timestamp ? t`Последний обмен: ${dateTime(timestamp)}` : waiting);
     if (status.textContent !== message) status.textContent = message;
     status.classList.toggle('is-error', Boolean(transferError));
   }
@@ -60,27 +96,40 @@
   function render() {
     const available = Boolean(state.available);
     const status = $('sync-service-status');
-    status.textContent = actionError || (pairingBusy ? 'Ищем компьютер…' : state.error || (available ? '' : 'Локальный сервис недоступен.'));
+    const unavailableMessage = api
+      ? t('Не удалось запустить локальную синхронизацию. Повторите проверку или перезапустите Lets Todo на этом устройстве.')
+      : t('Для синхронизации откройте приложение Lets Todo на компьютере или Android.');
+    const serviceMessage = available ? (pairingIssue ? '' : state.error) : [state.error, unavailableMessage].filter(Boolean).join(' ');
+    const message = actionError || (pairingBusy ? t('Ищем компьютер…') : serviceMessage || '');
+    if (status.textContent !== message) status.textContent = message;
     status.classList.toggle('is-error', !available || Boolean(actionError || state.error));
-    $('sync-create-offer').hidden = Boolean(state.offer);
-    $('sync-create-offer').disabled = !available;
-    $('sync-connect').disabled = !available || pairingBusy || Boolean(state.pairing);
-    $('sync-scan').disabled = !available || pairingBusy || Boolean(state.pairing);
-    $('sync-offer').hidden = !state.offer;
-    if (state.offer) {
+    $('sync-retry').hidden = !api || available;
+    const offer = state.offer?.expiresAt > Date.now() ? state.offer : null;
+    if (offer) offerDeadline = offer.expiresAt;
+    else if (offerDeadline && offerDeadline <= Date.now()) {
+      offerDeadline = 0;
+      pairingIssue ||= { kind: 'expired' };
+    }
+    $('sync-create-offer').hidden = Boolean(offer) || (!isClient && Boolean(pairingIssue) && available);
+    $('sync-create-offer').disabled = !available || pairingBusy;
+    $('sync-connect').disabled = !available || pairingBusy || scanning || Boolean(state.pairing);
+    $('sync-scan').disabled = !available || pairingBusy || scanning || Boolean(state.pairing);
+    $('sync-offer').hidden = !offer;
+    if (offer) {
       if ($('sync-qr').getAttribute('src') !== state.offer.qrDataUrl) $('sync-qr').src = state.offer.qrDataUrl;
       $('sync-code').textContent = `${state.offer.code.slice(0, 3)} ${state.offer.code.slice(3)}`;
-      $('sync-network-address').textContent = state.offer.addresses?.length ? `${state.offer.addresses.join(', ')}:${state.offer.port}` : `Порт ${state.offer.port}`;
+      $('sync-network-address').textContent = state.offer.addresses?.length ? `${state.offer.addresses.join(', ')}:${state.offer.port}` : t`Порт ${state.offer.port}`;
       updateCountdown(); clearInterval(countdown); countdown = setInterval(updateCountdown, 1000);
     } else { clearInterval(countdown); countdown = null; $('sync-qr').removeAttribute('src'); }
     const devices = state.devices || [];
-    const markup = devices.length ? devices.map(device => `<article class="sync-device"><span class="sync-device-icon">${icon(/android|ios/i.test(device.platform) ? 'smartphone' : 'monitor')}</span><div><strong>${escape(device.name)}</strong><small>${device.status === 'online' ? 'В сети' : 'Не в сети'}</small></div><button class="ui-button ui-button--secondary" type="button" data-unpair="${escape(device.id)}" aria-label="Отвязать ${escape(device.name)}">Отвязать</button></article>`).join('') : '<p class="settings-empty">Подключённых устройств пока нет.</p>';
+    const markup = devices.length ? devices.map(device => t.html`<article class="sync-device"><span class="sync-device-icon">${icon(/android|ios/i.test(device.platform) ? 'smartphone' : 'monitor')}</span><div><strong>${escape(device.name)}</strong><small>${device.status === 'online' ? t('В сети') : t('Не в сети')}</small></div><button class="ui-button ui-button--secondary" type="button" data-unpair="${escape(device.id)}" aria-label="Отвязать ${escape(device.name)}" ${unpairingDevices.has(device.id) ? 'disabled' : ''}>Отвязать</button></article>`).join('') : t.markup('<p class="settings-empty">Подключённых устройств пока нет.</p>');
     if (markup !== devicesMarkup) {
       const focusedDevice = document.activeElement?.dataset.unpair;
       $('sync-device-list').innerHTML = markup;
       if (focusedDevice) $('sync-device-list').querySelector(`[data-unpair="${CSS.escape(focusedDevice)}"]`)?.focus({ preventScroll: true });
       devicesMarkup = markup;
     }
+    renderPairingFeedback();
     renderTransfer();
     const pending = state.pending?.[0];
     if (pending) showPairingRequest(pending);
@@ -89,67 +138,127 @@
   function updateCountdown() {
     if (!state.offer) return;
     const seconds = Math.max(0, Math.ceil((state.offer.expiresAt - Date.now()) / 1000));
-    $('sync-offer-expiry').textContent = seconds ? `Код действует ещё ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : 'Срок действия кода истёк';
-    if (!seconds) refresh();
+    $('sync-offer-expiry').textContent = seconds ? t`Код действует ещё ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : t('Срок действия кода истёк');
+    if (!seconds) render();
   }
 
   function showPairingRequest(request) {
     $('pair-device-name').textContent = request.device.name;
     $('pair-verification-code').textContent = `${request.verificationCode.slice(0, 3)} ${request.verificationCode.slice(3)}`;
-    if (isClient) $('pair-request-dialog').querySelector('.pair-verification span').textContent = 'Сверьте этот код с кодом подтверждения на компьютере';
+    if (isClient) $('pair-request-dialog').querySelector('.pair-verification span').textContent = t('Сверьте этот код с кодом подтверждения на компьютере');
     const dialog = $('pair-request-dialog');
     if (!dialog.open) dialog.showModal();
     dialog.dataset.requestId = request.requestId;
   }
 
-  async function refresh() { if (!api) return render(); try { state = await api.getState(); render(); } catch (_) { state = { available: false, devices: [], pending: [] }; render(); } }
-  $('sync-create-offer').addEventListener('click', async () => {
-    actionError = ''; $('sync-create-offer').disabled = true;
-    try { state = await api.createOffer(); render(); $('sync-cancel-offer').focus({ preventScroll: true }); }
-    catch (error) { await refresh(); actionError = error?.message || 'Не удалось создать код подключения'; render(); }
+  async function refresh() {
+    if (api) {
+      try { state = await api.getState(); }
+      catch (error) { state = { available: false, devices: [], pending: [], error: error?.message }; }
+    }
+    render();
+  }
+  $('sync-retry').addEventListener('click', async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    actionError = '';
+    await refresh();
+    button.disabled = false;
+    const target = button.hidden ? (isClient ? $('sync-scan') : $('sync-create-offer')) : button;
+    (target.hidden || target.disabled ? $('sync-devices-heading') : target).focus({ preventScroll: true });
   });
+  async function createPairOffer() {
+    if (pairingBusy || !state.available) return;
+    actionError = ''; pairingIssue = null; offerDeadline = 0; pairingBusy = true;
+    $('sync-create-offer').disabled = true;
+    $('sync-pair-retry').disabled = true;
+    try { state = await api.createOffer(); }
+    catch (error) { setPairingIssue(error || t('Не удалось создать код подключения')); }
+    finally { pairingBusy = false; render(); }
+    if (!pairingIssue) $('sync-cancel-offer').focus({ preventScroll: true });
+  }
+  $('sync-create-offer').addEventListener('click', createPairOffer);
   $('sync-cancel-offer').addEventListener('click', async () => {
-    try { await api.cancelOffer(); await refresh(); $('sync-create-offer').focus({ preventScroll: true }); }
-    catch (error) { actionError = error.message || 'Не удалось отменить подключение'; render(); }
+    try { offerDeadline = 0; pairingIssue = null; await api.cancelOffer(); await refresh(); $('sync-create-offer').focus({ preventScroll: true }); }
+    catch (error) { actionError = error.message || t('Не удалось отменить подключение'); render(); }
   });
-  $('sync-device-list').addEventListener('click', async event => {
+  $('sync-device-list').addEventListener('click', event => {
     const id = event.target.closest('[data-unpair]')?.dataset.unpair;
-    if (!id || !confirm('Отвязать это устройство? Для повторной синхронизации потребуется новое сопряжение.')) return;
-    try { await api.unpairDevice(id); actionError = ''; await refresh(); }
-    catch (error) { actionError = error.message || 'Не удалось отвязать устройство'; render(); }
+    const device = state.devices?.find(item => item.id === id);
+    if (!api || !device || unpairingDevices.has(id)) return;
+    const focusTarget = () => $('sync-device-list').querySelector(`[data-unpair="${CSS.escape(id)}"]:not(:disabled)`) || $('sync-devices-heading');
+    window.letsTodoConfirmDestructiveAction({
+      title: t('Отвязать устройство?'),
+      description: t`${device.name}. Для синхронизации с ним потребуется новое подключение.`,
+      confirmLabel: t('Отвязать'),
+      returnFocus: focusTarget,
+      async onConfirm() {
+        if (!state.devices?.some(item => item.id === id)) return focusTarget().focus({ preventScroll: true });
+        unpairingDevices.add(id);
+        actionError = '';
+        render();
+        try { await api.unpairDevice(id); await refresh(); }
+        catch (error) { actionError = error.message || t('Не удалось отвязать устройство. Повторите попытку.'); }
+        finally {
+          unpairingDevices.delete(id);
+          render();
+          if (document.activeElement === document.body || !document.activeElement?.isConnected) focusTarget().focus({ preventScroll: true });
+        }
+      },
+    });
   });
   async function finishPairing(accepted) {
     const dialog = $('pair-request-dialog');
     $('pair-accept').disabled = true; $('pair-reject').disabled = true;
     try {
-      if (isClient && accepted) { $('pair-accept').textContent = 'Подтвердите на компьютере…'; }
-      await api.confirmPairing(dialog.dataset.requestId, accepted); dialog.close();
+      if (isClient && accepted) { $('pair-accept').textContent = t('Подтвердите на компьютере…'); }
+      const result = await api.confirmPairing(dialog.dataset.requestId, accepted);
+      if (result === false) throw new Error(t('Срок действия кода истёк'));
+      dialog.close();
       window.letsTodo?.haptics?.feedback(accepted ? 'success' : 'light');
+      offerDeadline = 0;
       actionError = '';
+      pairingIssue = accepted ? null : { kind: 'declined' };
       if (isClient && accepted) window.dispatchEvent(new CustomEvent('lets-todo:sync-request'));
-    } catch (error) { window.letsTodo?.haptics?.feedback('error'); actionError = error.message || 'Не удалось завершить подключение'; dialog.close(); }
-    finally { $('pair-accept').disabled = false; $('pair-reject').disabled = false; $('pair-accept').textContent = 'Коды совпадают'; await refresh(); }
+    } catch (error) { window.letsTodo?.haptics?.feedback('error'); setPairingIssue(error || t('Не удалось завершить подключение')); dialog.close(); }
+    finally { $('pair-accept').disabled = false; $('pair-reject').disabled = false; $('pair-accept').textContent = t('Коды совпадают'); await refresh(); }
   }
   $('pair-reject').addEventListener('click', () => finishPairing(false));
   $('pair-accept').addEventListener('click', () => finishPairing(true));
   $('pair-request-dialog').addEventListener('cancel', event => { if (isClient) { event.preventDefault(); if (!$('pair-reject').disabled) finishPairing(false); } });
   if (isClient) {
     async function connect(options) {
-      pairingBusy = true; actionError = ''; render();
+      if (pairingBusy || !state.available || state.pairing) return;
+      pairingMethod = options.qr ? 'scan' : 'code';
+      pairingBusy = true; actionError = ''; pairingIssue = null; render();
       try {
         const request = await api.pair(options);
         $('sync-connect-code').value = '';
         $('sync-code-options').open = false;
         showPairingRequest({ requestId: 'android', device: { name: request.name }, verificationCode: request.verificationCode });
-      } catch (error) { actionError = error.message || 'Не удалось подключиться'; }
+      } catch (error) {
+        setPairingIssue(error, options);
+      }
       finally { pairingBusy = false; await refresh(); }
     }
     $('sync-connect-form').addEventListener('submit', event => { event.preventDefault(); connect({ code: $('sync-connect-code').value, host: $('sync-connect-host').value.trim() }); });
-    $('sync-scan').addEventListener('click', async () => {
+    async function scan() {
+      if (scanning || pairingBusy || state.pairing) return;
+      scanning = true; render();
       try { const result = await api.scan(); if (!result.cancelled) await connect({ qr: result.value }); }
-      catch (error) { actionError = error.message || 'Не удалось открыть камеру. Используйте код подключения.'; await refresh(); }
+      catch { pairingIssue = { kind: 'camera' }; }
+      finally { scanning = false; render(); }
+    }
+    $('sync-scan').addEventListener('click', scan);
+    $('sync-pair-retry').addEventListener('click', () => {
+      if (!pairingIssue) return;
+      if (pairingIssue.kind === 'network' && pairingIssue.options) return connect(pairingIssue.options);
+      if (pairingIssue.kind !== 'camera' && pairingMethod === 'scan') return scan();
+      $('sync-code-options').open = true;
+      $('sync-connect-code').focus();
+      $('sync-connect-code').select();
     });
-  }
+  } else $('sync-pair-retry').addEventListener('click', createPairOffer);
   let syncNoticeTimer;
   function showSyncNotice(message) {
     const notice = $('sync-notice');
@@ -168,108 +277,137 @@
     transferError = error;
     if (!error) lastTransfer = Date.now();
     renderTransfer();
-    if (requested || changesSent) showSyncNotice(error || 'Синхронизация завершена');
+    if (requested || changesSent) showSyncNotice(error || t('Синхронизация завершена'));
     if (isClient) refresh();
   }
   $('sync-now').addEventListener('click', () => {
     if (!api || transferTimer || !state.devices?.length) return;
     transferError = '';
-    transferTimer = setTimeout(() => finishTransfer('Устройство не ответило. Откройте Lets Todo на обоих устройствах и проверьте Wi-Fi.'), 15000);
+    transferTimer = setTimeout(() => finishTransfer(t('Устройство не ответило. Откройте Lets Todo на обоих устройствах и проверьте Wi-Fi.')), 15000);
     renderTransfer();
-    showSyncNotice('Синхронизация…');
+    showSyncNotice(t('Синхронизация…'));
     window.dispatchEvent(new CustomEvent('lets-todo:sync-request'));
   });
   window.addEventListener('lets-todo:sync-finished', event => finishTransfer('', event.detail?.changesSent));
   window.addEventListener('lets-todo:sync-error', event => finishTransfer(event.detail));
   window.addEventListener('lets-todo:data-changed', event => {
-    if (event.detail?.source === 'sync') showSyncNotice('Синхронизация завершена');
+    if (event.detail?.source === 'sync') showSyncNotice(t('Синхронизация завершена'));
   });
   api?.onStateChanged(next => { state = next; render(); });
   api?.onPairingRequest(showPairingRequest);
   const updater = window.letsTodo?.updater;
   const updateDialog = $('update-dialog');
+  const updateNotice = $('update-notice');
   const androidApp = document.documentElement.classList.contains('platform-android');
-  const installLabel = androidApp ? 'Установить обновление' : 'Перезапустить и установить';
+  const installLabel = androidApp ? t('Установить обновление') : t('Перезапустить и установить');
   let updateState = { status: 'idle' };
+  let canCheckForUpdates = false;
+  let dismissedUpdateVersion;
+  let checkedAndroidOnLaunch = false;
   const updateMessages = {
-    idle: '', checking: 'Ищем новую версию…', 'up-to-date': 'У вас установлена последняя версия.',
-    downloading: 'Скачиваем обновление…', downloaded: 'Обновление готово к установке.',
-    'install-permission': 'Разрешите установку обновлений и повторите установку.',
-    installing: 'Подтвердите установку в системном окне Android.',
-    unavailable: 'В этой версии приложения проверка обновлений недоступна.',
+    idle: '', checking: t('Ищем новую версию…'), 'up-to-date': t('У вас установлена последняя версия.'),
+    downloading: t('Скачиваем обновление…'), downloaded: t('Обновление готово к установке.'),
+    unavailable: t('В этой версии приложения проверка обновлений недоступна.'),
   };
   function readableReleaseNotes(value) {
     const source = String(value || '').trim();
-    if (!source) return 'Описание изменений не добавлено.';
+    if (!source) return t('Описание изменений не добавлено.');
     if (!/<[a-z][\s\S]*>/i.test(source)) return source;
     const withBreaks = source.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h[1-6])>/gi, '\n').replace(/<li[^>]*>/gi, '• ');
     const document = new DOMParser().parseFromString(withBreaks, 'text/html');
-    return (document.body.textContent || '').replace(/\n\s*\n\s*\n/g, '\n\n').trim() || 'Описание изменений не добавлено.';
+    return (document.body.textContent || '').replace(/\n\s*\n\s*\n/g, '\n\n').trim() || t('Описание изменений не добавлено.');
   }
   function showUpdateDialog() {
     if (!updateState.info || updateDialog.open) return;
-    $('update-dialog-title').textContent = `Версия ${updateState.info.version} готова`;
-    $('update-dialog-summary').textContent = 'В этой версии появится:';
+    $('update-dialog-title').textContent = t`Версия ${updateState.info.version}`;
+    $('update-dialog-summary').textContent = t('Что нового');
     $('update-release-notes').textContent = readableReleaseNotes(updateState.info.releaseNotes);
-    if (['downloaded', 'install-permission', 'installing'].includes(updateState.status)) $('update-primary-action').textContent = installLabel;
-    else if (updateState.status === 'downloading') $('update-primary-action').textContent = `Скачивается: ${updateState.progress || 0}%`;
-    else $('update-primary-action').textContent = 'Скачать обновление';
-    $('update-primary-action').disabled = ['downloading', 'installing'].includes(updateState.status);
+    renderUpdateDialog();
     updateDialog.showModal();
+    renderUpdateNotice();
+  }
+  function renderUpdateDialog() {
+    const status = updateState.status;
+    const action = $('update-primary-action');
+    const message = $('update-dialog-status');
+    if (status === 'downloaded' || status === 'installing' || status === 'install-permission') action.textContent = installLabel;
+    else if (status === 'downloading') action.textContent = t`Скачивается: ${updateState.progress || 0}%`;
+    else action.textContent = t('Скачать обновление');
+    action.disabled = !['available', 'downloaded'].includes(status);
+    message.textContent = t(updateState.error || updateState.reason || '');
+    message.hidden = !message.textContent;
+    message.classList.toggle('is-error', status === 'error');
+  }
+  function renderUpdateNotice() {
+    const surface = document.querySelector('#workspace-dialog[open]') || document.body;
+    if (updateNotice.parentElement !== surface) surface.append(updateNotice);
+    const version = updateState.info?.version;
+    const available = ['available', 'downloaded'].includes(updateState.status);
+    updateNotice.hidden = !available || !version || version === dismissedUpdateVersion || updateDialog.open;
+    const title = $('update-notice-title');
+    const message = updateState.status === 'downloaded' ? t`Версия ${version} готова к установке` : t`Доступна версия ${version}`;
+    if (available && version && title.textContent !== message) title.textContent = message;
   }
   function renderUpdate(next) {
     updateState = next || updateState;
     const status = $('update-status');
     const info = updateState.info;
-    let message = updateState.error || updateState.reason || updateMessages[updateState.status] || '';
-    if (updateState.status === 'available' && info) message = `Доступна версия ${info.version}. Посмотрите, что нового.`;
-    if (updateState.status === 'downloading') message = `Скачиваем версию ${info?.version || ''}: ${updateState.progress || 0}%.`;
+    let message = t(updateState.error || updateState.reason || updateMessages[updateState.status] || '');
+    if (updateState.status === 'available' && info) message = t`Доступна версия ${info.version}. Посмотрите, что нового.`;
+    if (updateState.status === 'downloading') message = t`Скачиваем версию ${info?.version || ''}: ${updateState.progress || 0}%.`;
     status.textContent = message;
     status.classList.toggle('is-error', updateState.status === 'error');
     status.classList.toggle('is-available', ['available', 'downloaded'].includes(updateState.status));
-    $('check-for-update').hidden = updateState.status === 'unavailable';
-    $('check-for-update').disabled = updateState.status === 'checking' || updateState.status === 'downloading';
-    $('check-for-update').textContent = updateState.status === 'checking' ? 'Проверяем…' : 'Проверить обновления';
-    if (['available', 'downloaded', 'install-permission'].includes(updateState.status)) showUpdateDialog();
-    if (updateDialog.open && ['downloading', 'downloaded', 'install-permission', 'installing'].includes(updateState.status)) {
-      $('update-primary-action').textContent = updateState.status === 'downloading' ? `Скачивается: ${updateState.progress || 0}%` : installLabel;
-      $('update-primary-action').disabled = ['downloading', 'installing'].includes(updateState.status);
-    }
+    $('check-for-update').hidden = !canCheckForUpdates;
+    $('check-for-update').disabled = ['checking', 'downloading', 'installing', 'install-permission'].includes(updateState.status);
+    $('check-for-update').textContent = updateState.status === 'checking' ? t('Проверяем…') : t('Проверить обновления');
+    renderUpdateNotice();
+    if (updateDialog.open) renderUpdateDialog();
   }
   async function refreshUpdateInfo() {
     try {
       const info = await window.letsTodo?.getAppInfo?.();
-      if (info?.version) $('update-current-version').textContent = `Текущая версия: ${info.version}`;
-      const supported = updater && info?.isPackaged && ['win32', 'android'].includes(info.platform);
-      renderUpdate(supported ? await updater.getState() : { status: 'unavailable' });
+      if (info?.version) $('update-current-version').textContent = t`Текущая версия: ${info.version}`;
+      canCheckForUpdates = Boolean(updater && info?.isPackaged && ['win32', 'android'].includes(info.platform));
+      renderUpdate(canCheckForUpdates ? await updater.getState() : { status: 'unavailable' });
+      if (canCheckForUpdates && androidApp && !checkedAndroidOnLaunch && updateState.status === 'idle') {
+        checkedAndroidOnLaunch = true;
+        await runUpdate('check');
+      }
     } catch (error) { renderUpdate({ status: 'error', error: error.message }); }
   }
   async function runUpdate(action) {
     try { renderUpdate(await updater?.[action]()); }
     catch (error) { renderUpdate({ status: 'error', error: error.message }); }
   }
-  $('check-for-update').addEventListener('click', () => runUpdate('check'));
+  $('check-for-update').addEventListener('click', async () => {
+    if (['available', 'downloaded'].includes(updateState.status)) showUpdateDialog();
+    else {
+      await runUpdate('check');
+      if (updateState.status === 'available') showUpdateDialog();
+    }
+  });
+  $('open-update-details').addEventListener('click', showUpdateDialog);
+  $('dismiss-update-notice').addEventListener('click', () => {
+    dismissedUpdateVersion = updateState.info?.version;
+    renderUpdateNotice();
+  });
   $('update-primary-action').addEventListener('click', async () => {
     if (!updater) return;
-    if (['downloaded', 'install-permission'].includes(updateState.status)) await runUpdate('install');
+    if (updateState.status === 'downloaded') await runUpdate('install');
     else if (updateState.status === 'available') await runUpdate('download');
   });
   $('update-dialog-close').addEventListener('click', () => updateDialog.close());
-  $('update-later').addEventListener('click', () => updateDialog.close());
+  $('update-later').addEventListener('click', () => {
+    dismissedUpdateVersion = updateState.info?.version;
+    updateDialog.close();
+    renderUpdateNotice();
+  });
+  updateDialog.addEventListener('close', renderUpdateNotice);
+  window.addEventListener('lets-todo:page-shown', renderUpdateNotice);
   updater?.onStateChanged(renderUpdate);
-  if (androidApp && updater) {
-    let lastCheckAt = 0;
-    const automaticCheck = async () => {
-      if (document.hidden || Date.now() - lastCheckAt < 6 * 60 * 60 * 1000) return;
-      lastCheckAt = Date.now();
-      try { renderUpdate(await updater.check()); }
-      catch (error) { renderUpdate({ status: 'error', error: error.message }); }
-    };
-    setTimeout(automaticCheck, 5000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) automaticCheck(); });
-  }
   const preferencesApi = window.letsTodo?.preferences;
-  async function refreshPreferences() { if (!preferencesApi) return; const values = await preferencesApi.get(); $('notifications-setting').checked = values.notificationsEnabled !== false; $('sync-notifications-setting').checked = values.syncNotificationsEnabled !== false; $('tray-setting').checked = Boolean(values.minimizeToTray); if (window.letsTodo?.nativeTasks) { $('overdue-summary-setting').checked = values.overdueSummaryEnabled; $('android-exact-alarms').hidden = values.exactAlarms; $('android-notification-status').textContent = !values.notificationPermission ? 'Разрешите уведомления переключателем «Оповещения» или кнопкой проверки.' : values.exactAlarms ? 'Уведомления разрешены. Точные напоминания включены.' : 'Уведомления разрешены. Для напоминаний без задержки включите точные напоминания.'; } }
+  async function refreshPreferences() { if (!preferencesApi) return; const values = await preferencesApi.get(); $('notifications-setting').checked = values.notificationsEnabled !== false; $('sync-notifications-setting').checked = values.syncNotificationsEnabled !== false; $('tray-setting').checked = Boolean(values.minimizeToTray); if (window.letsTodo?.nativeTasks) { $('overdue-summary-setting').checked = values.overdueSummaryEnabled; $('android-exact-alarms').hidden = values.exactAlarms; $('android-notification-status').textContent = !values.notificationPermission ? t('Разрешите уведомления переключателем «Оповещения» или кнопкой проверки.') : values.exactAlarms ? t('Уведомления разрешены. Точные напоминания включены.') : t('Уведомления разрешены. Для напоминаний без задержки включите точные напоминания.'); } }
   async function savePreferences() { if (!preferencesApi) return; const values = await preferencesApi.set({ notificationsEnabled: $('notifications-setting').checked, minimizeToTray: $('tray-setting').checked }); $('notifications-setting').checked = values.notificationsEnabled; $('tray-setting').checked = values.minimizeToTray; }
   $('notifications-setting').addEventListener('change', savePreferences);
   $('tray-setting').addEventListener('change', savePreferences);
@@ -302,11 +440,11 @@
       catch (error) { $('android-notification-status').textContent = error.message; }
     });
     $('android-test-notification').addEventListener('click', async () => {
-      try { const result = await companion.testNotification(); await refreshPreferences(); $('android-notification-status').textContent = result.shown ? 'Проверочное уведомление отправлено — откройте шторку.' : 'Уведомления запрещены. Разрешите их в системных настройках приложения.'; }
+      try { const result = await companion.testNotification(); await refreshPreferences(); $('android-notification-status').textContent = result.shown ? t('Проверочное уведомление отправлено — откройте шторку.') : t('Уведомления запрещены. Разрешите их в системных настройках приложения.'); }
       catch (error) { $('android-notification-status').textContent = error.message; }
     });
-    $('android-add-widget').addEventListener('click', async () => { const result = await companion.addWidget(); if (!result.supported) $('android-widget-status').textContent = 'Удерживайте свободное место на рабочем столе → Виджеты → Lets Todo.'; });
-    $('android-add-habit-widget').addEventListener('click', async () => { const result = await companion.addWidget({ habits: true }); if (!result.supported) $('android-widget-status').textContent = 'Удерживайте свободное место на рабочем столе → Виджеты → Lets Todo — привычки.'; });
+    $('android-add-widget').addEventListener('click', async () => { const result = await companion.addWidget(); if (!result.supported) $('android-widget-status').textContent = t('Удерживайте свободное место на рабочем столе → Виджеты → Lets Todo.'); });
+    $('android-add-habit-widget').addEventListener('click', async () => { const result = await companion.addWidget({ habits: true }); if (!result.supported) $('android-widget-status').textContent = t('Удерживайте свободное место на рабочем столе → Виджеты → Lets Todo — привычки.'); });
     $('android-exact-alarms').addEventListener('click', () => companion.requestExactAlarms());
     companion.addListener('resume', refreshPreferences);
   }
@@ -326,9 +464,9 @@
           control.checked = state[scope];
           control.disabled = !state.available;
         }
-        status.textContent = message || (state.available ? '' : 'Установите код блокировки телефона в настройках Android.');
+        status.textContent = message || (state.available ? '' : t('Установите код блокировки телефона в настройках Android.'));
       } catch {
-        status.textContent = 'Не удалось прочитать настройки защиты телефона.';
+        status.textContent = t('Не удалось прочитать настройки защиты телефона.');
       }
     }
     for (const [scope, control] of Object.entries(controls)) {
@@ -339,31 +477,34 @@
         let message = '';
         try {
           const result = await deviceProtection.authenticate(scope, enabled);
-          if (!result.ok) message = result.message || 'Настройка не изменена.';
-        } catch { message = 'Не удалось подтвердить действие на телефоне.'; }
+          if (!result.ok) message = result.message || t('Настройка не изменена.');
+        } catch { message = t('Не удалось подтвердить действие на телефоне.'); }
         await refreshDeviceProtection(message);
       });
     }
     window.addEventListener('lets-todo:page-shown', event => { if (event.detail === 'settings') refreshDeviceProtection(); });
   }
-  async function refreshPrivacy() { if (!privacyApi) return; const status = await privacyApi.get(); const pinButton = $('privacy-pin-action'); const protectionButton = $('privacy-protection-action'); pinButton.textContent = status.hasPin ? 'Изменить PIN' : 'Установить PIN'; protectionButton.hidden = !status.hasPin; protectionButton.textContent = status.enabled ? 'Отключить защиту PIN' : 'Включить защиту PIN'; $('privacy-settings-status').textContent = status.hasPin ? (status.enabled ? 'Защита PIN включена.' : 'Личные записи открываются без PIN.') : 'PIN ещё не установлен.'; }
+  async function refreshPrivacy() { if (!privacyApi) return; const status = await privacyApi.get(); const pinButton = $('privacy-pin-action'); const protectionButton = $('privacy-protection-action'); pinButton.textContent = status.hasPin ? t('Изменить PIN') : t('Установить PIN'); protectionButton.hidden = !status.hasPin; protectionButton.textContent = status.enabled ? t('Отключить защиту PIN') : t('Включить защиту PIN'); $('privacy-settings-status').textContent = status.hasPin ? (status.enabled ? t('Защита PIN включена.') : t('Личные записи открываются без PIN.')) : t('PIN ещё не установлен.'); }
   $('privacy-open-action').addEventListener('click', () => window.dispatchEvent(new CustomEvent('lets-todo:privacy-configure', { detail: 'enter' })));
-  $('privacy-pin-action').addEventListener('click', () => window.dispatchEvent(new CustomEvent('lets-todo:privacy-configure', { detail: $('privacy-pin-action').textContent.includes('Изменить') ? 'change' : 'setup' })));
+  $('privacy-pin-action').addEventListener('click', async () => {
+    const status = await privacyApi?.get?.();
+    if (status) window.dispatchEvent(new CustomEvent('lets-todo:privacy-configure', { detail: status.hasPin ? 'change' : 'setup' }));
+  });
   $('privacy-protection-action').addEventListener('click', async () => { const status = await privacyApi?.get?.(); if (!status) return; window.dispatchEvent(new CustomEvent('lets-todo:privacy-configure', { detail: status.enabled ? 'disable' : 'enable' })); });
   window.addEventListener('lets-todo:privacy-status-changed', refreshPrivacy);
   async function exportData(kind) {
     const source = window.letsTodoExports?.[kind]; if (!source || !window.letsTodo?.exportJson) return;
     const buttons = [$('export-tasks'), $('export-statistics')];
     buttons.forEach(button => { button.disabled = true; });
-    $('export-status').textContent = 'Подготавливаем файл…';
-    try { const result = await window.letsTodo.exportJson({ kind, data: source() }); $('export-status').textContent = result.saved ? 'Файл сохранён.' : ''; }
-    catch (error) { $('export-status').textContent = `Не удалось сохранить файл: ${error.message || 'ошибка'}`; }
+    $('export-status').textContent = t('Подготавливаем файл…');
+    try { const result = await window.letsTodo.exportJson({ kind, data: source() }); $('export-status').textContent = result.saved ? t('Файл сохранён.') : ''; }
+    catch (error) { $('export-status').textContent = t`Не удалось сохранить файл: ${error.message || t('ошибка')}`; }
     finally { buttons.forEach(button => { button.disabled = false; }); }
   }
   if (!window.letsTodo?.exportJson) {
     $('export-tasks').hidden = true;
     $('export-statistics').hidden = true;
-    $('export-status').textContent = 'В этой версии приложения экспорт недоступен.';
+    $('export-status').textContent = t('В этой версии приложения экспорт недоступен.');
   }
   $('export-tasks').addEventListener('click', () => exportData('tasks'));
   $('export-statistics').addEventListener('click', () => exportData('statistics'));
@@ -372,4 +513,10 @@
   refreshUpdateInfo();
   refreshPreferences();
   refreshPrivacy();
+  window.letsTodoUi.bindSettings();
+  if (sessionStorage.getItem('lets-todo.ui.restore-settings')) {
+    sessionStorage.removeItem('lets-todo.ui.restore-settings');
+    window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'settings' }));
+    $('app-language').focus({ preventScroll: true });
+  }
 })();

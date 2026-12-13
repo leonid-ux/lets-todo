@@ -93,7 +93,7 @@ app.whenReady().then(async () => {
       assert(document.activeElement.dataset.habitPeriod === 'week', 'State period retains focus');
       $('[data-habit-period="all"]').click();
       assert([...document.querySelectorAll('[data-state-days]')].reduce((sum, node) => sum + Number(node.dataset.stateDays), 0) === 2, 'All-time distribution');
-      $('[data-activity-date="' + key(-1) + '"]').click();
+      $('[data-recent-date="' + key(-1) + '"]').click();
       assert($('#habit-detail-date-label').textContent && $('.scale-detail-value').textContent === 'Нет энергии', 'Calendar selects historical state');
       const historicalButton = '.scale-completion [data-state-level="' + state().levels[1].id + '"]';
       $(historicalButton).click();

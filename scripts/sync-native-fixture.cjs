@@ -13,7 +13,7 @@ class TestEvent { constructor(type, options = {}) { this.type = type; Object.ass
 const context = vm.createContext({
   crypto: webcrypto, TextEncoder, setTimeout, clearTimeout, StorageEvent: TestEvent, CustomEvent: TestEvent,
   localStorage: { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) },
-  window: { addEventListener() {}, dispatchEvent() {}, letsTodo: { sync: {
+  window: { letsTodoUi: { t: (text, ...values) => typeof text === 'string' ? text : String.raw({ raw: text }, ...values) }, addEventListener() {}, dispatchEvent() {}, letsTodo: { sync: {
     onMessage: fn => { handler = fn; }, getState: async () => ({ deviceId: 'fixture-desktop' }),
     respond: (id, value) => { replies.get(id)(value); replies.delete(id); },
   } } },

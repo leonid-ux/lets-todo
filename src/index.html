@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><title>Lets Todo</title>
-  <script src="android-platform.js"></script>
+  <script src="ui-preferences.js"></script><script src="android-platform.js"></script>
   <link rel="icon" href="../assets/app-icon.png"><link rel="stylesheet" href="design-tokens.css"><link rel="stylesheet" href="components.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="state-tracking.css">
 </head>
 <body>
@@ -16,6 +16,8 @@
     <div class="window-controls"><button id="window-minimize" type="button" aria-label="Свернуть"><span data-icon="minus"></span></button><button id="window-maximize" type="button" aria-label="Развернуть"><span data-icon="maximize"></span></button><button id="window-close" class="window-close" type="button" aria-label="Закрыть"><span data-icon="x"></span></button></div>
   </header>
   <div class="android-status-glass" aria-hidden="true"></div>
+  <div id="task-refresh-indicator" class="task-refresh-indicator" hidden aria-hidden="true"><span data-icon="rotate-ccw"></span></div>
+  <span id="task-refresh-status" class="visually-hidden" role="status"></span>
   <div id="home-light" class="page-glow home-light" aria-hidden="true"></div>
   <main class="app-shell">
     <section id="tasks-page" class="app-page">
@@ -42,17 +44,16 @@
         </div>
         <div class="task-header-controls">
           <div class="task-date-actions">
-            <button id="task-filter-button" class="task-filter-button" type="button" aria-label="Показать или скрыть фильтры" aria-expanded="false" aria-haspopup="dialog" aria-controls="task-filter-panel" popovertarget="task-filter-panel"><span data-icon="sliders-horizontal"></span></button>
             <nav class="task-day-navigation" aria-label="Переключение дней">
               <button type="button" data-task-period="-1" aria-label="Предыдущий день" title="Предыдущий день"><span data-icon="chevron-left"></span></button>
-              <button id="task-week-label" type="button" aria-expanded="false" aria-controls="task-calendar-panel"><span id="task-period-label" aria-live="polite"></span><span class="task-date-chevron" data-icon="chevron-down"></span></button>
+              <button id="task-week-label" type="button" aria-expanded="false" aria-controls="task-calendar-panel"><span id="task-period-label"></span><span class="task-date-chevron" data-icon="chevron-down"></span></button>
               <button type="button" data-task-period="1" aria-label="Следующий день" title="Следующий день"><span data-icon="chevron-right"></span></button>
             </nav>
             <button id="task-go-today" type="button" title="Вернуться к сегодняшнему дню" hidden>Сегодня</button>
           </div>
         </div>
       </header>
-      <section id="task-calendar-panel" class="week-calendar task-week-calendar property-surface" aria-label="Выбор дня" hidden>
+      <section id="task-calendar-panel" class="week-calendar task-week-calendar" aria-label="Выбор дня" hidden>
         <div id="task-calendar-body" class="task-calendar-body">
           <div id="task-calendar-weekdays" class="calendar-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
           <div id="task-week-days" class="week-days"></div>
@@ -77,7 +78,7 @@
             </div>
           </div>
           <label class="settings-toggle-row task-filter-private"><span class="menu-option-label"><span data-icon="lock-keyhole"></span>Личные записи</span><input id="open-private-entries" type="checkbox" role="switch"><i aria-hidden="true"></i></label>
-          <p id="task-filter-summary" class="task-filter-summary"></p>
+          <p id="task-filter-summary" class="task-filter-summary" role="status"></p>
         </div>
         <section id="task-tag-manager" aria-labelledby="task-tag-manager-heading" hidden>
           <header><button id="task-tag-manager-back" class="task-property-option menu-option" type="button"><span data-icon="arrow-left"></span><span>Назад</span></button><strong id="task-tag-manager-heading">Управление тегами</strong></header>
@@ -101,6 +102,8 @@
       </section>
       <section id="task-list" class="task-list" aria-live="polite"></section>
       <section id="running-list" class="running-list" aria-label="Недельный список задач" hidden></section>
+      <div class="quick-add-bar">
+        <button id="task-filter-button" class="task-filter-button" type="button" aria-label="Фильтры" aria-expanded="false" aria-haspopup="dialog" aria-controls="task-filter-panel" popovertarget="task-filter-panel"><span data-icon="sliders-horizontal"></span><span id="task-filter-count" aria-hidden="true" hidden></span></button>
       <form id="quick-add" class="quick-add ui-card">
         <div id="active-timer-indicator" class="active-timer-indicator" role="group" aria-label="Текущий таймер" hidden>
           <button id="active-timer-open" class="active-timer-open" type="button"><span id="active-timer-name" class="active-timer-name"></span><span id="active-timer-separator" aria-hidden="true">·</span><time id="active-timer-clock" class="active-timer-clock" aria-live="off"></time></button>
@@ -132,6 +135,7 @@
           </section>
         </div><button id="task-draft-discard" class="task-icon-button task-draft-discard" type="button" aria-label="Отменить черновик" title="Отменить черновик" hidden><span data-icon="x"></span></button><button class="ui-button ui-button--primary" aria-label="Добавить задачу"><span class="quick-add-plus" data-icon="plus"></span><span class="quick-add-send" data-icon="arrow-up-right"></span></button>
       </form>
+      </div>
     </section>
     <section id="habit-detail-page" class="app-page record-page" hidden>
       <div id="habit-detail-light" class="page-glow habit-detail-light" aria-hidden="true"></div>
@@ -203,6 +207,11 @@
         </div>
       </header>
       <div id="settings-panel-app" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-app">
+        <section class="settings-section">
+          <h2>Оформление</h2>
+          <label class="settings-choice-row" for="app-theme"><span>Тема</span><select id="app-theme" class="ui-input"><option value="system">Системная</option><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label>
+          <label class="settings-choice-row" for="app-language"><span>Язык</span><select id="app-language" class="ui-input"><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option></select></label>
+        </section>
         <section class="settings-section app-behavior-settings">
           <h2>Уведомления</h2>
           <label class="settings-toggle-row"><span><strong>Оповещения</strong><small>Системные уведомления о задачах</small></span><input id="notifications-setting" type="checkbox" role="switch"><i></i></label>
@@ -237,14 +246,19 @@
       </div>
       <div id="settings-panel-sync" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-sync" hidden>
         <section class="settings-section sync-devices-section">
-          <header><div><h2>Устройства</h2><p>Задачи и привычки обмениваются в обе стороны по локальной сети.</p></div><button id="sync-now" class="ui-button ui-button--primary" type="button" hidden>Синхронизировать</button></header>
+          <header><div><h2 id="sync-devices-heading" tabindex="-1">Устройства</h2><p>Задачи и привычки обмениваются в обе стороны по локальной сети.</p></div><button id="sync-now" class="ui-button ui-button--primary" type="button" hidden>Синхронизировать</button></header>
           <div id="sync-device-list" class="sync-device-list"></div>
           <p id="sync-transfer-status" class="update-status" role="status"></p>
         </section>
         <section class="settings-section sync-pair-section">
           <h2>Подключить устройство</h2>
-          <p>Откройте этот раздел на компьютере и телефоне в одной Wi-Fi-сети. При подключении сверьте код подтверждения на обоих устройствах.</p>
+          <p>Подключите компьютер и телефон к одной сети Wi-Fi.</p>
           <div id="sync-host">
+            <ol class="sync-pair-steps">
+              <li>Откройте QR-код на компьютере.</li>
+              <li>В Lets Todo на телефоне выберите «Сканировать QR».</li>
+              <li>Сверьте код на обоих устройствах и подтвердите подключение.</li>
+            </ol>
             <div class="settings-actions"><button id="sync-create-offer" class="ui-button ui-button--secondary" type="button">Показать QR и код</button></div>
             <div id="sync-offer" class="sync-offer" hidden>
               <div class="sync-qr-wrap"><img id="sync-qr" alt="QR-код для подключения устройства"></div>
@@ -252,6 +266,11 @@
             </div>
           </div>
           <div id="sync-client" hidden>
+            <ol class="sync-pair-steps">
+              <li>Откройте «Настройки → Синхронизация» на компьютере и покажите QR.</li>
+              <li>Отсканируйте QR-код этим телефоном.</li>
+              <li>Сверьте код на обоих устройствах и подтвердите подключение.</li>
+            </ol>
             <div class="settings-actions"><button id="sync-scan" class="ui-button ui-button--secondary" type="button">Сканировать QR</button></div>
             <details id="sync-code-options" class="settings-disclosure">
               <summary>Ввести код с компьютера</summary>
@@ -262,7 +281,12 @@
               </form>
             </details>
           </div>
+          <div id="sync-pair-feedback" class="sync-pair-feedback" hidden>
+            <p id="sync-pair-message" class="update-status is-error" role="status"></p>
+            <button id="sync-pair-retry" class="ui-button ui-button--secondary" type="button"></button>
+          </div>
           <p id="sync-service-status" class="update-status" role="status"></p>
+          <button id="sync-retry" class="ui-button ui-button--secondary" type="button" hidden>Повторить проверку</button>
         </section>
         <section class="settings-section">
           <h2>Уведомления об обмене</h2>
@@ -288,7 +312,15 @@
       </div>
     </section>
     <section id="profile-page" class="app-page" hidden>
-      <header class="page-header page-header--back"><div><div class="profile-heading"><span id="profile-avatar" class="profile-avatar">🙂</span><div><p class="eyebrow">ПРОФИЛЬ</p><h1 id="profile-heading" aria-labelledby="profile-name"><button id="edit-profile" class="profile-name-button" type="button" aria-haspopup="dialog" aria-labelledby="profile-name profile-edit-label" title="Изменить профиль"><span id="profile-name">Мой профиль</span><span data-icon="pencil"></span><span id="profile-edit-label" class="visually-hidden">Изменить профиль</span></button></h1><p class="muted">Личный обзор рабочего ритма</p></div></div></div></header>
+      <header class="page-header page-header--back">
+        <div>
+          <p class="eyebrow">ПРОФИЛЬ</p>
+          <h1 id="profile-heading" aria-labelledby="profile-name">
+            <button id="edit-profile" class="profile-name-button" type="button" aria-haspopup="dialog" aria-labelledby="profile-name profile-edit-label" title="Изменить профиль"><span id="profile-avatar" class="profile-avatar" aria-hidden="true">🙂</span><span id="profile-name">Мой профиль</span><span data-icon="pencil"></span><span id="profile-edit-label" class="visually-hidden">Изменить профиль</span></button>
+          </h1>
+          <p class="muted">Личный обзор рабочего ритма</p>
+        </div>
+      </header>
       <div class="profile-activity"><div><span id="profile-completed-count" class="profile-metric">0</span><span>выполненных задач за месяц</span></div><div><span id="profile-habit-goals" class="profile-metric">0</span><span>достигнутых дневных целей за месяц</span></div></div>
       <nav class="profile-links"><button id="open-archive" type="button" data-page="archive"><span>Архив <span id="archive-count" class="profile-archive-count">0</span></span><span data-icon="chevron-right"></span></button><button id="open-statistics" type="button"><span>Статистика</span><span data-icon="chevron-right"></span></button><button id="open-settings" type="button"><span>Настройки</span><span data-icon="chevron-right"></span></button><button id="open-sync-settings" type="button"><span>Синхронизация</span><span data-icon="chevron-right"></span></button></nav>
     </section>
@@ -369,6 +401,7 @@
             <h3 id="task-subtasks-heading">Подзадачи</h3>
             <span id="task-detail-progress" class="subtask-summary" role="status" hidden><span class="visually-hidden"></span><strong aria-hidden="true"></strong></span>
           </header>
+          <p id="task-detail-complete-hint" aria-live="polite" hidden>Сначала выполните все подзадачи</p>
           <div id="subtask-list" class="subtask-list"></div>
           <form id="subtask-add-form" class="subtask-add-form">
             <label class="subtask-add-row"><textarea id="subtask-title" name="title" maxlength="240" aria-label="Добавить подзадачу" placeholder="Добавить подзадачу…" rows="1"></textarea></label>
@@ -377,7 +410,6 @@
       </div>
       <footer id="task-detail-footer" class="task-detail-footer">
         <button id="task-detail-complete" class="ui-button ui-button--primary" type="button"><span id="task-detail-complete-icon" data-icon="check" hidden></span><span id="task-detail-complete-label">Выполнить задачу</span></button>
-        <span id="task-detail-complete-hint" aria-live="polite" hidden>Сначала выполните все подзадачи</span>
       </footer>
     </article>
   </section>
@@ -394,11 +426,16 @@
   <dialog id="pair-request-dialog" class="due-dialog pair-request-dialog">
     <div class="due-dialog-card"><header><div><p class="eyebrow">НОВОЕ УСТРОЙСТВО</p><h2>Подтвердите подключение</h2></div></header><p>Устройство <strong id="pair-device-name"></strong> запрашивает доступ к локальной синхронизации.</p><div class="pair-verification"><span>Сверьте код на телефоне</span><strong id="pair-verification-code">—</strong></div><footer><button id="pair-reject" class="ui-button ui-button--secondary" type="button">Отклонить</button><button id="pair-accept" class="ui-button ui-button--primary" type="button">Коды совпадают</button></footer></div>
   </dialog>
-  <dialog id="update-dialog" class="due-dialog update-dialog">
-    <div class="due-dialog-card"><header><div><p class="eyebrow">ДОСТУПНО ОБНОВЛЕНИЕ</p><h2 id="update-dialog-title">Новая версия</h2></div><button id="update-dialog-close" class="dialog-close" type="button" aria-label="Закрыть"><span data-icon="x"></span></button></header><p id="update-dialog-summary">Посмотрите, что изменится в новой версии.</p><pre id="update-release-notes" class="update-release-notes"></pre><footer><button id="update-later" class="ui-button ui-button--secondary" type="button">Позже</button><button id="update-primary-action" class="ui-button ui-button--primary" type="button">Скачать обновление</button></footer></div>
+  <aside id="update-notice" class="update-notice" aria-label="Обновление приложения" hidden>
+    <span data-icon="arrow-up-right"></span><span id="update-notice-title" role="status"></span>
+    <button id="open-update-details" class="ui-button ui-button--secondary" type="button">Подробнее</button>
+    <button id="dismiss-update-notice" class="task-icon-button" type="button" aria-label="Скрыть уведомление"><span data-icon="x"></span></button>
+  </aside>
+  <dialog id="update-dialog" class="due-dialog update-dialog" aria-labelledby="update-dialog-title">
+    <div class="due-dialog-card"><header><h2 id="update-dialog-title">Новая версия</h2><button id="update-dialog-close" class="dialog-close" type="button" aria-label="Закрыть"><span data-icon="x"></span></button></header><p id="update-dialog-summary">Что нового</p><pre id="update-release-notes" class="update-release-notes"></pre><p id="update-dialog-status" class="update-status" role="status" hidden></p><footer><button id="update-later" class="ui-button ui-button--secondary" type="button">Позже</button><button id="update-primary-action" class="ui-button ui-button--primary" type="button">Скачать обновление</button></footer></div>
   </dialog>
   <p id="edit-notice" class="edit-notice" role="status" hidden></p>
   <p id="sync-notice" class="edit-notice" role="status" hidden></p>
-  <script src="vendor/lucide/icons.js"></script><script src="icons.js"></script><script src="haptics.js"></script><script src="completion-effects.js"></script><script src="undo.js"></script><script src="device-sync.js"></script><script src="task-language.js"></script><script src="task-composer.js"></script><script src="task-property-popover.js"></script><script src="subtasks.js"></script><script src="habit-schedule.js"></script><script src="statistics.js"></script><script src="app.js"></script><script src="habits.js"></script><script src="settings.js"></script><script src="android-tasks.js"></script>
+  <script src="ui-en.js"></script><script src="vendor/lucide/icons.js"></script><script src="icons.js"></script><script src="haptics.js"></script><script src="completion-effects.js"></script><script src="undo.js"></script><script src="device-sync.js"></script><script src="task-language.js"></script><script src="task-composer.js"></script><script src="task-property-popover.js"></script><script src="subtasks.js"></script><script src="habit-schedule.js"></script><script src="statistics.js"></script><script src="app.js"></script><script src="habits.js"></script><script src="settings.js"></script><script src="android-tasks.js"></script>
 </body>
 </html>

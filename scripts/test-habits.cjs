@@ -170,6 +170,12 @@ app.whenReady().then(async () => {
       const open = part => $( '[data-edit-habit-part="' + part + '"]').click();
       const popover = $('#habit-property-popover');
       const row = entry('Вода');
+      const rowButton = $('[data-entry-id="' + row.id + '"] [data-open-entry]');
+      rowButton.focus();
+      rowButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }));
+      const context = $('#task-property-popover');
+      assert(context.matches(':popover-open') && context.textContent.includes('Пропустить сегодня') && context.textContent.includes('Пауза'), 'Keyboard opens habit actions from the list');
+      assert(window.letsTodoNavigation.back() && document.activeElement === rowButton, 'Closing a habit context menu restores focus');
       $('[data-entry-id="' + row.id + '"] [data-open-entry]').click();
       open('icon');
       assert(popover.matches(':popover-open') && !$('#habit-editor-modal').classList.contains('is-open'), 'Icon opens the contextual palette');
@@ -187,7 +193,9 @@ app.whenReady().then(async () => {
       schedule.elements.target.value = '3';
       schedule.requestSubmit();
       assert(entry('Вода').scheduleHistory.at(-1).target === 3, 'Schedule chip saves the weekly target');
-      assert($('#habit-detail-kind').matches('span') && !$('#habit-detail-kind').hasAttribute('data-edit-habit-part'), 'Saved types are read-only');
+      assert($('#habit-detail-kind').matches('button[data-entry-type-info]') && !$('#habit-detail-kind').hasAttribute('data-edit-habit-part'), 'Saved types are informational');
+      $('#habit-detail-kind').click();
+      assert($('#edit-notice').textContent.includes('Тип записи закреплён'), 'Pressing the saved type explains why it cannot be edited');
       $('#habit-detail-page .record-back').click();
       const emptyEvent = JSON.parse(localStorage.getItem('lets-todo.events.v1')).find(item => item.name === 'Событие');
       $('[data-entry-id="' + emptyEvent.id + '"] [data-open-entry]').click();

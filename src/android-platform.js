@@ -1,4 +1,5 @@
 (() => {
+  const t = window.letsTodoUi.t;
   if (window.Capacitor?.getPlatform?.() !== 'android') return;
   document.documentElement.classList.add('platform-android');
   const native = window.Capacitor.Plugins.DeviceSync;
@@ -8,6 +9,9 @@
     authenticate: (scope, enabled) => privacy.authenticateDevice(enabled === undefined ? { scope } : { scope, enabled }),
   };
   const companion = window.Capacitor.Plugins.TaskCompanion;
+  const setSystemBars = () => window.Capacitor.Plugins.SystemBars?.setStyle({ style: document.documentElement.dataset.theme === 'light' ? 'LIGHT' : 'DARK' })?.catch(() => {});
+  window.addEventListener('lets-todo:theme-changed', setSystemBars);
+  setSystemBars();
   const updater = window.Capacitor.Plugins.AppUpdater;
   const dataExport = window.Capacitor.Plugins.DataExport;
   window.letsTodo = {
@@ -69,11 +73,11 @@
         screen.hidden = false;
         const result = await deviceProtection.authenticate('app');
         if (result.ok) unlock();
-        else message.textContent = result.message || 'Подтвердите вход, чтобы открыть Lets Todo.';
+        else message.textContent = result.message || t('Подтвердите вход, чтобы открыть Lets Todo.');
       } catch (error) {
         if (error.code === 'UNIMPLEMENTED') { unlock(); return; }
         screen.hidden = false;
-        message.textContent = 'Не удалось проверить вход. Попробуйте ещё раз.';
+        message.textContent = t('Не удалось проверить вход. Попробуйте ещё раз.');
       } finally {
         busy = false;
         button.disabled = false;

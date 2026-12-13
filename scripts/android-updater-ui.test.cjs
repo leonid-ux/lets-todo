@@ -15,7 +15,7 @@ window.updateCalls={check:0,download:0,install:0};
 const info={version:'0.2.1',releaseNotes:'Update test'};
 window.Capacitor={getPlatform:()=> 'android',Plugins:{AppUpdater:{
 getAppInfo:async()=>({version:'0.2.0',versionCode:2001,platform:'android',isPackaged:true}),
-getState:async()=>({status:'up-to-date'}),
+getState:async()=>({status:'idle'}),
 addListener:(_name,fn)=>{window.nativeUpdateState=fn;},
 check:async()=>{updateCalls.check++;return {status:'available',info};},
 download:async()=>{updateCalls.download++;nativeUpdateState({status:'downloading',progress:50,info});return {status:'downloaded',info};},
@@ -31,12 +31,17 @@ app.whenReady().then(async () => {
     const result = await win.webContents.executeJavaScript(`(async()=>{
       const $=id=>document.getElementById(id), assert=(v,m)=>{if(!v)throw Error(m);};
       const tick=()=>new Promise(r=>setTimeout(r,60));
+      for(let attempts=0;updateCalls.check===0 && attempts<30;attempts++)await tick();
       assert(window.letsTodo.updater && updateCalls.check===1,'Automatic Android check');
+      assert(!$('update-dialog').open && !$('update-notice').hidden,'Update notice is shown without opening a dialog');
+      $('open-update-details').click();
       assert($('update-dialog').open && $('update-release-notes').textContent==='Update test','Available update dialog');
       $('update-primary-action').click(); await tick();
       assert(updateCalls.download===1 && $('update-primary-action').textContent==='Установить обновление','Downloaded APK installation action');
       $('update-primary-action').click(); await tick();
-      assert(updateCalls.install===1 && !$('update-primary-action').disabled,'Permission request is retryable');
+      assert(updateCalls.install===1 && $('update-primary-action').disabled,'Pending Android permission request');
+      nativeUpdateState({status:'downloaded',info:{version:'0.2.1'}}); await tick();
+      assert(!$('update-primary-action').disabled,'Permission screen return allows retry');
       $('update-primary-action').click(); await tick();
       assert(updateCalls.install===2 && $('update-primary-action').disabled,'System installation in progress');
       nativeUpdateState({status:'downloaded',info:{version:'0.2.1'}}); await tick();

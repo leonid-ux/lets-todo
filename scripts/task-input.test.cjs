@@ -10,6 +10,18 @@ test('date, time and consumed ranges agree with the saved title', () => {
   assert.equal(result.dueTime, '18:30');
   assert.deepEqual(result.tokens.map(token => token.raw), ['завтра', 'в 18:30']);
 });
+test('English dates, 12-hour times, recurrence and priorities preserve the user text', () => {
+  const task = read('Send report tomorrow at 3:30 pm #work important');
+  assert.deepEqual([task.title, task.dueDate, task.dueTime, task.priority, task.tags],
+    ['Send report', '2026-12-01', '15:30', 'important', ['work']]);
+  assert.deepEqual(task.tokens.map(token => token.raw), ['tomorrow', 'at 3:30 pm', '#work', 'important']);
+
+  const weekly = read('Back up every Monday at 12 am');
+  assert.equal(weekly.title, 'Back up');
+  assert.equal(weekly.dueTime, '00:00');
+  assert.deepEqual(weekly.recurrence.weekdays, [1]);
+  assert.equal(read('Read "tomorrow"').tokens.length, 0);
+});
 test('words, years, invalid times and invalid dates remain literal', () => {
   for (const raw of ['Послезавтрашний план', 'Важноcть', 'Отчёт в 2026 году', 'Начало в 25:00', 'Событие 31 февраля', 'Событие 2026-02-29']) {
     const result = read(raw);

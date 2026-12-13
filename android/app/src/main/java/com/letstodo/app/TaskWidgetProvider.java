@@ -26,7 +26,12 @@ public class TaskWidgetProvider extends AppWidgetProvider {
         List<JSONObject> tasks = TaskPlan.visible(TaskStore.tasks(context), TaskStore.pendingIds(context), TaskPlan.today(), false);
         for (int id : ids) {
             RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.task_widget);
-            view.setTextViewText(R.id.widget_date, new SimpleDateFormat("EEEE, d MMMM", new Locale("ru")).format(new Date()));
+            String dateLabel = new SimpleDateFormat("EEEE, d MMMM", new Locale("ru")).format(new Date());
+            char[] label = dateLabel.toCharArray();
+            label[0] = Character.toUpperCase(label[0]);
+            int monthStart = dateLabel.lastIndexOf(' ') + 1;
+            label[monthStart] = Character.toUpperCase(label[monthStart]);
+            view.setTextViewText(R.id.widget_date, new String(label));
             view.setOnClickPendingIntent(R.id.widget_title, open(context, "TASKS")); view.setOnClickPendingIntent(R.id.widget_add, open(context, "ADD")); view.setOnClickPendingIntent(R.id.widget_more, open(context, "TASKS"));
             int height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 250);
             int limit = Math.max(1, Math.min(12, (height - 110) / 48));

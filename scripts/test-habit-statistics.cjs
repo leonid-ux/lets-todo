@@ -69,15 +69,16 @@ app.whenReady().then(async () => {
       assert($('.habit-detail-progress').textContent === '3/4', 'Numeric completion counter in header');
       assert(!$('#habit-statistics-overview').textContent.includes('4 в день'), 'Statistics do not duplicate the header goal');
       assert($('.habit-created-at').textContent.includes('Дата создания') && !$('.habit-created-at').textContent.includes('Не указана'), 'Creation date shown');
-      assert(total() === 20, 'All-time total ignores invalid dates and negative counts');
-      assert($('#habit-stats-active-days').textContent === '7', 'Active days');
-      assert($('#habit-stats-goal-days').textContent === '3', 'Goal days distinguish partial progress');
+      assert(total() === 10 && $('#habit-stats-active-days').textContent === '4' && $('#habit-stats-goal-days').textContent === '1', 'Default summary uses the same 30 days as the chart');
+      assert($('.habit-regularity-summary').textContent.includes('1 из 29 плановых целей'), 'Regularity counts completed days and excludes the open day');
+      assert(document.querySelectorAll('[data-recent-date]').length === 30 && !$('.habit-activity-history').open, 'Recent days are shown and year history starts collapsed');
       assert(bars().length === 30 && chartTotal() === 10, '30-day chart includes zeros and exact boundary');
       click('[data-habit-period="week"]');
       assert(bars().length === 7 && chartTotal() === 9, '7-day boundary');
       assert(document.activeElement.dataset.habitPeriod === 'week', 'Period switch retains keyboard focus');
-      assert(total() === 20, 'Period switch preserves lifetime total');
+      assert(total() === 9, 'Changing the period also changes the summary');
       click('[data-habit-period="all"]');
+      assert(total() === 20 && $('#habit-stats-active-days').textContent === '7' && $('#habit-stats-goal-days').textContent === '3', 'All-time summary ignores invalid dates and negative counts');
       assert(bars().length <= 30 && chartTotal() === 20, 'Long history aggregates without losing counts');
       assert($('#habit-statistics').textContent.includes('сумма за'), 'Aggregation explained');
       click('#habit-detail-plus');
@@ -87,7 +88,7 @@ app.whenReady().then(async () => {
       click('[data-habit-period="month"]');
       window.dispatchEvent(new CustomEvent('lets-todo:task-date-changed', { detail: bars()[0].dataset.chartStart }));
       click('#habit-detail-plus');
-      assert(total() === 21 && chartTotal() === 11, 'Historical completion updates corresponding chart day');
+      assert(total() === 11 && chartTotal() === 11, 'Historical completion updates corresponding chart day');
       click('#habit-detail-minus');
       window.dispatchEvent(new CustomEvent('lets-todo:task-date-changed', { detail: bars().at(-1).dataset.chartEnd }));
       click('#habit-detail-page .back-link');
@@ -130,9 +131,10 @@ app.whenReady().then(async () => {
       const open = id => { if (!$('#habit-detail-page').hidden) click('#habit-detail-page .back-link'); click('[data-entry-id="' + id + '"] [data-open-entry]'); };
       const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
       open('event');
+      click('[data-habit-period="all"]');
       assert(total() === '21' && $('#event-stats-max-day').textContent === '11' && $('#habit-stats-active-days').textContent === '4', 'Event totals are uncapped and isolated');
       click('[data-habit-period="month"]');
-      assert(chartTotal() === 10 && bars().length === 30, 'Event 30-day boundary');
+      assert(total() === '10' && chartTotal() === 10 && bars().length === 30, 'Event 30-day boundary');
       click('[data-habit-period="week"]'); assert(chartTotal() === 8, 'Event 7-day boundary');
       click('[data-habit-period="all"]'); assert(chartTotal() === 21, 'Event all-time history');
       click('#habit-detail-plus'); assert(total() === '22' && chartTotal() === 22, 'Header increments event and chart');
@@ -141,10 +143,11 @@ app.whenReady().then(async () => {
       assert($('#habit-editor-modal .habit-type-badge').textContent === 'Событие' && $('#habit-goal').disabled, 'Event editing keeps its type and hides goal');
       click('[data-editor-close]');
       open('timer');
+      click('[data-habit-period="all"]');
       assert(total() === '02:20:00' && $('#timer-stats-sessions').textContent === '4' && $('#habit-stats-active-days').textContent === '4', 'Timer totals, valid sessions and active days');
       click('[data-timer-view="period"]');
       click('[data-habit-period="month"]');
-      assert(chartTotal() === 120 * 60000, 'Timer 30-day boundary');
+      assert(total() === '02:00:00' && chartTotal() === 120 * 60000 && $('#timer-stats-sessions').textContent === '3', 'Timer 30-day boundary includes each session once');
       assert(bars().filter(bar => Number(bar.dataset.chartCount) > 0).length === 3, 'Cross-midnight session split into both days');
       assert(bars().some(bar => Number(bar.dataset.chartCount) === 75 * 60000), 'Same-day sessions accumulate');
       click('[data-habit-period="week"]'); assert(chartTotal() === 120 * 60000, 'Timer 7-day boundary');
@@ -160,7 +163,7 @@ app.whenReady().then(async () => {
       assert(document.activeElement.dataset.chartStart === firstDay, 'Live timer preserves chart keyboard focus');
       assert(chartTotal() > 120 * 60000 && total() !== '02:20:00', 'Active time and chart update live');
       click('#habit-detail-timer-toggle');
-      assert(!timerButton.classList.contains('is-running') && $('#timer-stats-sessions').textContent === '5', 'Stop retains session statistics');
+      assert(!timerButton.classList.contains('is-running') && $('#timer-stats-sessions').textContent === '4', 'Stop retains the session in the selected period');
       const stoppedTotal = total(); await wait(400); assert(total() === stoppedTotal, 'Stopped time remains stable');
       click('#habit-detail-menu-toggle'); click('#edit-habit-entry'); assert($('#habit-goal').disabled && $('#habit-editor-modal .habit-type-badge').textContent === 'Таймер', 'Timer editing keeps its type'); click('[data-editor-close]');
       for (const id of ['empty-event', 'empty-timer']) {

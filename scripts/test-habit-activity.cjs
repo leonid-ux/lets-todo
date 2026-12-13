@@ -71,6 +71,8 @@ app.whenReady().then(async () => {
       const openingRenders = renders.takeRecords().length;
       renders.disconnect();
       assert(openingRenders === 1, 'The activity calendar renders once when opening a habit');
+      assert(!$('.habit-activity-history').open, 'Year history starts collapsed');
+      $('.habit-activity-history').open = true;
       assert(!!$('.habit-activity') && $('#habit-activity-year').textContent === String(today.getFullYear()), 'Calendar opens in selected year');
       assert(!$('#timer-week'), 'Weekly time schedule only appears for timers');
       assert(cell(todayKey).dataset.level === '3' && cell(todayKey).getAttribute('aria-current') === 'date', 'Today intensity and marker');
@@ -86,7 +88,7 @@ app.whenReady().then(async () => {
       assert(cell('2024-01-03').getAttribute('aria-label').includes('2 из 4 · 50%'), 'Accessible exact count and completion percentage');
       assert(document.querySelectorAll('[data-activity-date][tabindex="0"]').length===1, 'One tab stop for calendar days');
       cell('2024-01-03').click();
-      assert($('#habit-detail-date-label').textContent.includes('3 января'), 'Day selection updates detail date');
+      assert($('#habit-detail-date-label').textContent.includes('3 Января'), 'Day selection updates detail date');
       assert($('#habit-activity-selection').textContent.includes('2 из 4'), 'Selected day readout');
       $('#habit-detail-plus').click();
       assert(cell('2024-01-03').dataset.level==='3' && $('#habit-activity-selection').textContent.includes('75%'), 'Historical completion updates brightness and percentage');
@@ -118,6 +120,7 @@ app.whenReady().then(async () => {
       }
       assert(!$('[data-entry-id="private"]'), 'Private habits stay hidden');
       $('[data-entry-id="water"] [data-open-entry]').click();
+      $('.habit-activity-history').open = true;
       return 'PASS: year navigation, months, leap years, intensity, exact values, historical edits, undo, keyboard navigation, empty and single habits, type and privacy isolation';
     })()`));
     console.log(await run(`(async () => {
@@ -184,13 +187,14 @@ app.whenReady().then(async () => {
       assert($('#timer-session-table tbody').textContent.includes('00:05:00') && !$('.timer-week-block'), 'Manual time appears in the session table without drawing an interval');
       $('#habit-detail-page .back-link').click();
       $('[data-entry-id="timer"] [data-open-entry]').click();
+      $('.habit-activity-history').open = true;
       assert($('.habit-activity').dataset.activityType==='timer' && $('#habit-activity-heading').textContent==='Карта времени','Timer has time heatmap');
       const calendarView = $('#timer-week');
       const periodView = $('#timer-period');
       assert(!calendarView.hidden && periodView.hidden && !calendarView.textContent.includes('За неделю'), 'The weekly view has no separate total badge');
       $('[data-timer-view="period"]').click();
       assert(calendarView.hidden && !periodView.hidden && periodView.querySelector('.habit-chart') && !$('#habit-statistics .habit-chart'), 'Period chart is a view inside the schedule above statistics');
-      periodView.querySelector('[data-habit-period="week"]').click();
+      $('[data-habit-period="week"]').click();
       assert(periodView.querySelectorAll('.habit-chart-column').length === 7, 'Period controls still change the chart');
       $('[data-timer-view="week"]').click();
       assert(!calendarView.hidden && periodView.hidden, 'Switching back restores the weekly view');

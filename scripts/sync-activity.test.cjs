@@ -15,7 +15,7 @@ vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '../src/
     return webcrypto.subtle.digest(...args);
   } } }, TextEncoder, setTimeout, clearTimeout, StorageEvent: Event, CustomEvent: Event,
   localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) },
-  window: { addEventListener() {}, dispatchEvent: event => events.push(event), letsTodo: { showNotification: payload => notices.push(payload), sync: { getState: async () => ({ deviceId: 'local' }), onMessage: fn => { handler = fn; }, respond: (_id, data) => { response = data; } } } },
+  window: { letsTodoUi: { t: (text, ...values) => typeof text === 'string' ? text : String.raw({ raw: text }, ...values) }, addEventListener() {}, dispatchEvent: event => events.push(event), letsTodo: { showNotification: payload => notices.push(payload), sync: { getState: async () => ({ deviceId: 'local' }), onMessage: fn => { handler = fn; }, respond: (_id, data) => { response = data; } } } },
 });
 (async () => {
   await new Promise(resolve => setTimeout(resolve, 1));

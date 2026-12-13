@@ -19,7 +19,7 @@ public class MainActivity extends BridgeActivity {
             @Override public void handleOnBackPressed() {
                 if (getBridge() == null || getBridge().getWebView() == null) return;
                 getBridge().getWebView().evaluateJavascript(
-                    "Boolean(window.letsTodoNavigation && window.letsTodoNavigation.back())",
+                    "Boolean(window.letsTodoNavigation && window.letsTodoNavigation.back({animate:true}))",
                     handled -> { if (!"true".equals(handled)) moveTaskToBack(true); else TaskHaptics.feedback(MainActivity.this, "light"); }
                 );
             }

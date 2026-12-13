@@ -1,12 +1,13 @@
 (() => {
+  const t = window.letsTodoUi.t;
   const icon = window.letsTodoIcons.render;
   const { parse, rebaseIgnored } = window.letsTodoTaskLanguage;
   const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-  const labels = { date: 'Дата', time: 'Время', repeat: 'Повтор', priority: 'Приоритет', tag: 'Тег' };
+  const labels = { date: t('Дата'), time: t('Время'), repeat: t('Повтор'), priority: t('Приоритет'), tag: t('Тег') };
   const menu = document.createElement('section');
   menu.id = 'composer-token-menu';
   menu.className = 'composer-token-menu property-surface'; menu.hidden = true;
-  menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Распознанный текст');
+  menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', t('Распознанный текст'));
   document.body.append(menu);
   let active = null;
   const close = (focus = false) => { menu.hidden = true; if (focus) active?.target.focus(); active = null; };
@@ -17,7 +18,7 @@
   document.addEventListener('scroll', event => { if (!menu.contains(event.target)) close(); }, true);
 
   function attach(target, { fallbackDate = () => null, onChange = () => {} } = {}) {
-    target.setAttribute('aria-description', 'Дата и время подсвечиваются. Нажмите на подсветку или Alt + стрелка вниз, чтобы изменить значение или оставить обычным текстом. Текст в кавычках не распознаётся.');
+    target.setAttribute('aria-description', t('Дата и время подсвечиваются. Нажмите на подсветку или Alt + стрелка вниз, чтобы изменить значение или оставить обычным текстом. Текст в кавычках не распознаётся.'));
     let raw = target.textContent || ''; let ignored = []; let result;
     let composing = false; let history = []; let historyIndex = -1;
     const selection = () => {
@@ -50,7 +51,7 @@
       let html = ''; let cursor = 0;
       ranges.forEach(range => {
         html += escape(raw.slice(cursor, range.start));
-        html += `<span class="composer-highlight composer-highlight--${range.kind}" data-composer-range="${range.start}" title="${range.kind === 'literal' ? 'Обычный текст · нажмите, чтобы распознать' : `${labels[range.kind]} · нажмите, чтобы изменить`}">${escape(raw.slice(range.start, range.end))}</span>`;
+        html += `<span class="composer-highlight composer-highlight--${range.kind}" data-composer-range="${range.start}" title="${range.kind === 'literal' ? t('Обычный текст · нажмите, чтобы распознать') : t`${labels[range.kind]} · нажмите, чтобы изменить`}">${escape(raw.slice(range.start, range.end))}</span>`;
         cursor = range.end;
       });
       html += escape(raw.slice(cursor));
@@ -89,10 +90,10 @@
       close(); active = { target };
       const literal = range.kind === 'literal';
       const editable = ['date', 'time'].includes(range.kind);
-      menu.setAttribute('aria-label', literal ? 'Обычный текст' : labels[range.kind] || 'Распознанный текст');
-      menu.innerHTML = `<p>${escape(raw.slice(range.start, range.end))}</p>
-        ${editable ? `<form><label>${range.kind === 'date' ? 'Изменить дату' : 'Изменить время'}<input aria-label="${range.kind === 'date' ? 'Дата' : 'Время'}" type="${range.kind}" value="${escape(range.value)}" required></label>${range.endTime ? `<label>Окончание<input aria-label="Окончание" type="time" value="${escape(range.endTime)}" required></label>` : ''}<button class="ui-button ui-button--secondary menu-option" type="submit">${icon('check')}<span>Применить</span></button></form>` : ''}
-        <button class="menu-option" type="button" data-token-literal>${icon(literal ? 'rotate-ccw' : 'text')}<span>${literal ? 'Распознать снова' : 'Оставить обычным текстом'}</span></button>
+      menu.setAttribute('aria-label', literal ? t('Обычный текст') : labels[range.kind] || t('Распознанный текст'));
+      menu.innerHTML = t.html`<p>${escape(raw.slice(range.start, range.end))}</p>
+        ${editable ? t.html`<form><label>${range.kind === 'date' ? t('Изменить дату') : t('Изменить время')}<input aria-label="${range.kind === 'date' ? t('Дата') : t('Время')}" type="${range.kind}" value="${escape(range.value)}" required></label>${range.endTime ? t.html`<label>Окончание<input aria-label="Окончание" type="time" value="${escape(range.endTime)}" required></label>` : ''}<button class="ui-button ui-button--secondary menu-option" type="submit">${icon('check')}<span>Применить</span></button></form>` : ''}
+        <button class="menu-option" type="button" data-token-literal>${icon(literal ? 'rotate-ccw' : 'text')}<span>${literal ? t('Распознать снова') : t('Оставить обычным текстом')}</span></button>
         <button class="menu-option" type="button" data-token-edit>${icon('pencil')}<span>Редактировать в тексте</span></button>
         <button class="menu-option" type="button" data-token-delete>${icon('trash-2')}<span>Удалить из текста</span></button>
         <small>В кавычках «…» слова не распознаются.</small>`;
@@ -109,7 +110,7 @@
         close(); target.focus(); render([range.end, range.end]); remember();
       };
       const form = menu.querySelector('form');
-      if (form) form.onsubmit = event => { event.preventDefault(); const inputs = [...form.querySelectorAll('input')]; replace(range, range.kind === 'date' ? inputs[0].value : inputs.length > 1 ? `с ${inputs[0].value} до ${inputs[1].value}` : `в ${inputs[0].value}`); };
+      if (form) form.onsubmit = event => { event.preventDefault(); const inputs = [...form.querySelectorAll('input')]; replace(range, range.kind === 'date' ? inputs[0].value : inputs.length > 1 ? t`с ${inputs[0].value} до ${inputs[1].value}` : t`в ${inputs[0].value}`); };
       (menu.querySelector('input') || menu.querySelector('[data-token-literal]')).focus();
     };
     target.addEventListener('click', event => {
@@ -122,9 +123,11 @@
     return {
       contains: node => Boolean(node && (target.contains(node) || (active?.target === target && menu.contains(node)))),
       read: () => { update(); return { raw, parsed: result }; },
+      snapshot: () => ({ raw, ignored }),
+      restoreDraft: draft => { raw = draft.raw; ignored = draft.ignored; render(null); remember(); },
       refresh: () => render(),
       clear: () => { close(); raw = ''; ignored = []; history = []; historyIndex = -1; render([0, 0]); remember(); },
     };
   }
-  window.letsTodoTaskComposer = { attach };
+  window.letsTodoTaskComposer = { attach, closeMenu: close };
 })();

@@ -156,7 +156,12 @@ public class AppUpdaterPlugin extends Plugin {
         });
     }
     @Override protected void handleOnResume() {
-        if ("installing".equals(status) || ("install-permission".equals(status) && (Build.VERSION.SDK_INT < 26 || getContext().getPackageManager().canRequestPackageInstalls()))) change("downloaded", "Нажмите «Установить», если обновление ещё не установлено.");
+        if ("installing".equals(status)) {
+            change("downloaded", "");
+        } else if ("install-permission".equals(status)) {
+            boolean permitted = Build.VERSION.SDK_INT < 26 || getContext().getPackageManager().canRequestPackageInstalls();
+            change("downloaded", permitted ? "" : "Чтобы установить обновление, разрешите установку из Lets Todo в настройках Android.");
+        }
     }
     @Override protected void handleOnDestroy() { worker.shutdownNow(); }
 }

@@ -67,7 +67,7 @@ app.whenReady().then(async () => {
       const buttonBackground = background('#open-profile');
       next.click();
       calendarAssert(selectedDate() === '2026-12-16' && next.title === 'Следующий день', 'Hidden calendar advances one day');
-      calendarAssert(document.getElementById('task-week-label').textContent === '16 декабря', 'Hidden calendar labels the selected day');
+      calendarAssert(document.getElementById('task-week-label').textContent === '16 Декабря', 'Hidden calendar labels the selected day');
       calendarAssert(!todayButton.hidden, 'Today is visible on other dates');
       await Promise.all(todayButton.getAnimations().map(animation => animation.finished));
       calendarAssert(['.task-view-switcher', '#task-go-today'].every(selector => background(selector) === buttonBackground), 'Inactive date controls share a background');
@@ -99,6 +99,10 @@ app.whenReady().then(async () => {
       const privateIndicator = document.getElementById('task-private-indicator');
       calendarAssert(!privateIndicator.hidden && filterButton.classList.contains('has-private-mode'), 'Private mode is marked by the avatar and filters');
       calendarAssert(document.querySelector('#task-list [data-id="private-task"]'), 'Private mode reveals the private task');
+      if (filterPanel.matches(':popover-open')) {
+        privateIndicator.click();
+        calendarAssert(!filterPanel.matches(':popover-open') && !privateIndicator.hidden, 'First outside click dismisses the filter and keeps private mode');
+      }
       privateIndicator.click();
       calendarAssert(privateIndicator.hidden && !filterButton.classList.contains('has-private-mode'), 'The indicator exits private mode');
       filterButton.click();
@@ -115,6 +119,8 @@ app.whenReady().then(async () => {
       const dateSlider = document.getElementById('task-week-label');
       const panel = document.getElementById('task-calendar-panel');
       dateSlider.click();
+      calendarAssert(!filterPanel.matches(':popover-open') && panel.hidden, 'First click on the date only closes the filters');
+      dateSlider.click();
       await Promise.all(panel.getAnimations().map(animation => animation.finished));
       calendarAssert(!panel.hidden && panel.querySelectorAll('[data-task-date]').length === 7 && dateSlider.getAttribute('aria-expanded') === 'true', 'The date opens the inline week');
       document.getElementById('task-calendar-mode').click();
@@ -122,6 +128,9 @@ app.whenReady().then(async () => {
       next.click();
       panel.querySelector('[data-task-date="2027-01-03"]').click();
       calendarAssert(!panel.hidden && selectedDate() === '2027-01-03' && document.getElementById('current-date-heading').textContent === 'Воскресенье', 'Choosing a day in the next month updates the heading and selected date');
+      calendarAssert(panel.querySelectorAll('[data-task-date][tabindex="0"]').length === 1, 'The calendar has a single date in the Tab order');
+      panel.querySelector('[data-task-date="2027-01-03"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+      calendarAssert(selectedDate() === '2027-01-10' && document.activeElement.dataset.taskDate === '2027-01-10', 'Down arrow moves focus to the next week in month view');
       calendarAssert(window.letsTodoNavigation.back() && panel.inert && document.activeElement === dateSlider, 'System back closes the calendar and restores focus');
       await Promise.all(panel.getAnimations().map(animation => animation.finished));
       todayButton.click();

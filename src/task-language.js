@@ -4,13 +4,13 @@
   const iso = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   const months = 'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ');
   const days = [
-    'воскресенье воскресенья воскресенью воскресеньем',
-    'понедельник понедельника понедельнику понедельником понедельнике',
-    'вторник вторника вторнику вторником вторнике',
-    'среда среды среде среду средой средою',
-    'четверг четверга четвергу четвергом четверге',
-    'пятница пятницы пятнице пятницу пятницей пятницею',
-    'суббота субботы субботе субботу субботой субботою',
+    'воскресенье воскресенья воскресенью воскресеньем sunday',
+    'понедельник понедельника понедельнику понедельником понедельнике monday',
+    'вторник вторника вторнику вторником вторнике tuesday',
+    'среда среды среде среду средой средою wednesday',
+    'четверг четверга четвергу четвергом четверге thursday',
+    'пятница пятницы пятнице пятницу пятницей пятницею friday',
+    'суббота субботы субботе субботу субботой субботою saturday',
   ];
   const dayMap = Object.fromEntries(days.flatMap((words, day) => words.split(' ').map(word => [word, day])));
   const weekday = Object.keys(dayMap).sort((a, b) => b.length - a.length).join('|');
@@ -40,28 +40,28 @@
     const base = new Date(now); base.setHours(12, 0, 0, 0);
     const scheduleBase = fallbackDate ? new Date(`${fallbackDate}T12:00:00`) : new Date(base);
     let recurrence = null;
-    const repeat = take(bound(`каждый будний день|по будням|каждый день|ежедневно|каждую неделю|еженедельно|каждый месяц|ежемесячно|каждые?\\s+[1-9]\\d*\\s+(?:дня|дней|недели|недель)|кажд(?:ый|ую)\\s+(?:${weekday})(?:\\s*(?:и|,)\\s*(?:${weekday}))*`), 'repeat');
+    const repeat = take(bound(`каждый будний день|по будням|каждый день|ежедневно|каждую неделю|еженедельно|каждый месяц|ежемесячно|каждые?\\s+[1-9]\\d*\\s+(?:дня|дней|недели|недель)|кажд(?:ый|ую)\\s+(?:${weekday})(?:\\s*(?:и|,)\\s*(?:${weekday}))*|every (?:weekday|day|week|month)|every [1-9]\\d* (?:days?|weeks?)|every (?:${weekday})(?:\\s*(?:and|,)\\s*(?:${weekday}))*|daily|weekly|monthly`), 'repeat');
     if (repeat) {
       const text = repeat.raw.toLocaleLowerCase('ru-RU');
-      const interval = text.match(/каждые?\s+(\d+)\s+(дня|дней|недели|недель)/u);
-      if (/будн/u.test(text)) recurrence = { type: 'weekly', weekdays: [1, 2, 3, 4, 5] };
-      else if (interval) recurrence = { type: /недел/u.test(interval[2]) ? 'intervalWeeks' : 'intervalDays', interval: Number(interval[1]) };
-      else if (/каждый день|ежедневно/u.test(text)) recurrence = { type: 'daily' };
-      else if (/месяц|ежемесячно/u.test(text)) recurrence = { type: 'monthly', day: scheduleBase.getDate() };
+      const interval = text.match(/(?:каждые?|every)\s+(\d+)\s+(дня|дней|недели|недель|days?|weeks?)/u);
+      if (/будн|weekday/u.test(text)) recurrence = { type: 'weekly', weekdays: [1, 2, 3, 4, 5] };
+      else if (interval) recurrence = { type: /недел|week/u.test(interval[2]) ? 'intervalWeeks' : 'intervalDays', interval: Number(interval[1]) };
+      else if (/каждый день|ежедневно|every day|daily/u.test(text)) recurrence = { type: 'daily' };
+      else if (/месяц|ежемесячно|every month|monthly/u.test(text)) recurrence = { type: 'monthly', day: scheduleBase.getDate() };
       else recurrence = { type: 'weekly', weekdays: [...text.matchAll(new RegExp(weekday, 'gu'))].map(match => dayMap[match[0]]) };
       recurrence.label = repeat.raw;
       repeat.value = recurrence;
     }
     let date = null;
-    const dateToken = take(bound(`послезавтра|завтра|сегодня|(?:на\\s+)?(?:следующ|будущ)(?:ей|ую)\\s+недел[ею]|через\\s+неделю|(?:(?:в|к|до|на)\\s+)?(?:(?:следующ|будущ)(?:ий|ая|ую|ей|ем)\\s+)?(?:${weekday})|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\.\\d{1,2}(?:\\.\\d{4})?|\\d{1,2}\\s+(?:${months.join('|')})`), 'date');
+    const dateToken = take(bound(`послезавтра|завтра|сегодня|(?:на\\s+)?(?:следующ|будущ)(?:ей|ую)\\s+недел[ею]|через\\s+неделю|day after tomorrow|tomorrow|today|next week|in a week|(?:(?:в|к|до|на|on)\\s+)?(?:(?:(?:следующ|будущ)(?:ий|ая|ую|ей|ем)|next)\\s+)?(?:${weekday})|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\.\\d{1,2}(?:\\.\\d{4})?|\\d{1,2}\\s+(?:${months.join('|')})`), 'date');
     if (dateToken) {
       const text = dateToken.raw.toLocaleLowerCase('ru-RU');
-      const relative = { сегодня: 0, завтра: 1, послезавтра: 2 };
+      const relative = { сегодня: 0, завтра: 1, послезавтра: 2, today: 0, tomorrow: 1, 'day after tomorrow': 2 };
       const day = text.match(new RegExp(weekday, 'u'));
       const numeric = text.match(/^(\d{4})-(\d{2})-(\d{2})$|^(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?$/u);
       if (text in relative) { date = new Date(base); date.setDate(date.getDate() + relative[text]); }
-      else if (/недел/u.test(text)) { date = new Date(base); date.setDate(date.getDate() + (/через/u.test(text) ? 7 : (8 - date.getDay()) % 7 || 7)); }
-      else if (day) { date = new Date(base); let delta = (dayMap[day[0]] - date.getDay() + 7) % 7; if (!delta || /следующ|будущ/u.test(text)) delta += 7; date.setDate(date.getDate() + delta); }
+      else if (/недел|week/u.test(text)) { date = new Date(base); date.setDate(date.getDate() + (/через|in a week/u.test(text) ? 7 : (8 - date.getDay()) % 7 || 7)); }
+      else if (day) { date = new Date(base); let delta = (dayMap[day[0]] - date.getDay() + 7) % 7; if (!delta || /следующ|будущ|next/u.test(text)) delta += 7; date.setDate(date.getDate() + delta); }
       else {
         const named = text.match(/^(\d{1,2})\s+(.+)$/u);
         const year = numeric ? Number(numeric[1] || numeric[6] || base.getFullYear()) : base.getFullYear();
@@ -73,11 +73,14 @@
       if (date) dateToken.value = iso(date);
       else tokens.splice(tokens.indexOf(dateToken), 1);
     }
-    const timeToken = take(bound(`с\\s+${clock}\\s+до\\s+${clock}|(?:в\\s+)?${clock}|в\\s+${hour}(?![:\\d])|утром|дн[её]м|вечером`), 'time');
+    const timeToken = take(bound(`(?:с|from)\\s+${clock}\\s+(?:до|to)\\s+${clock}|(?:at\\s+)?(?:0?[1-9]|1[0-2])(?::[0-5]\\d)?\\s*(?:am|pm)|(?:(?:в|at)\\s+)?${clock}|(?:в|at)\\s+${hour}(?![:\\d])|утром|дн[её]м|вечером|in the morning|in the afternoon|in the evening`), 'time');
     let time = null; let endTime = null;
     if (timeToken) {
-      const values = [...timeToken.raw.matchAll(/\d{1,2}(?::\d{2})?/gu)].map(match => { const [h, m = '00'] = match[0].split(':'); return `${pad(h)}:${m}`; });
-      time = values[0] || (/утром/iu.test(timeToken.raw) ? '09:00' : /дн[её]м/iu.test(timeToken.raw) ? '13:00' : '18:00');
+      const values = [...timeToken.raw.matchAll(/(\d{1,2})(?::(\d{2}))?(?:\s*(am|pm))?/giu)].map(([, hour, minute = '00', marker]) => {
+        const period = marker?.toLowerCase();
+        return `${pad(period ? Number(hour) % 12 + (period === 'pm' ? 12 : 0) : hour)}:${minute}`;
+      });
+      time = values[0] || (/утром|morning/iu.test(timeToken.raw) ? '09:00' : /дн[её]м|afternoon/iu.test(timeToken.raw) ? '13:00' : '18:00');
       endTime = values[1] || null;
       timeToken.value = time;
       timeToken.endTime = endTime;
@@ -90,7 +93,7 @@
       }
       if (recurrence.type === 'monthly') recurrence.day = date.getDate();
     }
-    const priorityToken = take(bound('не\\s+срочно|срочно|важно'), 'priority', match => /не\s+срочно/iu.test(match[0]) ? 'not-urgent' : /срочно/iu.test(match[0]) ? 'urgent' : 'important');
+    const priorityToken = take(bound('не\\s+срочно|срочно|важно|not\\s+urgent|urgent|important'), 'priority', match => /не\s+срочно|not\s+urgent/iu.test(match[0]) ? 'not-urgent' : /срочно|urgent/iu.test(match[0]) ? 'urgent' : 'important');
     tokens.sort((a, b) => a.start - b.start);
     let cursor = 0; let title = '';
     tokens.forEach(token => { title += raw.slice(cursor, token.start); cursor = token.end; });

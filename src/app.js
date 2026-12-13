@@ -1,4 +1,5 @@
 (() => {
+  const t = window.letsTodoUi.t;
   const $ = id => document.getElementById(id);
   const icon = window.letsTodoIcons.render;
   const taskSubtasks = window.letsTodoSubtasks;
@@ -10,7 +11,7 @@
   const pendingTaskStatusChanges = new Set();
   const pendingRecurringCompletions = new Map();
   const expandedCompletedSubtasks = new Set();
-  let profile = (() => { try { const value = JSON.parse(localStorage.getItem(profileKey) || '[]'); return Array.isArray(value) && value[0] ? value[0] : { id: 'profile', name: 'Мой профиль', emoji: '🙂' }; } catch (_) { return { id: 'profile', name: 'Мой профиль', emoji: '🙂' }; } })();
+  let profile = (() => { try { const value = JSON.parse(localStorage.getItem(profileKey) || '[]'); return Array.isArray(value) && value[0] ? value[0] : { id: 'profile', name: t('Мой профиль'), emoji: '🙂' }; } catch (_) { return { id: 'profile', name: t('Мой профиль'), emoji: '🙂' }; } })();
   let openCreatedTask = false;
   let detailTaskId = null;
   let currentPage = 'tasks';
@@ -37,17 +38,17 @@
   let runningCompletionBlocked = false;
   const runningEdits = new Map();
   const runningEditKey = (type, id, subtaskId = '') => JSON.stringify([type, id, subtaskId]);
-  const fullDateFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
-  const taskWeekdayFormat = new Intl.DateTimeFormat('ru-RU', { weekday: 'long' });
-  const taskDateFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
-  const taskMonthFormat = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' });
-  const taskShortMonthFormat = new Intl.DateTimeFormat('ru-RU', { month: 'short' });
-  const taskPlural = new Intl.PluralRules('ru');
-  const taskWord = count => ({ one: 'задача', few: 'задачи', many: 'задач' })[taskPlural.select(count)] || 'задач';
-  const taskShortDateFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' });
-  const narrowTaskCalendar = window.matchMedia('(max-width: 380px)');
-  const upcomingDateFormat = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
-  const upcomingDateWithYearFormat = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const fullDateFormat = window.letsTodoUi.calendarFormat({ day: 'numeric', month: 'long', year: 'numeric' });
+  const taskWeekdayFormat = window.letsTodoUi.calendarFormat({ weekday: 'long' });
+  const taskDateFormat = window.letsTodoUi.calendarFormat({ day: 'numeric', month: 'long' });
+  const taskMonthFormat = window.letsTodoUi.calendarFormat({ month: 'long', year: 'numeric' });
+  const taskShortMonthFormat = window.letsTodoUi.calendarFormat({ month: 'short' });
+  const taskPlural = new Intl.PluralRules(window.letsTodoUi.locale);
+  const taskWord = count => ({ one: t('задача'), few: t('задачи'), many: t('задач') })[taskPlural.select(count)] || t('задач');
+  const taskShortDateFormat = window.letsTodoUi.calendarFormat({ day: 'numeric', month: 'short' });
+  const taskNumericDateFormat = window.letsTodoUi.calendarFormat({ day: 'numeric', month: 'numeric' });
+  const upcomingDateFormat = window.letsTodoUi.calendarFormat({ weekday: 'long', day: 'numeric', month: 'long' });
+  const upcomingDateWithYearFormat = window.letsTodoUi.calendarFormat({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const formatDate = value => fullDateFormat.format(new Date(`${value}T12:00:00`));
   const homePalette = [[0, 49, 61, 132], [6, 178, 103, 58], [12, 57, 123, 80], [18, 139, 86, 108], [24, 49, 61, 132]];
   const weekdayTint = [[10, 9, -9], [-9, 1, 16], [6, -6, 17], [-6, 14, -4], [-8, 8, 10], [14, -9, 1], [16, 5, -12]];
@@ -67,13 +68,15 @@
   }
   setInterval(renderHomeAtmosphere, 60_000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) renderHomeAtmosphere(); });
-  const chromeScrollers = [$('task-detail-modal'), $('habit-detail-page'), document.querySelector('.app-shell')];
+  const chromeScrollers = [$('habit-editor-modal'), $('task-detail-modal'), $('quick-add-modal'), $('workspace-dialog'), $('habit-detail-page'), document.querySelector('.app-shell')];
   function updateChromeScroll() {
-    const [task, habit, home] = chromeScrollers;
-    const active = task.classList.contains('is-open') ? task : habit.hidden ? home : habit;
+    const [editor, task, quickAdd, workspace, habit, home] = chromeScrollers;
+    const active = [editor, task, quickAdd].find(screen => screen.classList.contains('is-open')) || (workspace.open ? workspace : habit.hidden ? home : habit);
     document.body.classList.toggle('has-chrome-scroll', active.scrollTop > 0);
   }
   window.addEventListener('lets-todo:page-shown', updateChromeScroll);
+  window.addEventListener('lets-todo:chrome-changed', updateChromeScroll);
+  for (const id of ['habit-editor-modal', 'quick-add-modal', 'workspace-dialog']) $(id).addEventListener('scroll', updateChromeScroll, { passive: true });
   for (const [scroller, layer] of [
     [document.querySelector('.app-shell'), $('home-light')],
     [$('habit-detail-page'), $('habit-detail-light')],
@@ -155,11 +158,11 @@
   rememberTags();
   const save = () => { rememberTags(); localStorage.setItem(storageKey, JSON.stringify(tasks)); window.dispatchEvent(new CustomEvent('lets-todo:data-changed')); };
   const overdue = task => task.dueDate && task.dueDate < today() && !task.completed;
-  const renderTaskRecurrence = task => task.recurrence ? `<span class="task-repeat" role="img" aria-label="${escape(`Повтор: ${task.recurrence.label || 'Повторяющаяся задача'}`)}" title="${escape(task.recurrence.label || 'Повторяющаяся задача')}">${icon('repeat')}</span>` : '';
+  const renderTaskRecurrence = task => task.recurrence ? `<span class="task-repeat" role="img" aria-label="${escape(t`Повтор: ${task.recurrence.label || t('Повторяющаяся задача')}`)}" title="${escape(task.recurrence.label || t('Повторяющаяся задача'))}">${icon('repeat')}</span>` : '';
   const parseTagText = text => [...new Set(text.split(/[,;\s]+/u).map(tag => tag.replace(/^#+/, '').toLocaleLowerCase('ru-RU')).filter(Boolean))];
   const renderTagChoices = (id, selected = []) => {
     const choices = [...new Map([...tagCatalog().map(tag => tag.name), ...selected].map(tag => [tagId(tag), tag])).values()];
-    $(id).innerHTML = choices.length ? choices.map(tag => `<label class="task-tag-choice"><input type="checkbox" data-pick-tag="${escape(tag)}" ${selected.some(value => value.toLocaleLowerCase('ru-RU') === tag.toLocaleLowerCase('ru-RU')) ? 'checked' : ''}><span class="menu-option-label">${icon('hash')}<span>${escape(tag)}</span></span></label>`).join('') : '<span class="task-tags-empty">Тегов пока нет</span>';
+    $(id).innerHTML = choices.length ? choices.map(tag => `<label class="task-tag-choice"><input type="checkbox" data-pick-tag="${escape(tag)}" ${selected.some(value => value.toLocaleLowerCase('ru-RU') === tag.toLocaleLowerCase('ru-RU')) ? 'checked' : ''}><span class="menu-option-label">${icon('hash')}<span>${escape(tag)}</span></span></label>`).join('') : t.markup('<span class="task-tags-empty">Тегов пока нет</span>');
   };
   const toggleTag = (selected, value, checked) => checked ? [...new Set([...selected, value])] : selected.filter(tag => tag.toLocaleLowerCase('ru-RU') !== value.toLocaleLowerCase('ru-RU'));
   const taskDescription = task => typeof task.description === 'string' ? task.description : '';
@@ -191,7 +194,7 @@
     return listTasks;
   };
   const hasUnfinishedSubtasks = task => (task.subtasks || []).some(subtask => !subtask.completed);
-  const subtaskCompletionHint = 'Сначала выполните все подзадачи';
+  const subtaskCompletionHint = t('Сначала выполните все подзадачи');
   const completeTask = (task, completed, completionDate = null) => {
     if (completed && hasUnfinishedSubtasks(task)) return;
     expandedCompletedSubtasks.delete(task.id);
@@ -249,7 +252,7 @@
     task.inputParsed = true; repaired = true;
   });
   if (repaired) save();
-  const updateTaskProperty = (taskId, field, value, tagIndex) => {
+  const updateTaskProperty = (taskId, field, value) => {
     const task = tasks.find(item => item.id === taskId);
     if (!task) return;
     if (field === 'date') {
@@ -263,21 +266,10 @@
     }
     if (field === 'date' || field === 'time') task.reminderSentFor = null;
     if (field === 'priority') task.priority = value || null;
-    if (field === 'tag') {
-      const tags = [...(task.tags || [])];
-      tags.splice(tagIndex, 1, ...(value ? [value] : []));
-      task.tags = [...new Set(tags)];
-      for (const selected of selectedTaskTags) {
-        if (!tasks.some(item => !item.archiveClearedAt && item.tags?.includes(selected))) selectedTaskTags.delete(selected);
-      }
-    }
     save();
     if (detailTaskId) renderTaskDetail();
   };
-  const taskPropertyPopover = window.letsTodoTaskProperties.create({
-    getTags: () => tagCatalog().map(tag => tag.name),
-    onSave: updateTaskProperty,
-  });
+  const taskPropertyPopover = window.letsTodoTaskProperties.create({ onSave: updateTaskProperty });
   const composer = $('task-title');
   const quickComposer = $('quick-task-title');
   const composerValue = target => [...target.childNodes].map(node => node.nodeType === Node.ELEMENT_NODE && node.dataset.raw ? node.dataset.raw : node.textContent).join('');
@@ -335,16 +327,16 @@
     $('stats-regularity').textContent = habits.percent === null ? '—' : `${habits.percent}%`;
     $('stats-regularity-progress').style.width = `${habits.percent || 0}%`;
     $('stats-events-total').textContent = eventCount(bounds);
-    $('stats-habit-list').innerHTML = habits.rows.length ? habits.rows.map(row => `<div class="habit-stat-row"><div class="habit-stat-heading"><span class="habit-dot" style="--habit-color:${escape(row.color)}"></span><span>${escape(row.name)}</span><strong>${row.percent}%</strong></div><div class="habit-progress"><span style="width:${row.percent}%;--habit-color:${escape(row.color)}"></span></div></div>`).join('') : '<div class="stats-empty">Нет данных о привычках за выбранный период</div>';
+    $('stats-habit-list').innerHTML = habits.rows.length ? habits.rows.map(row => `<div class="habit-stat-row"><div class="habit-stat-heading"><span class="habit-dot" style="--habit-color:${escape(row.color)}"></span><span>${escape(row.name)}</span><strong>${row.percent}%</strong></div><div class="habit-progress"><span style="width:${row.percent}%;--habit-color:${escape(row.color)}"></span></div></div>`).join('') : t.markup('<div class="stats-empty">Нет данных о привычках за выбранный период</div>');
   }
   function renderProfileBadge() {
     const name = typeof profile.name === 'string' ? profile.name.trim() : '';
     const customName = name && name !== 'Мой профиль';
-    $('profile-badge-name').textContent = customName ? name : 'Профиль';
-    $('profile-menu-name').textContent = customName ? name : 'Мой профиль';
+    $('profile-badge-name').textContent = customName ? name : t('Профиль');
+    $('profile-menu-name').textContent = customName ? name : t('Мой профиль');
     $('profile-menu-caption').hidden = !customName;
-    $('open-profile').setAttribute('aria-label', `${customName ? name : 'Профиль'}, меню аккаунта`);
-    $('open-profile').title = customName ? name : 'Мой профиль';
+    $('open-profile').setAttribute('aria-label', t`${customName ? name : t('Профиль')}, меню аккаунта`);
+    $('open-profile').title = customName ? name : t('Мой профиль');
     const emoji = profile.emoji || '🙂';
     paintProfileAvatar($('profile-badge-emoji'), emoji);
     paintProfileAvatar($('profile-menu-emoji'), emoji);
@@ -392,7 +384,7 @@
 
   function renderProfile() {
     const bounds = periodBounds('month');
-    $('profile-name').textContent = profile.name || 'Мой профиль';
+    $('profile-name').textContent = profile.name || t('Мой профиль');
     $('profile-avatar').textContent = profile.emoji || '🙂';
     $('profile-completed-count').textContent = completedTaskCount(tasks, bounds);
     $('profile-habit-goals').textContent = habitStatistics(bounds).reached;
@@ -401,6 +393,24 @@
   const modalPages = ['settings', 'profile', 'statistics', 'archive'];
   let workspaceReturnPage = 'tasks';
   const reduceScreenMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let backScreenTransition;
+  function transitionBack(change, animate = true) {
+    if (!animate || reduceScreenMotion.matches || document.hidden || !document.startViewTransition) {
+      change();
+      return;
+    }
+    if (backScreenTransition) return;
+    const root = document.documentElement;
+    root.classList.add('is-going-back');
+    const transition = document.startViewTransition(change);
+    backScreenTransition = transition;
+    transition.ready.catch(() => {});
+    const finish = () => {
+      backScreenTransition = null;
+      root.classList.remove('is-going-back');
+    };
+    transition.finished.then(finish, finish);
+  }
   document.addEventListener('animationend', event => {
     if (event.animationName === 'screen-reveal') event.target.classList.remove('screen-entering');
   });
@@ -440,16 +450,16 @@
     if (isModal) { const heading = $(`${page}-heading`); heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
     if (nextPage !== previousPage) {
       document.querySelector('.screen-entering')?.classList.remove('screen-entering');
-      if (!reduceScreenMotion.matches) {
+      if (!reduceScreenMotion.matches && !backScreenTransition) {
         const enteringScreen = isModal && !workspaceWasOpen ? workspaceDialog : nextPage;
         enteringScreen?.classList.add('screen-entering');
       }
     }
     window.dispatchEvent(new CustomEvent('lets-todo:page-shown', { detail: page }));
   };
-  const backFromWorkspace = () => showPage(workspaceReturnPage);
-  $('workspace-dialog-close').addEventListener('click', backFromWorkspace);
-  workspaceDialog.addEventListener('cancel', event => { event.preventDefault(); showPage('tasks'); });
+  const backFromWorkspace = animate => transitionBack(() => showPage(workspaceReturnPage), animate);
+  $('workspace-dialog-close').addEventListener('click', event => backFromWorkspace(event.isTrusted));
+  workspaceDialog.addEventListener('cancel', event => { event.preventDefault(); backFromWorkspace(event.isTrusted); });
   workspaceDialog.addEventListener('click', event => { if (event.target !== workspaceDialog) return; const bounds = workspaceDialog.getBoundingClientRect(); if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) showPage('tasks'); });
   let privacyReturn = null;
   window.addEventListener('lets-todo:privacy-configure', event => {
@@ -472,11 +482,11 @@
       const uses = tagUses(id);
       const visible = uses.filter(taskIsVisible).length;
       const action = visible
-        ? `<button type="button" class="task-property-option menu-option" data-tag-show="${escape(id)}" aria-label="Показать задачи с тегом ${escape(name)}">${icon('list-checks')}<span>Показать задачи</span></button>`
-        : uses.length ? '<span class="muted">Используется</span>'
-          : `<button type="button" class="task-property-option tag-delete" data-tag-delete="${escape(id)}" aria-label="Удалить тег ${escape(name)}">${icon('x')}</button>`;
+        ? t.html`<button type="button" class="task-property-option menu-option" data-tag-show="${escape(id)}" aria-label="Показать задачи с тегом ${escape(name)}">${icon('list-checks')}<span>Показать задачи</span></button>`
+        : uses.length ? t.markup('<span class="muted">Используется</span>')
+          : t.html`<button type="button" class="task-property-option tag-delete" data-tag-delete="${escape(id)}" aria-label="Удалить тег ${escape(name)}">${icon('x')}</button>`;
       return `<li><span>#${escape(name)}${visible || !uses.length ? `<small class="muted">${visible} ${taskWord(visible)}</small>` : ''}</span>${action}</li>`;
-    }).join('') : '<li class="muted">Тегов пока нет</li>';
+    }).join('') : t.markup('<li class="muted">Тегов пока нет</li>');
   }
   function showTagManager(open) {
     $('task-filter-controls').hidden = open;
@@ -488,24 +498,51 @@
   }
   function renderTaskFilters(sourceTasks, visibleCount) {
     const tags = tagCatalog();
-    $('task-filter-tags').innerHTML = tags.length ? tags.map(({ id, name }) => `<button class="menu-option${selectedTaskTags.has(id) ? ' active' : ''}" type="button" data-filter-tag="${escape(id)}">${icon('hash')}<span>${escape(name)}</span></button>`).join('') : '<span class="task-filter-empty">Тегов пока нет</span>';
+    const tagButtons = $('task-filter-tags');
+    const focusedTag = tagButtons.contains(document.activeElement) ? document.activeElement.dataset.filterTag : null;
+    tagButtons.innerHTML = tags.length ? tags.map(({ id, name }) => {
+      const active = selectedTaskTags.has(id);
+      return `<button class="menu-option${active ? ' active' : ''}" type="button" data-filter-tag="${escape(id)}" aria-pressed="${active}">${icon('hash')}<span>${escape(name)}</span></button>`;
+    }).join('') : t.markup('<span class="task-filter-empty">Тегов пока нет</span>');
+    if (focusedTag) tagButtons.querySelector(`[data-filter-tag="${CSS.escape(focusedTag)}"]`)?.focus({ preventScroll: true });
     if (!$('task-tag-manager').hidden) renderTagManager();
-    document.querySelectorAll('[data-filter-priority]').forEach(button => button.classList.toggle('active', button.dataset.filterPriority === selectedTaskPriority));
+    document.querySelectorAll('[data-filter-priority]').forEach(button => {
+      const active = button.dataset.filterPriority === selectedTaskPriority;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
     const privateMode = Boolean(window.letsTodoPrivateEntries?.canShow());
     $('open-private-entries').checked = privateMode;
     $('task-private-indicator').hidden = !privateMode;
     const filterButton = $('task-filter-button');
     filterButton.classList.toggle('has-private-mode', privateMode);
-    filterButton.setAttribute('aria-label', privateMode ? 'Фильтры. Личный режим включён' : 'Показать или скрыть фильтры');
-    const activeFilters = selectedTaskTags.size || selectedTaskPriority || privateMode;
+    const filterCount = selectedTaskTags.size + Number(Boolean(selectedTaskPriority));
+    const filterStatus = [
+      filterCount ? t`Активные фильтры: ${filterCount}` : '',
+      privateMode ? t('Личный режим включён') : '',
+    ].filter(Boolean);
+    filterButton.setAttribute('aria-label', [t('Фильтры'), ...filterStatus].join('. '));
+    filterButton.title = filterButton.getAttribute('aria-label');
+    $('task-filter-count').textContent = filterCount;
+    $('task-filter-count').hidden = !filterCount;
+    filterButton.classList.toggle('has-filters', Boolean(filterCount));
     renderTaskFilterSummary(sourceTasks.length, visibleCount);
-    filterButton.classList.toggle('has-filters', Boolean(activeFilters) || taskViewMode === 'running');
   }
   function renderTaskFilterSummary(totalCount, visibleCount) {
     const activeFilters = selectedTaskTags.size || selectedTaskPriority || window.letsTodoPrivateEntries?.canShow();
-    $('task-filter-summary').textContent = activeFilters ? `Показано ${visibleCount} из ${totalCount}` : `Вид списка: ${taskViewMode === 'running' ? 'План недели' : 'Список'}`;
+    const summary = $('task-filter-summary');
+    const text = activeFilters ? t`Показано ${visibleCount} из ${totalCount}` : t`Вид списка: ${taskViewMode === 'running' ? t('План недели') : t('Список')}`;
+    if (summary.textContent !== text) summary.textContent = text;
   }
   const taskNavigationPeriod = () => taskCalendarVisible ? (taskCalendarMonth ? 'month' : 'week') : 'day';
+  const taskPeriodLabel = $('task-period-label');
+  let taskPeriodLabels = [];
+  function fitTaskPeriodLabel() {
+    for (const text of taskPeriodLabels) {
+      if (taskPeriodLabel.textContent !== text) taskPeriodLabel.textContent = text;
+      if (taskPeriodLabel.scrollWidth <= taskPeriodLabel.clientWidth) break;
+    }
+  }
   function renderTaskWeek(animate = false, availableTasks = tasks.map(taskListView).filter(task => !task.archiveClearedAt && taskIsVisible(task))) {
     const body = $('task-calendar-body');
     const grid = $('task-week-days');
@@ -521,39 +558,42 @@
     start.setDate(start.getDate() - (start.getDay() + 6) % 7);
     const length = taskCalendarMonth ? Math.ceil(((new Date(selected.getFullYear(), selected.getMonth(), 1).getDay() + 6) % 7 + new Date(selected.getFullYear(), selected.getMonth() + 1, 0).getDate()) / 7) * 7 : 7;
     const end = new Date(start); end.setDate(end.getDate() + 6);
-    const monthLabel = date => taskMonthFormat.format(date);
-    const weekday = taskWeekdayFormat.format(selected);
-    $('current-date-heading').textContent = weekday.charAt(0).toLocaleUpperCase('ru-RU') + weekday.slice(1);
+    $('current-date-heading').textContent = taskWeekdayFormat.format(selected);
     $('date-label').textContent = formatDate(selectedTaskDate);
-    const shortDate = date => taskShortDateFormat.format(date);
     const sameYear = start.getFullYear() === end.getFullYear();
-    const rangeStart = start.getMonth() === end.getMonth() && sameYear ? start.getDate() : `${shortDate(start)}${sameYear ? '' : ` ${start.getFullYear()}`}`;
-    const weekRange = `${rangeStart} — ${shortDate(end)}`;
+    const sameMonth = sameYear && start.getMonth() === end.getMonth();
+    const weekLabels = [taskDateFormat, taskShortDateFormat, taskNumericDateFormat].map((format, index) => {
+      const firstDay = sameMonth && index < 2 ? start.getDate() : format.format(start);
+      const lastDay = format.format(end);
+      if (index > 0) return `${firstDay}–${lastDay}`;
+      const firstYear = sameYear ? '' : ` ${start.getFullYear()}`;
+      return sameMonth ? `${firstDay}–${lastDay} ${end.getFullYear()}` : `${firstDay}${firstYear} — ${lastDay} ${end.getFullYear()}`;
+    });
     const navigationPeriod = taskNavigationPeriod();
-    const narrow = narrowTaskCalendar.matches;
     const label = $('task-week-label');
-    const labels = {
-      day: narrow ? shortDate(selected) : formatTaskDate(selectedTaskDate),
-      week: narrow ? `${start.getDate()}–${end.getDate()}` : `${weekRange} ${end.getFullYear()}`,
-      month: narrow ? taskShortMonthFormat.format(selected).replace(/\.$/, '') : monthLabel(selected),
-    };
-    $('task-period-label').textContent = labels[navigationPeriod];
-    const period = navigationPeriod === 'day' ? formatDate(selectedTaskDate) : navigationPeriod === 'month' ? monthLabel(selected) : `${weekRange} ${end.getFullYear()}`;
+    taskPeriodLabels = {
+      day: [taskDateFormat, taskShortDateFormat, taskNumericDateFormat].map(format => format.format(selected)),
+      week: weekLabels,
+      month: [taskMonthFormat.format(selected), taskShortMonthFormat.format(selected)],
+    }[navigationPeriod];
+    const period = navigationPeriod === 'day' ? formatDate(selectedTaskDate) : taskPeriodLabels[0];
+    const action = taskCalendarVisible ? t('Скрыть календарь') : t('Показать календарь');
     label.setAttribute('aria-expanded', String(taskCalendarVisible));
-    label.title = taskCalendarVisible ? 'Скрыть календарь' : 'Показать календарь';
-    label.setAttribute('aria-label', `${label.title}, ${period}`);
+    label.title = `${action} · ${period}`;
+    label.setAttribute('aria-label', `${action}, ${period}`);
     $('task-calendar-mode').setAttribute('aria-expanded', String(taskCalendarMonth));
-    $('task-calendar-mode').setAttribute('aria-label', taskCalendarMonth ? 'Свернуть календарь до недели' : 'Развернуть календарь на месяц');
+    $('task-calendar-mode').setAttribute('aria-label', taskCalendarMonth ? t('Свернуть календарь до недели') : t('Развернуть календарь на месяц'));
     $('task-calendar-mode').title = $('task-calendar-mode').getAttribute('aria-label');
-    document.querySelector('.task-day-navigation').setAttribute('aria-label', { day: 'Переключение дней', week: 'Переключение недель', month: 'Переключение месяцев' }[navigationPeriod]);
+    document.querySelector('.task-day-navigation').setAttribute('aria-label', { day: t('Переключение дней'), week: t('Переключение недель'), month: t('Переключение месяцев') }[navigationPeriod]);
     document.querySelectorAll('[data-task-period]').forEach(button => {
       const previous = Number(button.dataset.taskPeriod) < 0;
-      button.title = { day: previous ? 'Предыдущий день' : 'Следующий день', week: previous ? 'Предыдущая неделя' : 'Следующая неделя', month: previous ? 'Предыдущий месяц' : 'Следующий месяц' }[navigationPeriod];
+      button.title = { day: previous ? t('Предыдущий день') : t('Следующий день'), week: previous ? t('Предыдущая неделя') : t('Следующая неделя'), month: previous ? t('Предыдущий месяц') : t('Следующий месяц') }[navigationPeriod];
       button.setAttribute('aria-label', button.title);
     });
     $('task-week-days').closest('.task-week-calendar').classList.toggle('task-calendar-month', taskCalendarMonth);
     const todayKey = today();
     $('task-go-today').hidden = selectedTaskDate === todayKey;
+    fitTaskPeriodLabel();
     const countsByDate = new Map();
     for (const task of availableTasks) {
       const key = task.dueDate || todayKey;
@@ -565,7 +605,8 @@
       counts.total++;
       if (task.completed) counts.done++;
     }
-    $('task-week-days').innerHTML = Array.from({ length }, (_, index) => {
+    const calendarHadFocus = grid.contains(document.activeElement);
+    grid.innerHTML = Array.from({ length }, (_, index) => {
       const date = new Date(start); date.setDate(date.getDate() + index);
       const key = toIsoDate(date);
       const counts = countsByDate.get(key);
@@ -573,8 +614,9 @@
       const done = counts?.done || 0;
       const isToday = key === todayKey;
       const outside = taskCalendarMonth && date.getMonth() !== selected.getMonth();
-      return `<button class="week-day ${key === selectedTaskDate ? 'selected' : ''} ${isToday ? 'is-today' : ''} ${total ? 'has-tasks' : ''} ${outside ? 'outside' : ''}" type="button" data-task-date="${key}" aria-label="${escape(formatDate(key))}${isToday ? ', сегодня' : ''}, выполнено задач: ${done} из ${total}" aria-pressed="${key === selectedTaskDate}" ${isToday ? 'aria-current="date"' : ''}><span class="week-number">${date.getDate()}</span></button>`;
+      return t.html`<button class="week-day ${key === selectedTaskDate ? 'selected' : ''} ${isToday ? 'is-today' : ''} ${total ? 'has-tasks' : ''} ${outside ? 'outside' : ''}" type="button" data-task-date="${key}" tabindex="${key === selectedTaskDate ? 0 : -1}" aria-label="${escape(formatDate(key))}${isToday ? t(', сегодня') : ''}, выполнено задач: ${done} из ${total}" aria-pressed="${key === selectedTaskDate}" ${isToday ? 'aria-current="date"' : ''}><span class="week-number">${date.getDate()}</span></button>`;
     }).join('');
+    if (calendarHadFocus) grid.querySelector('[tabindex="0"]')?.focus({ preventScroll: true });
     const currentDay = grid.querySelector('[aria-current="date"]');
     const todayWeekday = currentDay ? (new Date(`${todayKey}T12:00:00`).getDay() + 6) % 7 : -1;
     [...$('task-calendar-weekdays').children].forEach((label, index) => label.classList.toggle('is-today', index === todayWeekday));
@@ -584,6 +626,7 @@
     // Keep outgoing rows visible while the viewport closes, but remove them from interaction.
     outgoingDays.forEach(day => {
       day.inert = true;
+      day.tabIndex = -1;
       day.setAttribute('aria-hidden', 'true');
       day.removeAttribute('data-task-date');
       day.removeAttribute('aria-current');
@@ -646,28 +689,32 @@
     const done = taskSubtasks.completedCount(subtasks);
     const progress = subtasks.length ? done / subtasks.length * 100 : 0;
     const blocked = !task.completed && hasUnfinishedSubtasks(task);
-    const description = blocked ? subtaskCompletionHint : subtasks.length ? `Выполнено подзадач: ${done} из ${subtasks.length}` : '';
-    return `<input class="${className} task-progress-check" type="checkbox" ${task.completed ? 'checked' : ''} ${blocked ? 'disabled' : ''} style="--check-progress:${progress}%" aria-label="${task.completed ? 'Отменить выполнение задачи' : 'Выполнить задачу'}" ${description ? `aria-description="${description}" title="${description}"` : ''}>`;
+    const description = blocked ? subtaskCompletionHint : subtasks.length ? t`Выполнено подзадач: ${done} из ${subtasks.length}` : '';
+    return `<input class="${className} task-progress-check" type="checkbox" ${task.completed ? 'checked' : ''} ${blocked ? 'disabled' : ''} style="--check-progress:${progress}%" aria-label="${task.completed ? t('Отменить выполнение задачи') : t('Выполнить задачу')}" ${description ? `aria-description="${description}" title="${description}"` : ''}>`;
   }
-  function renderTaskRow(task, { compactDate = false } = {}) {
-    const todayKey = today();
+  function renderTaskRow(task, { editableProperties = false } = {}) {
     const subtasks = task.subtasks || [];
     const expanded = !task.completed || expandedCompletedSubtasks.has(task.id);
     const subtaskMeta = taskSubtasks.status(taskSubtasks.completedCount(subtasks), subtasks.length, task.completed ? expanded : undefined);
     const headingMeta = renderTaskRecurrence(task) + subtaskMeta;
-    const editAttributes = field => `data-action="${field}" aria-label="Изменить ${field === 'date' ? 'дату' : field === 'time' ? 'время' : field === 'priority' ? 'срочность' : 'тег'}" aria-haspopup="dialog" aria-controls="task-property-popover" aria-expanded="false"`;
-    const dateMeta = !task.dueDate
-      ? ''
-      : task.dueDate < todayKey
-        ? `<button class="due-badge due-badge--date${overdue(task) ? ' overdue' : ''}" ${editAttributes('date')} type="button">${icon('calendar')} ${escape(formatDate(task.dueDate))}</button>`
-        : compactDate ? `<button class="due-badge due-badge--date" ${editAttributes('date')} type="button" title="Изменить дату: ${escape(formatDate(task.dueDate))}" aria-description="${escape(formatDate(task.dueDate))}">${icon('calendar')} ${escape(formatTaskDate(task.dueDate))}</button>` : '';
-    const dueMeta = task.dueTime ? `<button class="due-badge due-badge--time" ${editAttributes('time')} type="button">${icon('clock')} ${escape(task.dueTime)}${task.endTime ? `–${escape(task.endTime)}` : ''}</button>` : '';
+    const editAttributes = (field, label) => `data-action="${field}" aria-label="${escape(label)}" aria-haspopup="dialog" aria-controls="task-property-popover" aria-expanded="false"`;
+    const dateMeta = overdue(task)
+      ? `<span class="due-badge due-badge--date overdue" title="${escape(formatDate(task.dueDate))}">${icon('calendar')} ${escape(formatDate(task.dueDate))}</span>`
+      : '';
+    const timeLabel = task.dueTime ? `${icon('clock')} ${escape(task.dueTime)}${task.endTime ? `–${escape(task.endTime)}` : ''}` : '';
+    const dueMeta = !timeLabel ? '' : editableProperties
+      ? `<button class="due-badge due-badge--time" ${editAttributes('time', t('Изменить время'))} type="button">${timeLabel}</button>`
+      : `<span class="due-badge due-badge--time">${timeLabel}</span>`;
     const priorityLabels = window.letsTodoTaskProperties.priorities;
-    const priorityMeta = task.priority ? `<button type="button" class="priority-badge priority-badge--${escape(task.priority)}" ${editAttributes('priority')}>${icon('flag')} ${priorityLabels[task.priority]}</button>` : '';
+    const priorityLabel = task.priority ? `${icon('flag')} ${priorityLabels[task.priority]}` : '';
+    const priorityClass = `priority-badge priority-badge--${escape(task.priority || '')}`;
+    const priorityMeta = !priorityLabel ? '' : editableProperties
+      ? `<button type="button" class="${priorityClass}" ${editAttributes('priority', t('Изменить приоритет'))}>${priorityLabel}</button>`
+      : `<span class="${priorityClass}">${priorityLabel}</span>`;
     const tagMeta = (task.tags || []).map(tag => `<span class="task-tag">${icon('hash')}${escape(tag)}</span>`).join('');
-    const taskMeta = `${task.startedAt && !task.completed ? '<span class="task-started-state">В работе</span>' : ''}${dateMeta}${dueMeta}${priorityMeta}${tagMeta}`;
+    const taskMeta = `${task.startedAt && !task.completed ? t.markup('<span class="task-started-state">В работе</span>') : ''}${dateMeta}${dueMeta}${priorityMeta}${tagMeta}`;
     const inlineSubtasks = subtasks.length ? `<div class="inline-subtasks" ${expanded ? '' : 'hidden'}>${subtasks.map(subtask => taskSubtasks.row(subtask, { inline: true })).join('')}</div>` : '';
-    return `<article class="task ${task.completed ? 'completed' : ''}" data-id="${escape(task.id)}" role="button" tabindex="0" title="Нажмите, чтобы открыть карточку">${renderTaskCheck(task)}<div class="task-body"><div class="task-heading"><div class="task-title">${renderTaskText(task.title)}</div>${headingMeta ? `<div class="task-heading-meta">${headingMeta}</div>` : ''}</div>${renderTaskDescription(task)}${inlineSubtasks}${taskMeta ? `<div class="task-meta task-schedule">${taskMeta}</div>` : ''}</div></article>`;
+    return t.html`<article class="task ${task.completed ? 'completed' : ''}" data-id="${escape(task.id)}" role="button" tabindex="0" aria-keyshortcuts="Shift+F10" title="Нажмите, чтобы открыть карточку">${renderTaskCheck(task)}<div class="task-body"><div class="task-heading"><div class="task-title">${renderTaskText(task.title)}</div>${headingMeta ? `<div class="task-heading-meta">${headingMeta}</div>` : ''}</div>${renderTaskDescription(task)}${inlineSubtasks}${taskMeta ? `<div class="task-meta task-schedule">${taskMeta}</div>` : ''}</div></article>`;
   }
   const runningDate = value => value == null ? null : toIsoDate(new Date(value));
   function runningCompletions(task) {
@@ -703,7 +750,7 @@
     const start = new Date(`${selectedTaskDate}T12:00:00`);
     start.setDate(start.getDate() - (start.getDay() + 6) % 7);
     const todayKey = today();
-    const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    const weekdays = [t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб'), t('Вс')];
     const days = weekdays.map((label, index) => {
       const date = new Date(start); date.setDate(date.getDate() + index);
       const key = toIsoDate(date);
@@ -732,7 +779,7 @@
       });
     const done = weekTasks.filter(task => completionsById.get(task.id).some(record => inWeek(record.date))).length;
     const heading = days.map(day => `<th scope="col" class="running-day-heading${day.key === todayKey ? ' is-today' : ''}"><button type="button" data-running-select="${day.key}" aria-label="${escape(day.dateLabel)}" aria-pressed="${day.key === selectedTaskDate}"><span>${day.label}</span><strong>${day.number}</strong></button></th>`).join('');
-    const editor = (type, id, title, subtaskId = '') => `<textarea class="running-title-editor${type === 'subtask' ? ' running-subtask-title' : ''}" data-running-edit="${type}" data-edit-key="${escape(runningEditKey(type, id, subtaskId))}" rows="1" aria-label="${escape(`${type === 'habit' ? 'Название привычки' : type === 'subtask' ? 'Текст подзадачи' : 'Текст задачи'}: ${title}`)}" spellcheck="false">${escape(runningEdits.get(runningEditKey(type, id, subtaskId)) ?? title)}</textarea>`;
+    const editor = (type, id, title, subtaskId = '') => `<textarea class="running-title-editor${type === 'subtask' ? ' running-subtask-title' : ''}" data-running-edit="${type}" data-edit-key="${escape(runningEditKey(type, id, subtaskId))}" rows="1" aria-label="${escape(`${type === 'habit' ? t('Название привычки') : type === 'subtask' ? t('Текст подзадачи') : t('Текст задачи')}: ${title}`)}" spellcheck="false">${escape(runningEdits.get(runningEditKey(type, id, subtaskId)) ?? title)}</textarea>`;
     const cell = (day, state, label, attributes = '', value = '', disabled = false) => `<td class="running-day-cell${day.key === todayKey ? ' is-today' : ''}"><button type="button" ${attributes} class="running-day-button${state !== 'empty' ? ` is-${state}` : ''}" aria-label="${escape(label)}" title="${escape(label)}" aria-pressed="${state === 'completed'}" ${disabled ? 'disabled' : ''}>${value || (state === 'completed' ? icon('check') : state === 'moved' ? icon('arrow-right') : state === 'planned' ? '<span class="running-planned-dot" aria-hidden="true"></span>' : '<span class="running-empty-mark" aria-hidden="true">·</span>')}</button></td>`;
     const rows = weekTasks.map(task => {
       const raw = rawTasks.get(task.id);
@@ -740,14 +787,14 @@
       const completedDays = new Set(completions.map(record => record.date));
       const moves = new Map((raw.runningMoves || []).map(move => [move.from, move.to]));
       completions.forEach(record => { const from = record.fromDate || raw.dueDate; if (from && from !== record.date) moves.set(from, record.date); });
-      const meta = !task.dueDate ? '' : task.dueDate < first ? `Просрочено · ${formatTaskDate(task.dueDate)}` : task.dueTime || '';
+      const meta = !task.dueDate ? '' : task.dueDate < first ? t`Просрочено · ${formatTaskDate(task.dueDate)}` : task.dueTime || '';
       const cells = days.map(day => {
         const completed = completedDays.has(day.key);
         const planned = !raw.completed && raw.dueDate === day.key;
         const moved = moves.has(day.key);
         const state = completed ? 'completed' : planned ? 'planned' : moved ? 'moved' : 'empty';
-        const transfer = moved ? `Перенесено ${moves.get(day.key) ? `на ${formatTaskDate(moves.get(day.key))}` : 'без даты'}. ` : '';
-        const action = runningMoveMode ? 'Перенести на' : completed ? 'Отменить выполнение за' : hasUnfinishedSubtasks(raw) ? subtaskCompletionHint : 'Выполнить за';
+        const transfer = moved ? t`Перенесено ${moves.get(day.key) ? t`на ${formatTaskDate(moves.get(day.key))}` : t('без даты')}. ` : '';
+        const action = runningMoveMode ? t('Перенести на') : completed ? t('Отменить выполнение за') : hasUnfinishedSubtasks(raw) ? subtaskCompletionHint : t('Выполнить за');
         return cell(day, state, `${transfer}${action} ${day.dateLabel}: ${task.title}`, `data-running-date="${day.key}"`);
       }).join('');
       const subtasks = (raw.subtasks || []).map(subtask => {
@@ -755,28 +802,38 @@
         const subcells = days.map(day => {
           const completed = completedDate === day.key;
           const state = completed ? 'completed' : !subtask.completed && task.dueDate === day.key ? 'planned' : subtask.completed && task.dueDate === day.key && completedDate !== day.key ? 'moved' : 'empty';
-          return cell(day, state, `${completed ? 'Отменить выполнение подзадачи' : 'Выполнить подзадачу'} ${day.dateLabel}: ${subtask.title}`, `data-running-date="${day.key}"`);
+          return cell(day, state, `${completed ? t('Отменить выполнение подзадачи') : t('Выполнить подзадачу')} ${day.dateLabel}: ${subtask.title}`, `data-running-date="${day.key}"`);
         }).join('');
-        return `<tr class="running-subtask${subtask.completed ? ' completed' : ''}" data-id="${escape(task.id)}" data-subtask-id="${escape(subtask.id)}"><th scope="row" class="running-task-heading"><div class="running-task-content"><input class="subtask-check running-subtask-check" type="checkbox" ${subtask.completed ? 'checked' : ''} aria-label="${escape(`Выполнить подзадачу: ${subtask.title}`)}">${editor('subtask', task.id, subtask.title, subtask.id)}</div></th>${subcells}</tr>`;
+        return `<tr class="running-subtask${subtask.completed ? ' completed' : ''}" data-id="${escape(task.id)}" data-subtask-id="${escape(subtask.id)}"><th scope="row" class="running-task-heading"><div class="running-task-content"><input class="subtask-check running-subtask-check" type="checkbox" ${subtask.completed ? 'checked' : ''} aria-label="${escape(t`Выполнить подзадачу: ${subtask.title}`)}">${editor('subtask', task.id, subtask.title, subtask.id)}</div></th>${subcells}</tr>`;
       }).join('');
-      return `<tr class="running-task${raw.completed && !raw.recurrence ? ' completed' : ''}" data-id="${escape(task.id)}"><th scope="row" class="running-task-heading"><div class="running-task-content">${renderTaskCheck(task)}<div class="running-task-title">${editor('task', task.id, task.title)}${renderTaskDescription(task)}${meta ? `<small>${escape(meta)}</small>` : ''}</div>${renderTaskRecurrence(task)}<button type="button" class="running-row-detail" data-running-open aria-label="Открыть карточку задачи" title="Открыть карточку">${icon('arrow-up-right')}</button></div></th>${cells}</tr>${subtasks}`;
+      return t.html`<tr class="running-task${raw.completed && !raw.recurrence ? ' completed' : ''}" data-id="${escape(task.id)}"><th scope="row" class="running-task-heading"><div class="running-task-content">${renderTaskCheck(task)}<div class="running-task-title">${editor('task', task.id, task.title)}${renderTaskDescription(task)}${meta ? `<small>${escape(meta)}</small>` : ''}</div>${renderTaskRecurrence(task)}<button type="button" class="running-row-detail" data-running-open aria-label="Открыть карточку задачи" title="Открыть карточку">${icon('arrow-up-right')}</button></div></th>${cells}</tr>${subtasks}`;
     }).join('');
     const habitRows = (window.letsTodoHabitRunningList?.snapshot(days.map(day => day.key)) || []).map(habit => {
       const cells = days.map(day => {
         const count = habit.counts[day.key], completed = count >= habit.goal;
         const disabled = (habit.createdAt && day.key < runningDate(habit.createdAt)) || (!count && habit.planned?.[day.key] === false);
-        const label = `${habit.name}, ${day.dateLabel}: ${count} из ${habit.goal}. ${completed ? 'Отменить выполнение' : 'Добавить отметку'}${habit.goal > 1 ? '. Shift + нажатие: уменьшить' : ''}`;
+        const label = t`${habit.name}, ${day.dateLabel}: ${count} из ${habit.goal}. ${completed ? t('Отменить выполнение') : t('Добавить отметку')}${habit.goal > 1 ? t('. Shift + нажатие: уменьшить') : ''}`;
         return cell(day, completed ? 'completed' : count ? 'planned' : 'empty', label, `data-running-habit-date="${day.key}"`, habit.goal > 1 && !completed ? `<span class="running-habit-count">${count}/${habit.goal}</span>` : '', disabled);
       }).join('');
-      return `<tr class="running-habit" data-running-habit="${escape(habit.id)}" style="--entry-color:${escape(habit.color)}"><th scope="row" class="running-task-heading"><div class="running-task-content"><span class="running-habit-dot" aria-hidden="true"></span><div class="running-task-title">${editor('habit', habit.id, habit.name)}<small>${habit.goal > 1 ? `Цель: ${habit.goal} за день` : 'Ежедневно'}</small></div><button type="button" class="running-row-detail" data-running-habit-open aria-label="Открыть привычку" title="Открыть привычку">${icon('arrow-up-right')}</button></div></th>${cells}</tr>`;
+      return t.html`<tr class="running-habit" data-running-habit="${escape(habit.id)}" style="--entry-color:${escape(habit.color)}"><th scope="row" class="running-task-heading"><div class="running-task-content"><span class="running-habit-dot" aria-hidden="true"></span><div class="running-task-title">${editor('habit', habit.id, habit.name)}<small>${habit.goal > 1 ? t`Цель: ${habit.goal} за день` : t('Ежедневно')}</small></div><button type="button" class="running-row-detail" data-running-habit-open aria-label="Открыть привычку" title="Открыть привычку">${icon('arrow-up-right')}</button></div></th>${cells}</tr>`;
     }).join('');
-    const draftRow = `<tr class="running-draft-row"><th scope="row" class="running-task-heading"><div class="running-task-content"><span class="running-draft-icon" aria-hidden="true">${icon('plus')}</span><input id="running-task-input" class="running-draft-input" type="text" placeholder="Добавить задачу…" aria-label="Новая задача" value="${escape(runningDraft)}" autocomplete="off"></div></th>${days.map(day => cell(day, 'empty', `Добавить задачу и выполнить ${day.dateLabel}`, `data-running-create="${day.key}"`)).join('')}</tr>`;
-    const scrollLeft = $('running-list').querySelector('.running-list-scroll')?.scrollLeft || 0;
+    const draftRow = t.html`<tr class="running-draft-row"><th scope="row" class="running-task-heading"><div class="running-task-content"><span class="running-draft-icon" aria-hidden="true">${icon('plus')}</span><input id="running-task-input" class="running-draft-input" type="text" placeholder="Добавить задачу…" aria-label="Новая задача" value="${escape(runningDraft)}" autocomplete="off"></div></th>${days.map(day => cell(day, 'empty', t`Добавить задачу и выполнить ${day.dateLabel}`, `data-running-create="${day.key}"`)).join('')}</tr>`;
+    const previousScroll = $('running-list').querySelector('.running-list-scroll');
+    const scrollLeft = previousScroll?.scrollLeft || 0;
+    const revealSelectedDay = previousScroll?.dataset.selectedDate !== selectedTaskDate;
     const draftFocused = document.activeElement?.id === 'running-task-input';
     const draftSelection = draftFocused ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
-    const instructions = runningMoveMode ? 'Выберите новый день в строке задачи.' : 'Нажмите на день, чтобы выполнить.';
-    $('running-list').innerHTML = `<header class="running-list-heading"><h2>План недели</h2><div class="running-list-tools"><span>${done}/${weekTasks.length}</span><button type="button" data-running-move aria-pressed="${runningMoveMode}" aria-label="Режим переноса задач">Перенос</button><button type="button" data-running-add-habit aria-label="Добавить привычку" title="Добавить привычку">${icon('repeat')}</button></div></header><p class="running-list-hint"><span role="status" data-running-feedback>${runningCompletionBlocked ? subtaskCompletionHint : instructions}</span><span class="running-legend">● Запланировано · → Перенесено · ✓ Выполнено</span><span class="running-scroll-hint" hidden>Листайте таблицу, чтобы увидеть все дни.</span></p><div class="running-list-scroll" role="region" aria-label="Таблица задач и привычек на неделю" tabindex="0"><table class="running-list-table"><caption class="visually-hidden">Задачи и дни недели: ${escape(formatTaskDate(first))} — ${escape(formatDate(last))}</caption><colgroup><col class="running-task-column">${days.map(() => '<col class="running-day-column">').join('')}</colgroup><thead><tr><th scope="col" class="running-task-heading">Задача / привычка</th>${heading}</tr></thead><tbody>${habitRows}${rows}${draftRow}</tbody></table></div>`;
-    $('running-list').querySelector('.running-list-scroll').scrollLeft = scrollLeft;
+    const instructions = runningMoveMode ? t('Выберите новый день в строке задачи.') : t('Нажмите на день, чтобы выполнить.');
+    $('running-list').innerHTML = t.html`<header class="running-list-heading"><h2>План недели</h2><div class="running-list-tools"><span>${done}/${weekTasks.length}</span><button type="button" data-running-move aria-pressed="${runningMoveMode}" aria-label="Режим переноса задач">Перенос</button><button type="button" data-running-add-habit aria-label="Добавить привычку" title="Добавить привычку">${icon('repeat')}</button></div></header><p class="running-list-hint"><span role="status" data-running-feedback>${runningCompletionBlocked ? subtaskCompletionHint : instructions}</span><span class="running-legend">● Запланировано · → Перенесено · ✓ Выполнено</span></p><p id="running-scroll-hint" class="running-scroll-hint" hidden>${icon('arrow-right')}<span>Листайте таблицу, чтобы увидеть все дни.</span></p><div class="running-list-scroll" data-selected-date="${selectedTaskDate}" role="region" aria-label="Таблица задач и привычек на неделю" tabindex="0"><table class="running-list-table"><caption class="visually-hidden">Задачи и дни недели: ${escape(formatTaskDate(first))} — ${escape(formatDate(last))}</caption><colgroup><col class="running-task-column">${days.map(() => '<col class="running-day-column">').join('')}</colgroup><thead><tr><th scope="col" class="running-task-heading">Задача / привычка</th>${heading}</tr></thead><tbody>${habitRows}${rows}${draftRow}</tbody></table></div>`;
+    const scroll = $('running-list').querySelector('.running-list-scroll');
+    scroll.scrollLeft = scrollLeft;
+    if (revealSelectedDay) {
+      const selected = scroll.querySelector('[data-running-select][aria-pressed="true"]').getBoundingClientRect();
+      const pinned = scroll.querySelector('.running-task-heading').getBoundingClientRect();
+      const visibleRight = scroll.getBoundingClientRect().right;
+      if (selected.left < pinned.right) scroll.scrollLeft -= pinned.right - selected.left;
+      else if (selected.right > visibleRight) scroll.scrollLeft += selected.right - visibleRight;
+    }
     if (draftFocused) { $('running-task-input').focus({ preventScroll: true }); $('running-task-input').setSelectionRange(...draftSelection); }
     sizeRunningEditors();
     if (activeSelector) {
@@ -791,19 +848,23 @@
     $('running-list').querySelectorAll('.running-title-editor').forEach(field => { field.style.height = 'auto'; field.style.height = `${field.scrollHeight}px`; });
     const scroll = $('running-list').querySelector('.running-list-scroll');
     const hint = $('running-list').querySelector('.running-scroll-hint');
-    if (hint && scroll) hint.hidden = scroll.scrollWidth <= scroll.clientWidth + 1;
+    if (hint && scroll) {
+      hint.hidden = scroll.scrollWidth <= scroll.clientWidth + 1;
+      if (hint.hidden) scroll.removeAttribute('aria-describedby');
+      else scroll.setAttribute('aria-describedby', hint.id);
+    }
   }
   const archiveTasks = () => tasks.filter(task => task.completed && !task.archiveClearedAt && taskIsVisible(task));
   function renderArchive() {
     const archivedTasks = archiveTasks();
     const archivedHabits = window.letsTodoHabitArchive?.entries() || [];
     const entries = [
-      ...archivedTasks.map(task => ({ at: task.completedAt || 0, html: renderTaskRow(task) })),
+      ...archivedTasks.map(task => ({ at: task.completedAt || 0, html: renderTaskRow(task, { editableProperties: true }) })),
       ...archivedHabits.map(entry => ({ at: entry.archivedAt, html: window.letsTodoHabitArchive.row(entry) })),
     ].sort((left, right) => new Date(right.at).getTime() - new Date(left.at).getTime());
     $('archive-count').textContent = entries.length;
     $('clear-completed').disabled = !entries.length;
-    $('archive-list').innerHTML = entries.length ? entries.map(entry => entry.html).join('') : '<div class="empty">Архив пуст</div>';
+    $('archive-list').innerHTML = entries.length ? entries.map(entry => entry.html).join('') : t.markup('<div class="empty">Архив пуст</div>');
   }
   function formatTaskDayHeading(key, todayKey) {
     const date = new Date(`${key}T12:00:00`);
@@ -812,7 +873,7 @@
   }
   function renderUpcomingDay(key, dayTasks, todayKey) {
     const label = formatTaskDayHeading(key, todayKey);
-    return `<div class="upcoming-day" data-upcoming-date="${key}"><h3 class="upcoming-day-label">${escape(label)}</h3>${dayTasks.map(task => renderTaskRow(task, { compactDate: true })).join('')}</div>`;
+    return `<div class="upcoming-day" data-upcoming-date="${key}"><h3 class="upcoming-day-label">${escape(label)}</h3>${dayTasks.map(task => renderTaskRow(task)).join('')}</div>`;
   }
   function groupUpcomingTasks(items) {
     const days = new Map();
@@ -826,8 +887,8 @@
     if (!upcomingTasks.length) return '';
     const groups = [...groupUpcomingTasks(upcomingTasks.slice(0, upcomingVisibleLimit))].map(([key, dayTasks]) => renderUpcomingDay(key, dayTasks, todayKey)).join('');
     const remaining = upcomingTasks.length - upcomingTaskState.renderedCount;
-    const more = remaining > 0 ? `<button id="upcoming-tasks-more" class="upcoming-tasks-more" type="button" data-upcoming-more aria-controls="upcoming-task-groups">Показать ещё · ${remaining}${icon('chevron-down')}</button>` : '';
-    return `<section class="upcoming-tasks" aria-label="Предстоящие задачи"><div id="upcoming-task-groups">${groups}</div>${more}</section>`;
+    const more = remaining > 0 ? t.html`<button id="upcoming-tasks-more" class="upcoming-tasks-more" type="button" data-upcoming-more aria-controls="upcoming-task-groups">Показать ещё · ${remaining}${icon('chevron-down')}</button>` : '';
+    return t.html`<section class="upcoming-tasks" aria-label="Предстоящие задачи"><div id="upcoming-task-groups">${groups}</div>${more}</section>`;
   }
   const upcomingTaskObserver = new IntersectionObserver(entries => {
     if (entries.some(entry => entry.isIntersecting && entry.target === $('upcoming-tasks-more'))) loadMoreUpcomingTasks();
@@ -843,7 +904,7 @@
     // Append only the next page, keeping existing rows, keyboard focus and editors intact.
     for (const [key, dayTasks] of groupUpcomingTasks(nextPage)) {
       const lastDay = container.lastElementChild;
-      if (lastDay?.dataset.upcomingDate === key) lastDay.insertAdjacentHTML('beforeend', dayTasks.map(task => renderTaskRow(task, { compactDate: true })).join(''));
+      if (lastDay?.dataset.upcomingDate === key) lastDay.insertAdjacentHTML('beforeend', dayTasks.map(task => renderTaskRow(task)).join(''));
       else container.insertAdjacentHTML('beforeend', renderUpcomingDay(key, dayTasks, today()));
     }
     upcomingVisibleLimit = nextCount;
@@ -852,7 +913,7 @@
     upcomingTaskObserver.unobserve(more);
     const remaining = state.items.length - nextCount;
     if (remaining > 0) {
-      more.innerHTML = `Показать ещё · ${remaining}${icon('chevron-down')}`;
+      more.innerHTML = t`Показать ещё · ${remaining}${icon('chevron-down')}`;
       upcomingTaskObserver.observe(more);
     } else {
       if (more === document.activeElement) {
@@ -863,7 +924,7 @@
     }
   }
   function render() {
-    if (detailTaskId && tasks.some(task => task.id === detailTaskId && !taskIsVisible(task))) closeTaskDetail();
+    if (detailTaskId && !tasks.some(task => task.id === detailTaskId && taskIsVisible(task))) closeTaskDetail();
     const availableTasks = syncCompletionPresentation().filter(taskIsVisible);
     upcomingTaskObserver.disconnect();
     taskPropertyPopover.close();
@@ -890,7 +951,7 @@
     if (managedTagFilter) {
       const matching = availableTasks.filter(matchesTaskFilters);
       const name = tagCatalog().find(tag => tag.id === managedTagFilter)?.name || managedTagFilter;
-      taskList.innerHTML = `<div class="section-label"><span>Задачи с тегом #${escape(name)}</span><button class="task-property-option" type="button" data-clear-managed-tag>Сбросить</button></div>${matching.map(task => renderTaskRow(task, { compactDate: true })).join('') || '<p class="today-empty">Задач с этим тегом нет</p>'}`;
+      taskList.innerHTML = t.html`<div class="section-label"><span>Задачи с тегом #${escape(name)}</span><button class="task-property-option" type="button" data-clear-managed-tag>Сбросить</button></div>${matching.map(task => renderTaskRow(task)).join('') || t.markup('<p class="today-empty">Задач с этим тегом нет</p>')}`;
       renderTaskFilters(availableTasks, matching.length);
     } else if (running) {
       if (taskList.hasChildNodes()) taskList.replaceChildren();
@@ -924,9 +985,9 @@
       const date = new Date(`${key}T12:00:00`);
       const offset = Math.round((date - new Date(`${todayKey}T12:00:00`)) / 86400000);
       const deadline = formatTaskDayHeading(key, todayKey);
-      if (offset === 0) return `Сегодня · ${deadline}`;
-      if (offset === 2) return `Послезавтра · ${deadline}`;
-      return deadline.charAt(0).toLocaleUpperCase('ru-RU') + deadline.slice(1);
+      if (offset === 0) return t`Сегодня · ${deadline}`;
+      if (offset === 2) return t`Послезавтра · ${deadline}`;
+      return deadline;
     };
     const groups = [];
     const belongsToToday = task => task.dueDate === selectedTaskDate || (!task.dueDate && selectedTaskDate === todayKey);
@@ -935,17 +996,17 @@
     groups.push({ key: 'today', label: dateLabel(selectedTaskDate), tasks: groupTasksByTime(todayTasks) });
     const remainingVisible = visible.filter(task => !todayTaskIds.has(task.id));
     const overdueTasks = remainingVisible.filter(task => task.dueDate && task.dueDate < todayKey);
-    if (overdueTasks.length) groups.push({ key: 'overdue', label: 'Просроченные', tasks: groupTasksByTime(overdueTasks).sort((left, right) => compareCompletionOrder(left, right) || right.dueDate.localeCompare(left.dueDate)) });
+    if (overdueTasks.length) groups.push({ key: 'overdue', label: t('Просроченные'), tasks: groupTasksByTime(overdueTasks).sort((left, right) => compareCompletionOrder(left, right) || right.dueDate.localeCompare(left.dueDate)) });
     $('task-list').innerHTML = groups.map(group => {
       const groupTasks = group.tasks;
       const rows = groupTasks.map(task => renderTaskRow(task)).join('');
-      const emptyToday = group.key === 'today' && !rows ? `<div class="today-empty">${selectedTaskDate === todayKey ? 'Сегодня задач нет' : 'На этот день задач нет'}</div>` : '';
+      const emptyToday = group.key === 'today' && !rows ? `<div class="today-empty">${selectedTaskDate === todayKey ? t('Сегодня задач нет') : t('На этот день задач нет')}</div>` : '';
       return `<div class="section-label section-label--${escape(group.key)}"><span>${escape(group.label)}</span>${group.key === 'today' ? '' : `<span>${groupTasks.length}</span>`}</div>${rows}${emptyToday}`;
     }).join('') + renderUpcomingTasks(upcomingTasks, todayKey);
     const moreUpcomingTasks = $('upcoming-tasks-more');
     if (moreUpcomingTasks) upcomingTaskObserver.observe(moreUpcomingTasks);
   }
-  narrowTaskCalendar.addEventListener('change', () => renderTaskWeek());
+  new ResizeObserver(fitTaskPeriodLabel).observe($('task-week-label'));
   $('task-week-label').addEventListener('click', () => setTaskCalendarVisible(!taskCalendarVisible));
   let runningEditorWidth = 0;
   new ResizeObserver(([entry]) => {
@@ -989,7 +1050,8 @@
     const row = event.target.closest('[data-id]');
     const task = tasks.find(item => item.id === row?.dataset.id);
     if (!task) return;
-    if (event.target.closest('[data-running-open]')) { openTaskDetail(task); return; }
+    const detailTrigger = event.target.closest('[data-running-open]');
+    if (detailTrigger) { openTaskDetail(task, { trigger: detailTrigger }); return; }
     const cell = event.target.closest('[data-running-date]');
     if (!cell) return;
     const date = cell.dataset.runningDate;
@@ -1070,7 +1132,7 @@
   });
   function renderQuickTaskList(activeTasks) {
     $('quick-active-count').textContent = activeTasks.length;
-    $('quick-task-list').innerHTML = activeTasks.length ? activeTasks.slice(0, 8).map(task => `<div class="quick-task-row" data-quick-task-id="${escape(task.id)}">${renderTaskCheck(task, 'quick-task-check')}<span class="quick-task-title">${renderTaskText(task.title)}</span>${renderTaskRecurrence(task)}${task.dueDate ? `<small>${escape(overdue(task) ? formatDate(task.dueDate) : formatTaskDate(task.dueDate))}${task.dueTime ? ` · ${escape(task.dueTime)}` : ''}</small>` : ''}</div>${(task.subtasks || []).map(subtask => `<label class="quick-subtask-row ${subtask.completed ? 'is-completed' : ''}" data-quick-task-id="${escape(task.id)}" data-quick-subtask-id="${escape(subtask.id)}"><input type="checkbox" ${subtask.completed ? 'checked' : ''}><span>${escape(subtask.title)}</span></label>`).join('')}`).join('') : '<div class="empty">Активных задач нет</div>';
+    $('quick-task-list').innerHTML = activeTasks.length ? activeTasks.slice(0, 8).map(task => `<div class="quick-task-row" data-quick-task-id="${escape(task.id)}">${renderTaskCheck(task, 'quick-task-check')}<span class="quick-task-title">${renderTaskText(task.title)}</span>${renderTaskRecurrence(task)}${task.dueDate ? `<small>${escape(overdue(task) ? formatDate(task.dueDate) : formatTaskDate(task.dueDate))}${task.dueTime ? ` · ${escape(task.dueTime)}` : ''}</small>` : ''}</div>${(task.subtasks || []).map(subtask => `<label class="quick-subtask-row ${subtask.completed ? 'is-completed' : ''}" data-quick-task-id="${escape(task.id)}" data-quick-subtask-id="${escape(subtask.id)}"><input type="checkbox" ${subtask.completed ? 'checked' : ''}><span>${escape(subtask.title)}</span></label>`).join('')}`).join('') : t.markup('<div class="empty">Активных задач нет</div>');
   }
   $('task-week-days').addEventListener('click', event => {
     const button = event.target.closest('[data-task-date]');
@@ -1080,11 +1142,12 @@
   });
   $('task-week-days').addEventListener('keydown', event => {
     const button = event.target.closest('[data-task-date]');
-    if (!button || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
+    if (!button) return;
     const date = new Date(`${button.dataset.taskDate}T12:00:00`);
-    const weekday = (date.getDay() + 6) % 7;
-    date.setDate(date.getDate() + (event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : event.key === 'Home' ? -weekday : 6 - weekday));
+    const offset = window.letsTodoTaskProperties.calendarDayOffset(date, event.key, taskCalendarMonth);
+    if (offset === undefined) return;
+    event.preventDefault();
+    date.setDate(date.getDate() + offset);
     selectTaskDate(toIsoDate(date));
     $('task-week-days').querySelector(`[data-task-date="${selectedTaskDate}"]`)?.focus({ preventScroll: true });
   });
@@ -1115,18 +1178,22 @@
   $('window-close').addEventListener('click', () => window.letsTodo?.closeWindow?.());
   const taskFilterButton = $('task-filter-button');
   const taskFilterPanel = $('task-filter-panel');
-  function positionHeaderPopover(button, panel) {
+  function positionHeaderPopover(button, panel, alignStart = false) {
     if (!panel.matches(':popover-open')) return;
     const anchor = button.getBoundingClientRect();
     const height = window.visualViewport?.height || innerHeight;
-    const above = Math.max(0, anchor.top - 16);
+    const top = alignStart ? Math.max(8, parseFloat(getComputedStyle(document.body).getPropertyValue('--record-top')) || 0) : 8;
+    const above = Math.max(0, anchor.top - top - 8);
     const below = Math.max(0, height - anchor.bottom - 16);
+    panel.style.maxHeight = alignStart ? `${height - top - 8}px` : '';
     const openBelow = panel.scrollHeight + 2 <= below || below >= above;
-    panel.style.maxHeight = `${openBelow ? below : above}px`;
-    panel.style.left = `${Math.max(8, Math.min(anchor.right - panel.offsetWidth, innerWidth - panel.offsetWidth - 8))}px`;
-    panel.style.top = `${openBelow ? anchor.bottom + 8 : anchor.top - panel.offsetHeight - 8}px`;
+    if (!alignStart) panel.style.maxHeight = `${openBelow ? below : above}px`;
+    const left = alignStart ? anchor.left : anchor.right - panel.offsetWidth;
+    panel.style.left = `${Math.max(8, Math.min(left, innerWidth - panel.offsetWidth - 8))}px`;
+    const preferredTop = openBelow ? anchor.bottom + 8 : anchor.top - panel.offsetHeight - 8;
+    panel.style.top = `${Math.max(top, Math.min(preferredTop, height - panel.offsetHeight - 8))}px`;
   }
-  function positionTaskFilters() { positionHeaderPopover(taskFilterButton, taskFilterPanel); }
+  function positionTaskFilters() { positionHeaderPopover(taskFilterButton, taskFilterPanel, true); }
   function closeTaskFilters(returnFocus = false) {
     if (!taskFilterPanel.matches(':popover-open')) return;
     taskFilterPanel.hidePopover();
@@ -1168,13 +1235,13 @@
     const input = $('task-tag-manager-name');
     const [id, ...rest] = parseTagText(input.value);
     const status = $('task-tag-manager-status');
-    if (!id || rest.length) { status.textContent = 'Введите один тег без пробелов.'; return; }
-    if (tagCatalog().some(tag => tag.id === id)) { status.textContent = 'Этот тег уже есть.'; return; }
+    if (!id || rest.length) { status.textContent = t('Введите один тег без пробелов.'); return; }
+    if (tagCatalog().some(tag => tag.id === id)) { status.textContent = t('Этот тег уже есть.'); return; }
     localStorage.setItem(taskTagsKey, JSON.stringify([...readTagCatalog(), { id: `tag:${id}`, name: id }]));
     input.value = '';
     window.dispatchEvent(new CustomEvent('lets-todo:data-changed'));
     render();
-    status.textContent = `Тег #${id} добавлен.`;
+    status.textContent = t`Тег #${id} добавлен.`;
   });
   $('task-tag-manager-list').addEventListener('click', event => {
     const remove = event.target.closest('[data-tag-delete]')?.dataset.tagDelete;
@@ -1185,7 +1252,7 @@
       if (managedTagFilter === remove) managedTagFilter = null;
       window.dispatchEvent(new CustomEvent('lets-todo:data-changed'));
       render();
-      $('task-tag-manager-status').textContent = `Тег #${remove} удалён.`;
+      $('task-tag-manager-status').textContent = t`Тег #${remove} удалён.`;
       ($('task-tag-manager-list').querySelector('button') || $('task-tag-manager-name')).focus({ preventScroll: true });
     } else if (show) {
       managedTagFilter = show;
@@ -1275,10 +1342,13 @@
   const profileEmojis = ['🙂', '😊', '😎', '🧠', '💻', '🎯', '🚀', '🔥', '🌿', '⭐', '🐱', '🦊'];
   let selectedProfileEmoji = profile.emoji || '🙂';
   const renderProfileEmojis = () => { $('profile-emoji-options').innerHTML = profileEmojis.map(emoji => `<button class="${emoji === selectedProfileEmoji ? 'selected' : ''}" type="button" data-profile-emoji="${emoji}">${emoji}</button>`).join(''); };
-  $('edit-profile').addEventListener('click', () => { $('profile-name-input').value = profile.name || 'Мой профиль'; selectedProfileEmoji = profile.emoji || '🙂'; renderProfileEmojis(); profileDialog.showModal(); setTimeout(() => $('profile-name-input').focus(), 30); });
+  $('edit-profile').addEventListener('click', () => { $('profile-name-input').value = profile.name || t('Мой профиль'); selectedProfileEmoji = profile.emoji || '🙂'; renderProfileEmojis(); profileDialog.showModal(); setTimeout(() => $('profile-name-input').focus(), 30); });
   $('profile-emoji-options').addEventListener('click', event => { const button = event.target.closest('[data-profile-emoji]'); if (!button) return; selectedProfileEmoji = button.dataset.profileEmoji; renderProfileEmojis(); });
   $('profile-editor-form').addEventListener('submit', event => { if (event.submitter?.value !== 'save') return; event.preventDefault(); const name = $('profile-name-input').value.trim(); if (!name) return; profile = { id: 'profile', name, emoji: selectedProfileEmoji }; localStorage.setItem(profileKey, JSON.stringify([profile])); window.dispatchEvent(new CustomEvent('lets-todo:data-changed')); renderProfile(); renderHomeAtmosphere(); profileDialog.close(); });
-  document.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', () => showPage(button.dataset.page)));
+  document.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', event => {
+    if (button.matches('.record-back')) transitionBack(() => showPage(button.dataset.page), event.isTrusted);
+    else showPage(button.dataset.page);
+  }));
   window.addEventListener('lets-todo:navigate', event => showPage(event.detail));
   document.querySelectorAll('[data-period]').forEach(button => button.addEventListener('click', () => { statsPeriod = button.dataset.period; document.querySelectorAll('[data-period]').forEach(item => item.classList.toggle('active', item === button)); renderStatistics(); }));
   function openSettings(section, returnPage) {
@@ -1301,11 +1371,11 @@
       tags,
     };
     const labels = {
-      date: draftFields.dueDate.value ? formatTaskDate(draftFields.dueDate.value) : 'Дата',
-      time: draftFields.dueTime.value || 'Время',
-      repeat: repeat.value ? repeat.selectedOptions[0].textContent : 'Повтор',
-      priority: priority.value ? priority.selectedOptions[0].textContent : 'Приоритет',
-      tags: tags || 'Теги',
+      date: draftFields.dueDate.value ? formatTaskDate(draftFields.dueDate.value) : t('Дата'),
+      time: draftFields.dueTime.value || t('Время'),
+      repeat: repeat.value ? repeat.selectedOptions[0].textContent : t('Повтор'),
+      priority: priority.value ? priority.selectedOptions[0].textContent : t('Приоритет'),
+      tags: tags || t('Теги'),
     };
     document.querySelectorAll('[data-draft-option]').forEach(button => {
       const option = button.dataset.draftOption;
@@ -1334,7 +1404,7 @@
       else if (key === 'recurrence') {
         const label = parsed.recurrence?.label || '';
         input.value = [...input.options].some(option => option.value === label) ? label : 'text';
-        input.querySelector('[value="text"]').textContent = label || 'Из названия';
+        input.querySelector('[value="text"]').textContent = label || t('Из названия');
       } else input.value = parsed[key] || '';
     });
     refreshDraftOptionLabels();
@@ -1347,11 +1417,11 @@
     const preview = $('task-draft-meta');
     $('quick-add').classList.toggle('has-draft', Boolean(raw));
     if (!raw) { preview.hidden = true; preview.innerHTML = ''; return; }
-    const priorityLabels = { urgent: 'Срочно', important: 'Важно', 'not-urgent': 'Не срочно' };
+    const priorityLabels = { urgent: t('Срочно'), important: t('Важно'), 'not-urgent': t('Не срочно') };
     const parts = [];
     if (parsed.dueDate) parts.push(`<span class="draft-date">${icon('calendar')} ${escape(formatTaskDate(parsed.dueDate))}</span>`);
     if (parsed.dueTime) parts.push(`<span class="draft-time">${icon('clock')} ${escape(parsed.dueTime)}</span>`);
-    if (parsed.recurrence) parts.push(`<span class="draft-repeat">${icon('repeat')} ${escape(parsed.recurrence.label || 'Повторяется')}</span>`);
+    if (parsed.recurrence) parts.push(`<span class="draft-repeat">${icon('repeat')} ${escape(parsed.recurrence.label || t('Повторяется'))}</span>`);
     if (parsed.priority) parts.push(`<span class="draft-priority draft-priority--${escape(parsed.priority)}">${icon('flag')}${escape(priorityLabels[parsed.priority])}</span>`);
     (parsed.tags || []).forEach(tag => parts.push(`<span class="draft-tag">${icon('hash')}${escape(tag)}</span>`));
     preview.innerHTML = parts.join('');
@@ -1359,9 +1429,31 @@
   };
   const inputFallbackDate = () => currentPage === 'tasks' && !document.body.classList.contains('quick-window') ? selectedTaskDate : null;
   const mainInput = window.letsTodoTaskComposer.attach(composer, { fallbackDate: inputFallbackDate, onChange: renderDraftPreview });
+  const languageDraftKey = 'lets-todo.ui.language-draft';
+  window.addEventListener('lets-todo:language-changing', () => {
+    const snapshot = mainInput.snapshot();
+    const description = $('task-draft-description').value;
+    if (!snapshot.raw && !description && !editedDraftFields.size) return;
+    const fields = Object.fromEntries([...editedDraftFields].map(key => [key, draftFields[key].value]));
+    sessionStorage.setItem(languageDraftKey, JSON.stringify({ snapshot, description, fields, reminder: $('draft-reminder').value }));
+  });
+  const languageDraft = sessionStorage.getItem(languageDraftKey);
+  if (languageDraft) {
+    sessionStorage.removeItem(languageDraftKey);
+    try {
+      const { snapshot, description, fields, reminder } = JSON.parse(languageDraft);
+      for (const [key, value] of Object.entries(fields)) {
+        draftFields[key].value = value;
+        editedDraftFields.add(key);
+      }
+      $('task-draft-description').value = description;
+      $('draft-reminder').value = reminder;
+      mainInput.restoreDraft(snapshot);
+    } catch { mainInput.clear(); }
+  }
   let quickSelectedTags = [];
   let quickTagsEdited = false;
-  const refreshQuickTagLabel = () => { $('quick-task-tag-value').textContent = quickSelectedTags.length ? quickSelectedTags.map(tag => `#${tag}`).join(', ') : 'Добавить теги'; };
+  const refreshQuickTagLabel = () => { $('quick-task-tag-value').textContent = quickSelectedTags.length ? quickSelectedTags.map(tag => `#${tag}`).join(', ') : t('Добавить теги'); };
   const renderQuickTags = () => { renderTagChoices('quick-task-tags', quickSelectedTags); refreshQuickTagLabel(); };
   $('quick-task-tags').addEventListener('change', event => {
     const input = event.target.closest('[data-pick-tag]');
@@ -1378,7 +1470,7 @@
   const clearDraftDescription = id => { const input = $(id); input.value = ''; input.hidden = true; input.style.height = ''; };
   const attachDraftDescription = (title, id, formId) => {
     const input = $(id);
-    title.setAttribute('aria-description', `${title.getAttribute('aria-description') || ''} Tab — добавить подпись задачи.`);
+    title.setAttribute('aria-description', t`${title.getAttribute('aria-description') || ''} Tab — добавить подпись задачи.`);
     const resize = () => { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; };
     title.addEventListener('keydown', event => {
       if (event.key !== 'Tab' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing || !title.textContent.trim()) return;
@@ -1441,7 +1533,7 @@
     window.dispatchEvent(new CustomEvent('lets-todo:popover-open', { detail: draftEditor }));
     draftEditorAnchor = button;
     if (field === 'time') renderDraftReminders();
-    const headings = { time: 'Время', tags: 'Теги' };
+    const headings = { time: t('Время'), tags: t('Теги') };
     draftEditor.setAttribute('aria-label', headings[field]);
     draftEditor.querySelectorAll('[data-draft-editor-field]').forEach(group => { group.hidden = group.dataset.draftEditorField !== field; });
     draftEditor.hidden = false;
@@ -1456,8 +1548,9 @@
   document.addEventListener('pointerdown', event => {
     if (draftEditorAnchor && !draftEditor.contains(event.target) && !draftEditorAnchor.contains(event.target)) closeDraftEditor();
   });
-  window.letsTodoNavigation = { back() {
+  window.letsTodoNavigation = { transitionBack, back({ animate = false } = {}) {
     if (document.documentElement.classList.contains('device-lock-required')) return false;
+    if (backScreenTransition) return true;
     if (taskSubtasks.backFromEdit()) return true;
     const popovers = [...document.querySelectorAll(':popover-open:not(.undo-notice)')];
     if (popovers.length) {
@@ -1477,20 +1570,24 @@
     }
     const privacyClose = document.querySelector('#privacy-modal.is-open [data-privacy-close]');
     const editorClose = document.querySelector('#habit-editor-modal.is-open [data-editor-close]');
-    if (privacyClose || editorClose) { (privacyClose || editorClose).click(); return true; }
-    if (detailModal.classList.contains('is-open')) {
-      if (!closeTaskDetailSection()) closeTaskDetail();
+    if (privacyClose || editorClose) {
+      if (privacyClose) privacyClose.click();
+      else transitionBack(() => editorClose.click(), animate);
       return true;
     }
-    if (quickAddModal.classList.contains('is-open')) { closeQuickAdd(); return true; }
+    if (detailModal.classList.contains('is-open')) {
+      if (!closeTaskDetailSection()) transitionBack(closeTaskDetail, animate);
+      return true;
+    }
+    if (quickAddModal.classList.contains('is-open')) { transitionBack(closeQuickAdd, animate); return true; }
     if (workspaceDialog.open) {
       const back = workspaceDialog.querySelector('.app-page:not([hidden]) .back-link[data-page]');
-      if (back) back.click(); else backFromWorkspace();
+      if (back) transitionBack(() => back.click(), animate); else backFromWorkspace(animate);
       return true;
     }
     if (!$('habit-detail-page').hidden) {
       if (!$('habit-pause-form').hidden) $('habit-pause-cancel').click();
-      else $('habit-detail-page').querySelector('.back-link').click();
+      else transitionBack(() => $('habit-detail-page').querySelector('.back-link').click(), animate);
       return true;
     }
     if (taskCalendarVisible) {
@@ -1523,9 +1620,49 @@
     collapseQuickAdd();
   };
   $('task-draft-discard').addEventListener('click', resetQuickAdd);
-  document.addEventListener('pointerdown', event => {
-    if (!insideQuickAdd(event.target)) collapseQuickAdd();
-  });
+  function outsideDismissal(target) {
+    const popup = [...document.querySelectorAll(':popover-open:not(.undo-notice)')].at(-1);
+    if (popup) {
+      if (popup.contains(target)) return null;
+      if (popup.id === 'task-property-popover') return () => taskPropertyPopover.close(taskPropertyPopover.owns(popup, $('quick-add')));
+      if (popup === draftEditor) return () => closeDraftEditor(true);
+      if (popup === taskFilterPanel) return () => closeTaskFilters();
+      if (popup === profileMenu) return () => closeProfileMenu();
+      if (popup === detailTagPicker) return () => showDetailPanel(null);
+      return () => popup.hidePopover();
+    }
+    const tokenMenu = $('composer-token-menu');
+    if (!tokenMenu.hidden) return tokenMenu.contains(target) ? null : () => window.letsTodoTaskComposer.closeMenu();
+    const taskActions = $('task-detail-menu');
+    if (taskActions.open) return taskActions.contains(target) ? null : () => { taskActions.open = false; };
+    if ($('quick-add').classList.contains('is-expanded') && !insideQuickAdd(target)) {
+      return () => {
+        if (insideQuickAdd(document.activeElement)) document.activeElement.blur();
+        collapseQuickAdd();
+      };
+    }
+    return null;
+  }
+  let consumeOutsideClick = false;
+  window.addEventListener('pointerdown', event => {
+    consumeOutsideClick = false;
+    if (event.button !== 0 || !event.isPrimary) return;
+    const dismiss = outsideDismissal(event.target);
+    if (!dismiss) return;
+    consumeOutsideClick = true;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    dismiss();
+  }, true);
+  window.addEventListener('pointercancel', () => { consumeOutsideClick = false; }, true);
+  window.addEventListener('click', event => {
+    const dismiss = event.detail === 0 && outsideDismissal(event.target);
+    if (!(consumeOutsideClick && event.detail > 0) && !dismiss) return;
+    consumeOutsideClick = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (dismiss) dismiss();
+  }, true);
   document.addEventListener('focusout', event => {
     if (!insideQuickAdd(event.target) || insideQuickAdd(event.relatedTarget)) return;
     // Tapping a label can blur the text input before the checkbox receives focus.
@@ -1592,7 +1729,7 @@
     openCreatedTask = false;
     createTask(rawTitle, values, task => {
       resetQuickAdd();
-      if (shouldOpen) openTaskDetail(task, true);
+      if (shouldOpen) openTaskDetail(task, { focusSubtask: true, trigger: composer });
       else { composer.focus(); expandQuickAdd(); }
     }, $('task-draft-description').value, options);
   });
@@ -1621,14 +1758,24 @@
     }, $('quick-task-description').value, options);
   });
   $('clear-completed').addEventListener('click', () => {
-    const archivedTasks = archiveTasks();
-    if (!archivedTasks.length && !window.letsTodoHabitArchive?.entries().length) return;
-    if (!confirm('Очистить архив задач и записей? Данные останутся в статистике.')) return;
-    const clearedAt = Date.now();
-    // Keep completion dates and habit history for statistics and device sync.
-    archivedTasks.forEach(task => { task.archiveClearedAt = clearedAt; });
-    window.letsTodoHabitArchive?.clear();
-    save();
+    const taskIds = new Set(archiveTasks().map(task => task.id));
+    const habitArchive = window.letsTodoHabitArchive;
+    const habitIds = new Set(habitArchive?.entries().map(entry => entry.id));
+    if (!taskIds.size && !habitIds.size) return;
+    window.letsTodoConfirmDestructiveAction({
+      title: t('Очистить архив?'),
+      description: t('Задачи и записи исчезнут из архива. Данные останутся в статистике.'),
+      confirmLabel: t('Очистить архив'),
+      returnFocus: $('clear-completed'),
+      onConfirm() {
+        const clearedAt = Date.now();
+        // Keep completion dates and habit history for statistics and device sync.
+        archiveTasks().filter(task => taskIds.has(task.id)).forEach(task => { task.archiveClearedAt = clearedAt; });
+        habitArchive?.clear(habitIds, clearedAt);
+        save();
+        $('archive-heading').focus({ preventScroll: true });
+      },
+    });
   });
   const onTaskList = (type, handler) => ['task-list', 'archive-list'].forEach(id => $(id).addEventListener(type, handler));
   function removeTaskSubtask(task, id) {
@@ -1669,6 +1816,19 @@
     completeTask(task, event.target.checked);
   });
   const detailModal = $('task-detail-modal');
+  const taskDetailBackground = document.querySelector('.app-shell');
+  const taskDetailCloseButton = $('task-detail-close');
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Tab' || event.defaultPrevented || !detailModal.classList.contains('is-open')) return;
+    if (event.target.closest?.('dialog[open], :popover-open, #device-lock-screen')) return;
+    const controls = [...detailModal.querySelectorAll('a[href], button, input, select, textarea, summary, [contenteditable="true"], [tabindex]')]
+      .filter(control => control.tabIndex >= 0 && !control.matches(':disabled') && control.getClientRects().length);
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (detailModal.contains(document.activeElement) && document.activeElement !== (event.shiftKey ? first : last)) return;
+    event.preventDefault();
+    (event.shiftKey ? last : first)?.focus();
+  });
   const detailDescription = $('task-detail-description');
   const detailDescriptionPreview = $('task-detail-description-preview');
   const detailDescriptionText = $('task-detail-description-text');
@@ -1755,8 +1915,8 @@
   const renderDetailTags = tags => {
     const text = tags.join(' · ');
     renderTagChoices('task-detail-tags', tags);
-    $('task-detail-tag-value').textContent = text || 'Теги';
-    detailTagToggle.title = text ? `Теги: ${text}` : 'Теги';
+    $('task-detail-tag-value').textContent = text || t('Теги');
+    detailTagToggle.title = text ? t`Теги: ${text}` : t('Теги');
     detailTagToggle.setAttribute('aria-label', detailTagToggle.title);
     detailTagToggle.classList.toggle('has-tags', Boolean(tags.length));
   };
@@ -1827,7 +1987,34 @@
     return true;
   };
   let taskDetailFromArchive = false;
-  const closeTaskDetail = () => { if (detailModal.contains(document.activeElement)) document.activeElement.blur(); taskChecklist.reset(); taskPropertyPopover.close(); showDetailPanel(null); taskSubtasks.hideEditNotice(); detailModal.classList.remove('is-open'); detailModal.setAttribute('aria-hidden', 'true'); detailTaskId = null; updateChromeScroll(); if (taskDetailFromArchive) { taskDetailFromArchive = false; showPage('archive'); } };
+  let taskDetailOrigin;
+  const closeTaskDetail = () => {
+    if (detailModal.contains(document.activeElement)) document.activeElement.blur();
+    taskChecklist.reset();
+    taskPropertyPopover.close();
+    showDetailPanel(null);
+    detailMenu.open = false;
+    taskSubtasks.hideEditNotice();
+    detailModal.classList.remove('is-open');
+    detailModal.setAttribute('aria-hidden', 'true');
+    detailTaskId = null;
+    taskDetailBackground.inert = false;
+    updateChromeScroll();
+    const origin = taskDetailOrigin;
+    taskDetailOrigin = null;
+    if (taskDetailFromArchive) {
+      taskDetailFromArchive = false;
+      showPage('archive');
+    }
+    if (origin?.trigger?.isConnected && origin.trigger.getClientRects().length) {
+      origin.trigger.focus({ preventScroll: true });
+      if (document.activeElement === origin.trigger) return;
+    }
+    const row = origin?.listId && $(origin.listId).querySelector(`[data-id="${CSS.escape(origin.taskId)}"]`);
+    const fallback = origin?.listId === 'archive-list' ? $('archive-heading') : $('task-filter-button');
+    const restored = row?.querySelector('[data-running-open]') || row;
+    (restored?.getClientRects().length ? restored : fallback)?.focus({ preventScroll: true });
+  };
   function updateTaskCompletion(task) {
     const completed = isDetailTaskCompleted(task);
     $('task-detail-pause').hidden = completed || Boolean(task.archiveClearedAt) || !task.startedAt;
@@ -1836,12 +2023,12 @@
     const canComplete = completed || !hasUnfinishedSubtasks(task);
     detailComplete.disabled = !canComplete;
     detailComplete.classList.toggle('is-completed', completed);
-    detailComplete.title = completed ? 'Отменить выполнение задачи' : canComplete ? '' : subtaskCompletionHint;
+    detailComplete.title = completed ? t('Отменить выполнение задачи') : canComplete ? '' : subtaskCompletionHint;
     $('task-detail-complete-hint').hidden = canComplete;
     if (canComplete) detailComplete.removeAttribute('aria-describedby');
     else detailComplete.setAttribute('aria-describedby', 'task-detail-complete-hint');
     $('task-detail-complete-icon').hidden = !completed;
-    $('task-detail-complete-label').textContent = completed ? 'Выполнено' : 'Выполнить задачу';
+    $('task-detail-complete-label').textContent = completed ? t('Выполнено') : t('Выполнить задачу');
     taskChecklist.setProgress(subtasks);
   }
   const renderTaskDetail = (fromDeviceSync = false) => {
@@ -1854,28 +2041,33 @@
     renderDetailDescription(document.activeElement === detailDescription);
     $('task-detail-date').value = task.dueDate || '';
     $('task-detail-time').value = task.dueTime || '';
-    const dueLabel = task.dueDate === today() ? 'Сегодня' : task.dueDate ? formatTaskDate(task.dueDate) : '';
+    const dueLabel = task.dueDate === today() ? t('Сегодня') : task.dueDate ? formatTaskDate(task.dueDate) : '';
     const timeLabel = task.dueTime && task.endTime ? `${task.dueTime}–${task.endTime}` : task.dueTime;
-    $('task-detail-schedule-label').textContent = [dueLabel, timeLabel].filter(Boolean).join(', ') || 'Дата и время';
+    $('task-detail-schedule-label').textContent = [dueLabel, timeLabel].filter(Boolean).join(', ') || t('Дата и время');
     detailScheduleToggle.classList.toggle('has-value', Boolean(task.dueDate || task.dueTime));
     const priority = window.letsTodoTaskProperties.priorities[task.priority] || '';
     detailPriority.dataset.priority = priority ? task.priority : '';
-    $('task-detail-priority-label').textContent = priority || 'Приоритет';
+    $('task-detail-priority-label').textContent = priority || t('Приоритет');
     const reminder = $('task-reminder');
     reminder.value = String(task.reminderMinutes || 0);
     renderDetailSelectChip(reminder);
     renderDetailTags(task.tags || []);
     const repeat = $('task-repeat-label');
     const repeatLabel = task.recurrence?.label || '';
-    repeat.querySelector('[value="custom"]').textContent = repeatLabel || 'Другой повтор';
+    repeat.querySelector('[value="custom"]').textContent = repeatLabel || t('Другой повтор');
     repeat.value = !task.recurrence ? '' : [...repeat.options].some(option => option.value === repeatLabel) ? repeatLabel : 'custom';
     renderDetailSelectChip(repeat);
     taskSubtasks.renderRows([[$('subtask-list'), (task.subtasks || []).map(subtask => taskSubtasks.row(subtask)).join('')]], fromDeviceSync);
   };
-  function openTaskDetail(task, focusSubtask = false) {
+  function openTaskDetail(task, { focusSubtask = false, trigger = document.activeElement } = {}) {
     if (!taskIsVisible(task)) return;
-    taskDetailFromArchive = workspaceDialog.open && !$('archive-page').hidden;
-    if (taskDetailFromArchive) workspaceDialog.close();
+    if (!detailTaskId) {
+      taskDetailFromArchive = workspaceDialog.open && !$('archive-page').hidden;
+      const listId = trigger?.closest('#task-list, #archive-list, #running-list')?.id
+        || (taskDetailFromArchive ? 'archive-list' : taskViewMode === 'running' ? 'running-list' : 'task-list');
+      taskDetailOrigin = { trigger, listId, taskId: task.id };
+      if (taskDetailFromArchive) workspaceDialog.close();
+    }
     detailTaskId = task.id;
     detailMenu.open = false;
     showDetailPanel(null);
@@ -1887,9 +2079,8 @@
     renderTaskDetail();
     $('task-detail-new-tag').value = '';
     taskChecklist.reset();
-    if (focusSubtask) setTimeout(() => {
-      if (detailTaskId === task.id) subtaskInput.focus();
-    }, 50);
+    (focusSubtask ? subtaskInput : taskDetailCloseButton).focus({ preventScroll: true });
+    taskDetailBackground.inert = true;
   }
   const saveDetailTags = tags => {
     const task = tasks.find(item => item.id === detailTaskId);
@@ -1912,7 +2103,7 @@
   };
   $('task-detail-add-tag').addEventListener('click', addDetailTag);
   $('task-detail-new-tag').addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); addDetailTag(); } });
-  $('task-detail-close').addEventListener('click', closeTaskDetail);
+  taskDetailCloseButton.addEventListener('click', event => transitionBack(closeTaskDetail, event.isTrusted));
   for (const { trigger, panel } of detailPanels) {
     trigger.addEventListener('click', () => showDetailPanel(panel.hidden ? trigger : null));
   }
@@ -1929,37 +2120,42 @@
     task.startedAt = null; save(); renderTaskDetail();
   });
   const recordDeleteDialog = $('record-delete-dialog');
-  let pendingDeletion;
-  window.letsTodoConfirmRecordDeletion = ({ title, description, onConfirm, returnFocus }) => {
+  let pendingConfirmation;
+  window.letsTodoConfirmDestructiveAction = ({ title, description, confirmLabel = t('Удалить'), onConfirm, returnFocus }) => {
     if (recordDeleteDialog.open) return;
-    pendingDeletion = { onConfirm, returnFocus };
+    pendingConfirmation = { onConfirm, returnFocus };
     $('record-delete-heading').textContent = title;
     $('record-delete-description').textContent = description;
+    recordDeleteDialog.querySelector('[value="delete"]').textContent = confirmLabel;
     recordDeleteDialog.showModal();
   };
-  const finishRecordDeletion = confirmed => {
-    const request = pendingDeletion;
-    pendingDeletion = null;
+  const finishConfirmation = confirmed => {
+    const request = pendingConfirmation;
+    pendingConfirmation = null;
     recordDeleteDialog.close();
     if (confirmed) request?.onConfirm();
-    else request?.returnFocus?.focus({ preventScroll: true });
+    else {
+      const target = typeof request?.returnFocus === 'function' ? request.returnFocus() : request?.returnFocus;
+      target?.focus({ preventScroll: true });
+    }
   };
   recordDeleteDialog.querySelector('form').addEventListener('submit', event => {
     event.preventDefault();
-    finishRecordDeletion(event.submitter?.value === 'delete');
+    finishConfirmation(event.submitter?.value === 'delete');
   });
   recordDeleteDialog.addEventListener('cancel', event => {
     event.preventDefault();
-    finishRecordDeletion(false);
+    finishConfirmation(false);
   });
   function confirmTaskDeletion(task, returnFocus) {
-    window.letsTodoConfirmRecordDeletion({
-      title: 'Удалить задачу?', description: task.title, returnFocus,
+    window.letsTodoConfirmDestructiveAction({
+      title: t('Удалить задачу?'), description: task.title, returnFocus,
       onConfirm() {
         if (!tasks.some(item => item.id === task.id)) return;
         tasks = tasks.filter(item => item.id !== task.id);
         save();
         if (detailTaskId === task.id) closeTaskDetail();
+        else if (typeof returnFocus === 'function') returnFocus()?.focus({ preventScroll: true });
       },
     });
   }
@@ -2056,9 +2252,107 @@
     list.hidden = !expanded;
     toggle.setAttribute('aria-expanded', String(expanded));
   });
-  onTaskList('click', event => { const row = event.target.closest('[data-id]'); if (!row || event.target.closest('.task-check, .subtask-check, [data-subtask-id], [data-action], [data-task-subtasks-toggle], a')) return; const task = tasks.find(t => t.id === row.dataset.id); if (task) openTaskDetail(task); });
-  onTaskList('keydown', event => { if (event.defaultPrevented || (event.key !== 'Enter' && event.key !== ' ')) return; const row = event.target.closest('[data-id]'); if (!row || event.target.closest('button, input, textarea, a, [data-subtask-edit]')) return; event.preventDefault(); const task = tasks.find(t => t.id === row.dataset.id); if (task) openTaskDetail(task); });
-  onTaskList('click', event => { const anchor = event.target.closest('[data-action]'), action = anchor?.dataset.action, row = event.target.closest('[data-id]'); if (!action || !row) return; const task = tasks.find(t => t.id === row.dataset.id); if (!task) return; if (['date', 'time', 'priority', 'tag'].includes(action)) taskPropertyPopover.open(task, action, anchor); if (action === 'delete') confirmTaskDeletion(task, anchor); });
+  onTaskList('click', event => { const row = event.target.closest('[data-id]'); if (!row || event.target.closest('.task-check, .subtask-check, [data-subtask-id], [data-action], [data-task-subtasks-toggle], .task-meta, a')) return; const task = tasks.find(t => t.id === row.dataset.id); if (task) openTaskDetail(task, { trigger: row }); });
+  onTaskList('keydown', event => { if (event.defaultPrevented || (event.key !== 'Enter' && event.key !== ' ')) return; const row = event.target.closest('[data-id]'); if (!row || event.target.closest('button, input, textarea, a, [data-subtask-edit]')) return; event.preventDefault(); const task = tasks.find(t => t.id === row.dataset.id); if (task) openTaskDetail(task, { trigger: row }); });
+  onTaskList('click', event => { const anchor = event.target.closest('[data-action]'), action = anchor?.dataset.action, row = event.target.closest('[data-id]'); if (!action || !row) return; const task = tasks.find(t => t.id === row.dataset.id); if (!task) return; if (['time', 'priority'].includes(action)) taskPropertyPopover.open(task, action, anchor); if (action === 'delete') confirmTaskDeletion(task, anchor); });
+
+  function taskContextActions(task, focusTarget) {
+    const completed = isDetailTaskCompleted(task);
+    const completionBlocked = !completed && hasUnfinishedSubtasks(task);
+    const open = () => openTaskDetail(task, { trigger: focusTarget() });
+    const openProperty = field => taskPropertyPopover.open(task, field, focusTarget(), focusTarget);
+    return [
+      { label: t('Открыть задачу'), icon: 'arrow-up-right', run: open },
+      { label: t('Изменить дату…'), icon: 'calendar', run: () => openProperty('date') },
+      { label: t('Изменить приоритет…'), icon: 'flag', run: () => openProperty('priority') },
+      { label: completed ? t('Отменить выполнение') : t('Выполнить задачу'), icon: completed ? 'rotate-ccw' : 'check',
+        disabled: completionBlocked, description: completionBlocked ? subtaskCompletionHint : '', run() {
+          completeTask(task, !completed);
+          focusTarget()?.focus({ preventScroll: true });
+        } },
+      { label: t('Удалить задачу…'), icon: 'trash-2', danger: true, run: () => confirmTaskDeletion(task, focusTarget) },
+    ];
+  }
+
+  function openRecordContext(row, point) {
+    const container = row.closest('#task-list, #archive-list, #today-habits-content, #running-list');
+    const origin = container.id === 'archive-list' ? 'archive' : 'tasks';
+    const id = row.dataset.id ?? row.dataset.entryId ?? row.dataset.runningHabit;
+    const key = row.dataset.id ? 'data-id' : row.dataset.entryId ? 'data-entry-id' : 'data-running-habit';
+    const selector = `[${key}="${CSS.escape(id)}"]:not([data-subtask-id])`;
+    const preferred = '[data-running-open], [data-open-entry], [data-running-habit-open]';
+    const focusTarget = () => {
+      const current = container.querySelector(selector);
+      return current?.querySelector(preferred) || current || $(origin === 'archive' ? 'archive-heading' : 'task-filter-button');
+    };
+    const task = key === 'data-id' && tasks.find(item => item.id === id && !item.archiveClearedAt && taskIsVisible(item));
+    const actions = task ? taskContextActions(task, focusTarget)
+      : key !== 'data-id' ? window.letsTodoHabitContext?.actions(id, origin, focusTarget) : null;
+    if (!actions?.length) return false;
+    taskPropertyPopover.openActions(focusTarget(), task ? t('Действия с задачей') : t('Действия с записью'), actions, point, focusTarget);
+    return true;
+  }
+
+  function rowForContext(target, wholeTask = false) {
+    const row = target.closest?.('#task-list .task[data-id], #archive-list .task, #today-habits-content .habit-card, #running-list :is(.running-task, .running-habit, .running-subtask)');
+    if (!row) return null;
+    if (wholeTask && row.matches('.running-subtask')) {
+      return $('running-list').querySelector(`.running-task[data-id="${CSS.escape(row.dataset.id)}"]`);
+    }
+    if (wholeTask && row.dataset.id) return row;
+    return target.closest('a, [data-subtask-id], textarea:not([readonly]), input:not([type="checkbox"]), select, [contenteditable="true"]') ? null : row;
+  }
+  const androidContextMenus = document.documentElement.classList.contains('platform-android');
+  let heldRecord, press;
+  function cancelHold() {
+    clearTimeout(press?.timer);
+    press = null;
+  }
+  document.addEventListener('contextmenu', event => {
+    const pointerIsMouse = event.pointerType === 'mouse' || (!event.pointerType && !androidContextMenus);
+    const row = rowForContext(event.target, pointerIsMouse);
+    if (!row) return;
+    const fromHold = event.pointerType === 'touch' || press?.row === row || heldRecord === row;
+    if (fromHold && !androidContextMenus) return;
+    const point = event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined;
+    if (heldRecord !== row && !openRecordContext(row, point)) return;
+    event.preventDefault();
+    if (fromHold) {
+      heldRecord = row;
+      cancelHold();
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10'))) return;
+    const row = rowForContext(event.target);
+    if (row && openRecordContext(row)) event.preventDefault();
+  });
+  if (androidContextMenus) {
+    document.addEventListener('pointerdown', event => {
+      cancelHold();
+      heldRecord = null;
+      if (event.pointerType !== 'touch' || !event.isPrimary) return;
+      const row = rowForContext(event.target);
+      if (!row) return;
+      const { pointerId, clientX: x, clientY: y } = event;
+      press = { row, pointerId, x, y, timer: setTimeout(() => {
+        if (row.isConnected && openRecordContext(row, { x, y })) heldRecord = row;
+      }, 480) };
+    }, { passive: true });
+    document.addEventListener('pointermove', event => {
+      if (press?.pointerId === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) cancelHold();
+    }, { passive: true });
+    document.addEventListener('pointerup', cancelHold, { passive: true });
+    document.addEventListener('pointercancel', cancelHold, { passive: true });
+    document.addEventListener('scroll', cancelHold, { capture: true, passive: true });
+    window.addEventListener('click', event => {
+      if (heldRecord?.contains(event.target)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        heldRecord = null;
+      }
+    }, true);
+  }
   const quickAddModal = $('quick-add-modal');
   const openQuickAdd = (date = document.body.classList.contains('quick-window') ? '' : today()) => {
     $('quick-task-tag-picker').open = false;
@@ -2071,17 +2365,108 @@
     quickAddModal.querySelector('.record-panel').scrollTop = 0;
     quickAddModal.classList.add('is-open');
     quickAddModal.setAttribute('aria-hidden', 'false');
+    updateChromeScroll();
     setTimeout(() => quickComposer.focus({ preventScroll: true }), 80);
   };
-  const closeQuickAdd = () => { if (!quickAddModal.classList.contains('is-open')) return; quickAddModal.classList.remove('is-open'); quickAddModal.setAttribute('aria-hidden', 'true'); window.letsTodo?.closeQuickAdd?.(); };
+  const closeQuickAdd = () => { if (!quickAddModal.classList.contains('is-open')) return; quickAddModal.classList.remove('is-open'); quickAddModal.setAttribute('aria-hidden', 'true'); updateChromeScroll(); window.letsTodo?.closeQuickAdd?.(); };
   quickAddModal.addEventListener('click', event => { if (event.target === quickAddModal) closeQuickAdd(); });
-  $('quick-add-close').addEventListener('click', closeQuickAdd);
+  $('quick-add-close').addEventListener('click', event => transitionBack(closeQuickAdd, event.isTrusted));
   $('quick-task-list').addEventListener('change', event => {
     const row = event.target.closest('[data-quick-task-id]'); if (!row) return;
     const task = tasks.find(item => item.id === row.dataset.quickTaskId); if (!task) return;
     if (row.dataset.quickSubtaskId) { const subtask = task.subtasks?.find(item => item.id === row.dataset.quickSubtaskId); if (subtask) subtask.completed = event.target.checked; save(); return; }
     completeTask(task, event.target.checked);
   });
+  if (document.documentElement.classList.contains('platform-android')) installAndroidGestures();
+  function installAndroidGestures() {
+    const appShell = document.querySelector('.app-shell');
+    const indicator = $('task-refresh-indicator');
+    const status = $('task-refresh-status');
+    const refreshThreshold = 70;
+    const backThreshold = 72;
+    let gesture;
+    let refreshing = false;
+
+    function showPull(distance) {
+      const progress = Math.min(1, distance / refreshThreshold);
+      indicator.hidden = false;
+      indicator.dataset.phase = progress === 1 ? 'ready' : 'pull';
+      indicator.style.setProperty('--pull-offset', `${Math.min(26, distance * .3)}px`);
+      indicator.style.setProperty('--pull-turn', `${progress * 135}deg`);
+    }
+
+    async function refreshTasks() {
+      refreshing = true;
+      indicator.hidden = false;
+      indicator.dataset.phase = 'loading';
+      status.textContent = t('Обновление задач');
+      const started = performance.now();
+      try {
+        await window.letsTodoTaskBridge.refresh?.();
+        const result = await window.letsTodoDeviceSync?.synchronize();
+        if (currentPage === 'tasks' && !document.querySelector('.quick-add-modal.is-open, dialog[open], :popover-open:not(.undo-notice)')) render();
+        if (result?.error) {
+          status.textContent = '';
+          taskSubtasks.announce(t`Список обновлён. Не удалось завершить синхронизацию. ${result.error}`);
+        } else status.textContent = t('Список задач обновлён');
+      } catch {
+        status.textContent = '';
+        taskSubtasks.announce(t('Не удалось обновить задачи. Попробуйте ещё раз.'));
+      } finally {
+        const remaining = Math.max(0, 300 - (performance.now() - started));
+        setTimeout(() => {
+          refreshing = false;
+          indicator.hidden = true;
+        }, remaining);
+      }
+    }
+
+    function stopGesture() {
+      gesture = null;
+      document.removeEventListener('touchmove', moveGesture);
+      if (!refreshing) indicator.hidden = true;
+    }
+
+    function moveGesture(event) {
+      if (!gesture || event.touches.length !== 1) return stopGesture();
+      const touch = event.touches[0];
+      const dx = touch.clientX - gesture.x;
+      const dy = touch.clientY - gesture.y;
+      if (!gesture.axis) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+        if (gesture.canGoBack && dx > 0 && dx > Math.abs(dy) * 1.25) gesture.axis = 'back';
+        else if (gesture.canRefresh && dy > 0 && dy > Math.abs(dx) * 1.25 && appShell.scrollTop <= 1) gesture.axis = 'refresh';
+        else return stopGesture();
+      }
+      if (!event.cancelable) return stopGesture();
+      event.preventDefault();
+      if (gesture.axis === 'refresh') showPull(Math.max(0, dy));
+    }
+
+    document.addEventListener('touchstart', event => {
+      stopGesture();
+      if (event.touches.length !== 1 || backScreenTransition || document.documentElement.classList.contains('device-lock-required')) return;
+      if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const touch = event.touches[0];
+      const overlay = document.querySelector('.quick-add-modal.is-open, dialog[open], :popover-open:not(.undo-notice)');
+      const canGoBack = touch.clientX <= 36 && Boolean(overlay || currentPage !== 'tasks' || taskCalendarVisible);
+      const canRefresh = !refreshing && !overlay && currentPage === 'tasks' && appShell.scrollTop <= 1 && appShell.contains(event.target);
+      if (!canGoBack && !canRefresh) return;
+      gesture = { x: touch.clientX, y: touch.clientY, canGoBack, canRefresh, axis: null };
+      document.addEventListener('touchmove', moveGesture, { passive: false });
+    }, { passive: true });
+    document.addEventListener('touchend', event => {
+      if (!gesture) return;
+      const { x, y, axis } = gesture;
+      const touch = event.changedTouches[0];
+      stopGesture();
+      if (!axis || !touch) return;
+      if (event.cancelable) event.preventDefault();
+      if (axis === 'refresh' && touch.clientY - y >= refreshThreshold) void refreshTasks();
+      if (axis === 'back' && touch.clientX - x >= backThreshold) window.letsTodoNavigation.back({ animate: true });
+    }, { passive: false });
+    document.addEventListener('touchcancel', stopGesture, { passive: true });
+  }
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
     if (detailTagPicker.matches(':popover-open')) { event.preventDefault(); closeTaskDetailSection(); return; }
@@ -2089,15 +2474,21 @@
     if (document.querySelector('#profile-editor-dialog[open], #update-dialog[open], #pair-request-dialog[open], #record-delete-dialog[open], .composer-token-menu:popover-open, .habit-detail-menu:popover-open, #habit-property-popover:popover-open')) return;
     const privacyClose = document.querySelector('#privacy-modal.is-open [data-privacy-close]');
     const editorClose = document.querySelector('#habit-editor-modal.is-open [data-editor-close]');
-    if (privacyClose || editorClose) { event.preventDefault(); event.stopImmediatePropagation(); (privacyClose || editorClose).click(); return; }
-    if (detailModal.classList.contains('is-open')) {
+    if (privacyClose || editorClose) {
       event.preventDefault();
-      if (!closeTaskDetailSection()) closeTaskDetail();
+      event.stopImmediatePropagation();
+      if (privacyClose) privacyClose.click();
+      else transitionBack(() => editorClose.click(), event.isTrusted);
       return;
     }
-    if (quickAddModal.classList.contains('is-open')) { event.preventDefault(); closeQuickAdd(); return; }
-    if (workspaceDialog.open) { event.preventDefault(); backFromWorkspace(); return; }
-    if (!$('habit-detail-page').hidden) { event.preventDefault(); window.letsTodoNavigation.back(); }
+    if (detailModal.classList.contains('is-open')) {
+      event.preventDefault();
+      if (!closeTaskDetailSection()) transitionBack(closeTaskDetail, event.isTrusted);
+      return;
+    }
+    if (quickAddModal.classList.contains('is-open')) { event.preventDefault(); transitionBack(closeQuickAdd, event.isTrusted); return; }
+    if (workspaceDialog.open) { event.preventDefault(); backFromWorkspace(event.isTrusted); return; }
+    if (!$('habit-detail-page').hidden) { event.preventDefault(); window.letsTodoNavigation.back({ animate: event.isTrusted }); }
     else if (taskCalendarVisible && event.target.closest?.('.task-day-navigation, #task-calendar-panel')) { event.preventDefault(); closeTaskCalendar(); }
   });
   document.addEventListener('click', event => { const link = event.target.closest('a[href^="http"]'); if (!link || !window.letsTodo?.openExternal) return; event.preventDefault(); window.letsTodo.openExternal(link.href); });
@@ -2134,7 +2525,7 @@
       const reminderKey = `${task.dueDate}|${task.dueTime}|${task.reminderMinutes}`;
       if (now < reminderAt || now > reminderAt + 90 * 1000 || task.reminderSentFor === reminderKey) return;
       task.reminderSentFor = reminderKey; changed = true;
-      window.letsTodo?.showNotification?.({ title: `Через ${task.reminderMinutes} мин: ${task.title}`, body: `Начало в ${task.dueTime}${task.endTime ? ` до ${task.endTime}` : ''}` });
+      window.letsTodo?.showNotification?.({ title: t`Через ${task.reminderMinutes} мин: ${task.title}`, body: t`Начало в ${task.dueTime}${task.endTime ? t` до ${task.endTime}` : ''}` });
     });
     if (changed) save();
   };

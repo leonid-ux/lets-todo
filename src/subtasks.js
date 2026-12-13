@@ -1,4 +1,5 @@
 (() => {
+  const t = window.letsTodoUi.t;
   const icon = window.letsTodoIcons.render;
   const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const create = title => ({ id: crypto.randomUUID(), title, completed: false });
@@ -56,13 +57,13 @@
     const changed = edit.read() !== edit.original;
     if (changed && !edit.warned) {
       edit.warned = true;
-      announce('Несохранённые правки будут удалены. Нажмите ещё раз, чтобы отменить редактирование.');
+      announce(t('Несохранённые правки будут удалены. Нажмите ещё раз, чтобы отменить редактирование.'));
       return true;
     }
     edit.restore(edit.original);
     edit.field.blur();
     activeEdit = null;
-    if (changed) announce('Редактирование отменено');
+    if (changed) announce(t('Редактирование отменено'));
     return true;
   }
 
@@ -89,7 +90,7 @@
     field.className = 'inline-record-editor';
     field.rows = 1;
     field.maxLength = maxLength;
-    field.setAttribute('aria-label', display.getAttribute('aria-label') || 'Редактировать текст');
+    field.setAttribute('aria-label', display.getAttribute('aria-label') || t('Редактировать текст'));
     field.value = initial;
     display.hidden = true;
     display.after(field);
@@ -162,23 +163,23 @@
 
   function status(done, total, expanded) {
     if (!total) return '';
-    const label = `Выполнено подзадач: ${done} из ${total}`;
+    const label = t`Выполнено подзадач: ${done} из ${total}`;
     const content = `${icon('list-checks')}${done}/${total}`;
     return expanded === undefined
       ? `<span class="subtask-status" role="img" aria-label="${label}" title="${label}">${content}</span>`
-      : `<button class="subtask-status subtask-status-toggle" type="button" data-task-subtasks-toggle aria-expanded="${expanded}" aria-label="${label}" title="Показать или скрыть подзадачи">${content}</button>`;
+      : t.html`<button class="subtask-status subtask-status-toggle" type="button" data-task-subtasks-toggle aria-expanded="${expanded}" aria-label="${label}" title="Показать или скрыть подзадачи">${content}</button>`;
   }
 
   function row(subtask, { inline = false, checksDisabled = false, readOnly = false } = {}) {
     const title = escape(subtask.title);
     const style = inline ? 'inline-subtask' : 'subtask-row';
     const disabled = readOnly || checksDisabled;
-    return `<div class="swipe-subtask" data-subtask-id="${escape(subtask.id)}">
+    return t.html`<div class="swipe-subtask" data-subtask-id="${escape(subtask.id)}">
       <div class="${style} subtask-content${subtask.completed ? ' is-completed' : ''}">
         <input class="subtask-check" type="checkbox" ${subtask.completed ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="Выполнить подзадачу: ${title}">
         <span class="subtask-text" ${readOnly || inline ? '' : `data-subtask-edit tabindex="0" aria-label="Редактировать подзадачу: ${title}"`}>${window.letsTodoRenderLinks?.(subtask.title) ?? title}</span>
       </div>
-      ${readOnly ? '' : `<button class="subtask-delete" type="button" data-subtask-action="delete" aria-label="Удалить подзадачу: ${title}" title="Удалить подзадачу">${icon('x')}</button>`}
+      ${readOnly ? '' : t.html`<button class="subtask-delete" type="button" data-subtask-action="delete" aria-label="Удалить подзадачу: ${title}" title="Удалить подзадачу">${icon('x')}</button>`}
     </div>`;
   }
 
@@ -265,7 +266,7 @@
         const done = completedCount(items);
         const remaining = items.length - done;
         progressValue.textContent = activeOnly ? String(remaining) : items.length ? `${done}/${items.length}` : '';
-        progressLabel.textContent = activeOnly ? `Активных подзадач: ${remaining}` : items.length ? `Выполнено подзадач: ${done} из ${items.length}` : '';
+        progressLabel.textContent = activeOnly ? t`Активных подзадач: ${remaining}` : items.length ? t`Выполнено подзадач: ${done} из ${items.length}` : '';
         progress.hidden = activeOnly ? !remaining : !items.length;
       },
     };
@@ -320,5 +321,5 @@
     event.stopImmediatePropagation();
   }, true);
 
-  window.letsTodoSubtasks = { row, renderRows, composer, status, completedCount, editRows, enableRowCopy, editText, watchEdit, backFromEdit, positionNotice, hideEditNotice };
+  window.letsTodoSubtasks = { row, renderRows, composer, status, completedCount, editRows, enableRowCopy, editText, watchEdit, backFromEdit, positionNotice, hideEditNotice, announce };
 })();

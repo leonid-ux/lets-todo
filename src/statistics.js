@@ -63,7 +63,8 @@
           ? schedule.summarize(habit, toIsoDate(eligibleStart), toIsoDate(eligibleEnd), date => reachedDates.has(date)) : null;
         const eligibleDays = scheduled?.eligible ?? Math.max(0, Math.ceil((eligibleEnd - eligibleStart) / 86400000));
         const reached = scheduled?.completed ?? Math.min(reachedDates.size, eligibleDays);
-        return { name: habit.name || habit.title || `Привычка ${index + 1}`, color: habit.color || 'var(--color-accent)', reached, eligibleDays, percent: eligibleDays ? Math.round(reached / eligibleDays * 100) : 0 };
+        const fallbackName = globalThis.letsTodoUi ? globalThis.letsTodoUi.t`Привычка ${index + 1}` : `Привычка ${index + 1}`;
+        return { name: habit.name || habit.title || fallbackName, color: habit.color || 'var(--color-accent)', reached, eligibleDays, percent: eligibleDays ? Math.round(reached / eligibleDays * 100) : 0 };
       });
       const reached = rows.reduce((sum, row) => sum + row.reached, 0);
       const eligible = rows.reduce((sum, row) => sum + row.eligibleDays, 0);

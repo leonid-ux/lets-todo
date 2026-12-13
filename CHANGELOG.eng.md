@@ -2,6 +2,11 @@
 
 The complete release history of Lets Todo, kept independently of installers and build folders.
 
+## 0.4.0
+
+- **Languages.** The interface is available in English and Russian. Switch languages in Settings. Quick task entry now understands dates, times, and recurring schedules in English phrases like “Call Alex tomorrow at 3 pm.”
+- **Themes.** Choose Light, Dark, or System in Settings. System follows the appearance of Windows or Android.
+
 ## 0.3.2
 
 - Updated the account menu, task filters, and date navigation. Open the archive, statistics, settings, or sync from the account menu.

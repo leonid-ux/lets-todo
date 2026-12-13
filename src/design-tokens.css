@@ -1,10 +1,13 @@
 :root {
+  color-scheme: dark;
+  --ui-scheme: dark;
   --font-family: Inter, "Segoe UI", system-ui, sans-serif;
   --font-xs: 13px; --font-sm: 14px; --font-md: 16px; --font-lg: 18px; --font-xl: 24px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px;
   --radius-sm: 6px; --radius-md: 10px; --radius-lg: 12px; --radius-pill: 999px; --radius-control: 9px;
   --color-bg: #101214; --color-surface: #15181b; --color-surface-raised: #22282c; --color-surface-hover: #262c31;
   --color-border: rgb(185 201 213 / .10); --color-border-soft: rgb(185 201 213 / .055); --color-text: #f2f4f5; --color-text-muted: #89939d; --color-text-subtle: #626b73;
+  --color-text-helper: #a4adb6;
   --color-accent: #f04444; --color-accent-hover: #ff5757; --color-accent-soft: rgba(240,68,68,.14); --color-warm: #d88b62; --color-success: #7fd6a1; --color-danger: #ff7a7a;
   --color-checkbox-accent: var(--color-accent); --color-checkbox-mark: #fff;
   --color-date: #d88b62; --color-date-soft: rgba(216, 139, 98, .13);
@@ -14,4 +17,18 @@
   --color-selection: rgba(137, 147, 157, .24);
   --color-focus: #89939d;
   --color-focus-soft: rgba(137, 147, 157, .12);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ui-scheme: light;
+  --color-bg: #f5f6f7; --color-surface: #fff; --color-surface-raised: #ebedf0; --color-surface-hover: #e2e6eb;
+  --color-border: rgb(38 48 62 / .22); --color-border-soft: rgb(38 48 62 / .11);
+  --color-text: #181e27; --color-text-muted: #465361; --color-text-subtle: #5b6876; --color-text-helper: #536171;
+  --color-accent: #bb2539; --color-accent-hover: #a71f33; --color-accent-soft: rgb(187 37 57 / .12);
+  --color-warm: #8d4829; --color-success: #216842; --color-danger: #ad2438;
+  --color-date: #8d4829; --color-date-soft: rgb(141 72 41 / .12);
+  --color-time: #215d93; --color-time-soft: rgb(33 93 147 / .12);
+  --color-link: #6844a0; --color-link-soft: rgb(104 68 160 / .12);
+  --shadow-sm: 0 10px 24px rgb(22 35 48 / .13);
+  --color-selection: rgb(57 93 129 / .19); --color-focus: #23689e; --color-focus-soft: rgb(35 104 158 / .16);
 }

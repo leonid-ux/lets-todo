@@ -22,7 +22,13 @@
 .scale-option:disabled { opacity: .4; cursor: default; }
 .scale-option:disabled[aria-pressed="true"] { opacity: 1; }
 .scale-option:focus-visible, .scale-level-row button:focus-visible, .scale-level-row input:focus-visible { outline: 1.5px solid var(--color-focus); outline-offset: 3px; }
-.habit-row.habit-card.scale-row { --state-action-share: 60%; grid-template-columns: var(--habit-icon-size) minmax(0, 1fr) fit-content(var(--state-action-share)); }
+.habit-row.habit-card.scale-row {
+  --state-action-share: 60%;
+  --state-name-min: 112px;
+  --state-action-limit: max(0px, min(var(--state-action-share), calc(100% - var(--habit-icon-size) - var(--state-name-min) - var(--habit-label-gap) - var(--habit-label-gap))));
+  grid-template-columns: var(--habit-icon-size) minmax(0, 1fr) fit-content(var(--state-action-limit));
+}
+.scale-row .habit-name { overflow-wrap: normal; }
 .scale-row .habit-card-actions { min-width: 0; max-width: 100%; }
 .scale-picker .scale-menu-toggle { display: none; justify-self: start; align-self: center; min-height: 34px; }
 .scale-menu-toggle .task-detail-chip-label { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
@@ -30,6 +36,7 @@
 .scale-picker.is-compact .scale-options { visibility: hidden; }
 .scale-row .scale-picker.is-compact .scale-options { position: absolute; inset: 0 auto auto 0; }
 .scale-picker.is-compact .scale-menu-toggle { display: inline-flex; }
+.habit-property-popover [data-habit-state-level] { white-space: normal; overflow-wrap: anywhere; }
 .scale-row:has(.scale-picker.is-compact) .habit-status { display: none; }
 .habit-detail-completion.scale-completion { flex-direction: column; align-items: flex-start; min-width: 0; max-width: 100%; }
 .scale-detail-value { font-size: var(--font-xs); color: var(--color-text-muted); overflow-wrap: anywhere; }

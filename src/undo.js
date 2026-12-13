@@ -1,4 +1,5 @@
 (() => {
+  const t = window.letsTodoUi.t;
   const keys = ['tasks', 'habits', 'events', 'timers', 'habit-history', 'timer-sessions', 'profile'].map(name => `lets-todo.${name}.v1`);
   const duration = 10000;
   const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
@@ -15,8 +16,8 @@
   let pausedAt = null;
   const toast = document.createElement('section');
   toast.className = 'undo-notice'; toast.hidden = true;
-  toast.setAttribute('popover', 'manual'); toast.setAttribute('aria-label', 'Отмена действия');
-  toast.innerHTML = '<span class="undo-message" role="status" aria-live="polite"></span><button type="button" data-undo>Отменить</button><span class="undo-time" aria-hidden="true"></span><button type="button" data-dismiss-undo aria-label="Скрыть уведомление">×</button>';
+  toast.setAttribute('popover', 'manual'); toast.setAttribute('aria-label', t('Отмена действия'));
+  toast.innerHTML = t.markup('<span class="undo-message" role="status" aria-live="polite"></span><button type="button" data-undo>Отменить</button><span class="undo-time" aria-hidden="true"></span><button type="button" data-dismiss-undo aria-label="Скрыть уведомление">×</button>');
   document.body.append(toast);
   const hide = () => { if (toast.matches(':popover-open')) toast.hidePopover(); toast.hidden = true; pausedAt = null; };
   const prune = () => { if (!pausedAt) entries = entries.filter(entry => entry.expires > Date.now()); };
@@ -28,7 +29,7 @@
     if (toast.parentElement !== parent) { hide(); parent.append(toast); }
     window.letsTodoSubtasks?.positionNotice(toast);
     toast.querySelector('.undo-message').textContent = entry.label;
-    toast.querySelector('.undo-time').textContent = `${Math.max(1, Math.ceil((entry.expires - (pausedAt || Date.now())) / 1000))} с`;
+    toast.querySelector('.undo-time').textContent = t`${Math.max(1, Math.ceil((entry.expires - (pausedAt || Date.now())) / 1000))} с`;
     toast.hidden = false;
     if (!toast.matches(':popover-open')) toast.showPopover();
   };
@@ -62,21 +63,21 @@
   const describe = (before, after) => {
     const removed = (oldItems, newItems) => oldItems.some(item => !newItems.some(next => next.id === item.id));
     const oldTasks = before[keys[0]]; const newTasks = after[keys[0]];
-    if (removed(oldTasks, newTasks)) return 'Задача удалена';
+    if (removed(oldTasks, newTasks)) return t('Задача удалена');
     for (const task of oldTasks) {
       const next = newTasks.find(item => item.id === task.id);
       if (!next) continue;
-      if ((task.tags || []).some(tag => !(next.tags || []).includes(tag))) return 'Тег снят с задачи';
-      if (removed(task.subtasks || [], next.subtasks || [])) return 'Подзадача удалена';
-      if (next.archiveClearedAt && !task.archiveClearedAt) return 'Архив очищен';
+      if ((task.tags || []).some(tag => !(next.tags || []).includes(tag))) return t('Тег снят с задачи');
+      if (removed(task.subtasks || [], next.subtasks || [])) return t('Подзадача удалена');
+      if (next.archiveClearedAt && !task.archiveClearedAt) return t('Архив очищен');
     }
-    for (const [name, label] of [['habits', 'Привычка удалена'], ['events', 'Событие удалено'], ['timers', 'Таймер удалён'], ['timer-sessions', 'Сессия удалена']]) {
+    for (const [name, label] of [['habits', t('Привычка удалена')], ['events', t('Событие удалено')], ['timers', t('Таймер удалён')], ['timer-sessions', t('Сессия удалена')]]) {
       const key = `lets-todo.${name}.v1`;
       if (removed(before[key], after[key])) return label;
       if (['habits', 'timers'].includes(name)) {
         for (const entry of before[key]) {
           const next = after[key].find(item => item.id === entry.id);
-          if (next && removed(entry.subtasks || [], next.subtasks || [])) return 'Подзадача удалена';
+          if (next && removed(entry.subtasks || [], next.subtasks || [])) return t('Подзадача удалена');
         }
       }
     }

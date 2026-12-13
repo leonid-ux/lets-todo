@@ -1,13 +1,22 @@
 (() => {
+  const t = window.letsTodoUi.t;
   const icon = window.letsTodoIcons.render;
   const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-  const priorities = { urgent: 'Срочно', important: 'Важно', 'not-urgent': 'Не срочно' };
-  const labels = { date: 'Дата', time: 'Время', priority: 'Срочность', tag: 'Тег' };
+  const priorities = { urgent: t('Срочно'), important: t('Важно'), 'not-urgent': t('Не срочно') };
+  const labels = { date: t('Дата'), time: t('Время'), priority: t('Срочность') };
   const dateKey = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  const monthFormat = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' });
-  const dayFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+  const monthFormat = window.letsTodoUi.calendarFormat({ month: 'long', year: 'numeric' });
+  const dayFormat = window.letsTodoUi.calendarFormat({ day: 'numeric', month: 'long', year: 'numeric' });
+  function calendarDayOffset(date, key, vertical) {
+    const weekday = (date.getDay() + 6) % 7;
+    return {
+      ArrowLeft: -1, ArrowRight: 1,
+      ArrowUp: vertical ? -7 : undefined, ArrowDown: vertical ? 7 : undefined,
+      Home: -weekday, End: 6 - weekday,
+    }[key];
+  }
 
-  function create({ getTags, onSave }) {
+  function create({ onSave }) {
     const menu = document.createElement('section');
     menu.id = 'task-property-popover';
     menu.className = 'composer-token-menu task-property-popover property-surface';
@@ -18,10 +27,11 @@
     let active = null;
 
     const restoreFocus = state => {
+      if (state.focusTarget) return state.focusTarget()?.focus({ preventScroll: true });
       if (!state.task) return state.anchor.focus({ preventScroll: true });
       const row = state.list?.querySelector(`[data-id="${CSS.escape(state.task.id)}"]`);
-      const trigger = row?.querySelector(`[data-action="${state.field}"]${state.field === 'tag' ? `[data-tag-index="${state.tagIndex}"]` : ''}`);
-      (trigger || row || state.list || state.anchor)?.focus({ preventScroll: true });
+      const trigger = row?.querySelector(`[data-action="${state.field}"]`);
+      (trigger || row?.querySelector('[data-running-open]') || row || state.list || state.anchor)?.focus({ preventScroll: true });
     };
     const close = (focus = false) => {
       const previous = active;
@@ -35,62 +45,60 @@
       if (!active) return;
       if (!active.anchor.isConnected) return close();
       const rect = active.anchor.getBoundingClientRect();
-      menu.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - menu.offsetWidth - 8))}px`;
-      const below = rect.bottom + 6;
-      menu.style.top = `${Math.max(8, Math.min(below + menu.offsetHeight <= innerHeight - 8 ? below : rect.top - menu.offsetHeight - 6, innerHeight - menu.offsetHeight - 8))}px`;
+      const left = active.point?.x ?? rect.left;
+      const below = (active.point?.y ?? rect.bottom) + 6;
+      const above = (active.point?.y ?? rect.top) - menu.offsetHeight - 6;
+      menu.style.left = `${Math.max(8, Math.min(left, innerWidth - menu.offsetWidth - 8))}px`;
+      menu.style.top = `${Math.max(8, Math.min(below + menu.offsetHeight <= innerHeight - 8 ? below : above, innerHeight - menu.offsetHeight - 8))}px`;
     };
     const commit = value => {
       if (!active) return;
       const state = active;
       close();
       if (state.onSelect) state.onSelect(value);
-      else onSave(state.task.id, state.field, value, state.tagIndex);
+      else onSave(state.task.id, state.field, value);
       restoreFocus(state);
     };
     const renderCalendar = () => {
       const { task, month, date: selectedDate, manual } = active;
-      const start = new Date(month.getFullYear(), month.getMonth(), 1);
+      const start = new Date(month);
       start.setDate(start.getDate() - (start.getDay() + 6) % 7);
       const currentDay = dateKey(new Date());
-      menu.querySelector('[data-property-content]').innerHTML = `<div class="task-property-month"><button type="button" data-month="-1" aria-label="Предыдущий месяц">${icon('chevron-left')}</button><strong aria-live="polite">${escape(monthFormat.format(month))}</strong><button type="button" data-month="1" aria-label="Следующий месяц">${icon('chevron-right')}</button></div><div class="calendar-weekdays" aria-hidden="true">${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(day => `<span>${day}</span>`).join('')}</div><div class="task-property-calendar" role="group" aria-label="Дни месяца">${Array.from({ length: 42 }, (_, index) => {
+      const firstDay = dateKey(month);
+      const inMonth = key => key?.slice(0, 7) === firstDay.slice(0, 7);
+      const focusDate = active.focusDate || [selectedDate, currentDay].find(inMonth) || firstDay;
+      menu.querySelector('[data-property-content]').innerHTML = t.html`<div class="task-property-month"><button type="button" data-month="-1" aria-label="Предыдущий месяц">${icon('chevron-left')}</button><strong aria-live="polite">${escape(monthFormat.format(month))}</strong><button type="button" data-month="1" aria-label="Следующий месяц">${icon('chevron-right')}</button></div><div class="calendar-weekdays" aria-hidden="true">${[t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб'), t('Вс')].map(day => `<span>${day}</span>`).join('')}</div><div class="task-property-calendar" role="group" aria-label="Дни месяца">${Array.from({ length: 42 }, (_, index) => {
         const date = new Date(start); date.setDate(start.getDate() + index);
         const key = dateKey(date);
-        return `<button type="button" data-date-value="${key}" class="${date.getMonth() !== month.getMonth() ? 'outside' : ''}" aria-label="${escape(dayFormat.format(date))}" aria-pressed="${key === selectedDate}" ${key === currentDay ? 'aria-current="date"' : ''}>${date.getDate()}</button>`;
-      }).join('')}</div>${manual ? `<form class="task-property-date-form"><label>Ввести дату<input class="task-property-input" type="date" min="0001-01-01" max="9999-12-31" value="${escape(selectedDate || '')}" required></label><button class="task-property-option" type="submit">${icon('check')}<span>Готово</span></button></form>` : ''}
+        return `<button type="button" data-date-value="${key}" tabindex="${key === focusDate ? 0 : -1}" class="${date.getMonth() !== month.getMonth() ? 'outside' : ''}" aria-label="${escape(dayFormat.format(date))}" aria-pressed="${key === selectedDate}" ${key === currentDay ? 'aria-current="date"' : ''}>${date.getDate()}</button>`;
+      }).join('')}</div>${manual ? t.html`<form class="task-property-date-form"><label>Ввести дату<input class="task-property-input" type="date" min="0001-01-01" max="9999-12-31" value="${escape(selectedDate || '')}" required></label><button class="task-property-option" type="submit">${icon('check')}<span>Готово</span></button></form>` : ''}
         <button type="button" class="task-property-option" data-date-today>${icon('calendar')}<span>Сегодня</span></button>
-        ${task || manual ? `<button type="button" class="task-property-option" data-property-clear>${icon('trash-2')}<span>Удалить дату</span></button>` : ''}`;
-    };
-    const renderTags = () => {
-      const query = menu.querySelector('[data-tag-search]').value.trim().replace(/^#+/, '');
-      const tags = [...new Set([...getTags(), ...(active.task.tags || [])])].sort((a, b) => a.localeCompare(b, 'ru'));
-      const selected = active.task.tags?.[active.tagIndex];
-      const matches = tags.filter(tag => tag.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
-      menu.querySelector('[data-tag-options]').innerHTML = matches.map(tag => `<button type="button" class="task-property-option" data-tag-value="${escape(tag)}" aria-pressed="${tag === selected}">${icon('hash')}<span>${escape(tag)}</span>${tag === selected ? icon('check') : ''}</button>`).join('') + (query && !tags.some(tag => tag.toLocaleLowerCase() === query.toLocaleLowerCase()) ? `<button type="button" class="task-property-option" data-tag-value="${escape(query)}">${icon('plus')}<span>Использовать «${escape(query)}»</span></button>` : '');
-      position();
+        ${task || manual ? t.html`<button type="button" class="task-property-option" data-property-clear>${icon('trash-2')}<span>Удалить дату</span></button>` : ''}`;
     };
     const openMenu = state => {
       const { task, field, anchor } = state;
-      if (active?.anchor === anchor) return close(true);
+      if (active?.anchor === anchor && !state.actions && !active.actions) return close(true);
       close();
       window.dispatchEvent(new CustomEvent('lets-todo:popover-open', { detail: menu }));
-      // Popovers opened from the archive must belong to its modal dialog.
-      (anchor.closest('dialog') || document.body).append(menu);
+      // Keep focus and top-layer content within the screen that opened the picker.
+      (anchor.closest('dialog, #task-detail-modal') || document.body).append(menu);
       active = state;
       const label = state.label || labels[field];
       menu.setAttribute('aria-label', label);
+      menu.setAttribute('role', state.actions ? 'menu' : 'dialog');
+      menu.classList.toggle('record-actions-menu', Boolean(state.actions));
       menu.innerHTML = '<div data-property-content></div>';
       const content = menu.querySelector('[data-property-content]');
+      if (state.actions) {
+        content.innerHTML = state.actions.map((action, index) => `<button type="button" role="menuitem" class="menu-option${action.danger ? ' habit-detail-menu-danger' : ''}" data-menu-action="${index}" tabindex="-1"${action.description ? ` title="${escape(action.description)}" aria-description="${escape(action.description)}"` : ''}${action.disabled ? ' disabled' : ''}>${icon(action.icon)}<span>${escape(action.label)}</span></button>`).join('');
+      }
       if (field === 'date') {
         active.month = new Date(`${active.date || active.fallbackDate || dateKey(new Date())}T12:00:00`);
         active.month.setDate(1);
         renderCalendar();
       }
-      if (field === 'time') content.innerHTML = `<form><label>Время начала<input class="task-property-input" type="time" aria-label="Время начала" value="${escape(task.dueTime || '')}"></label></form><button type="button" class="task-property-option" data-property-clear>${icon('trash-2')}<span>Удалить время</span></button>`;
-      if (field === 'priority') content.innerHTML = Object.entries(priorities).map(([value, label]) => `<button type="button" class="task-property-option priority-badge--${value}" data-priority-value="${value}" aria-pressed="${task.priority === value}">${icon(value === 'not-urgent' ? 'clock' : 'flag')}<span>${label}</span>${task.priority === value ? icon('check') : ''}</button>`).join('') + `<button type="button" class="task-property-option" data-property-clear>${icon('minus')}<span>Без приоритета</span></button>`;
-      if (field === 'tag') {
-        content.innerHTML = `<input type="search" data-tag-search aria-label="Поиск тегов" placeholder="Найти или добавить тег" maxlength="80" autocomplete="off"><div data-tag-options class="task-property-tags"></div><button type="button" class="task-property-option" data-property-clear>${icon('x')}<span>Удалить тег</span></button>`;
-        renderTags();
-      }
+      if (field === 'time') content.innerHTML = t.html`<form><label>Время начала<input class="task-property-input" type="time" aria-label="Время начала" value="${escape(task.dueTime || '')}"></label></form><button type="button" class="task-property-option" data-property-clear>${icon('trash-2')}<span>Удалить время</span></button>`;
+      if (field === 'priority') content.innerHTML = Object.entries(priorities).map(([value, label]) => `<button type="button" class="task-property-option priority-badge--${value}" data-priority-value="${value}" aria-pressed="${task.priority === value}">${icon(value === 'not-urgent' ? 'clock' : 'flag')}<span>${label}</span>${task.priority === value ? icon('check') : ''}</button>`).join('') + t.html`<button type="button" class="task-property-option" data-property-clear>${icon('minus')}<span>Без приоритета</span></button>`;
       if (state.select) content.innerHTML = [...state.select.options].filter(option => !option.disabled && !option.hidden).map(option => {
         const choiceIcon = option.dataset.choiceIcon;
         return `<button type="button" class="task-property-option" data-choice-value="${escape(option.value)}" aria-pressed="${option.selected}">${choiceIcon ? icon(choiceIcon) : ''}<span>${escape(option.textContent)}</span>${option.selected ? icon('check') : ''}</button>`;
@@ -99,12 +107,13 @@
       menu.hidden = false;
       menu.showPopover();
       position();
-      (menu.querySelector('input[type="search"], input[type="time"], [aria-pressed="true"]') || menu.querySelector('[aria-current="date"]') || menu.querySelector('[data-date-value], input, button'))?.focus({ preventScroll: true });
+      (menu.querySelector('[data-date-value][tabindex="0"]') || menu.querySelector('input[type="time"], [aria-pressed="true"]') || menu.querySelector('input, button:not(:disabled)'))?.focus({ preventScroll: true });
     };
-    const open = (task, field, anchor) => openMenu({
-      task, field, anchor, date: task.dueDate,
-      tagIndex: Number(anchor.dataset.tagIndex), list: anchor.closest('#task-list, #archive-list'),
+    const open = (task, field, anchor, focusTarget) => openMenu({
+      task, field, anchor, focusTarget, date: task.dueDate,
+      list: anchor.closest('#task-list, #archive-list, #running-list'),
     });
+    const openActions = (anchor, label, actions, point, focusTarget) => openMenu({ anchor, label, actions, point, focusTarget });
     const openDatePicker = (date, anchor, onSelect, options = {}) => openMenu({ field: 'date', date, anchor, onSelect, ...options });
     const openChoices = (select, anchor) => openMenu({
       field: 'choice', label: select.getAttribute('aria-label'), select, anchor,
@@ -117,9 +126,19 @@
     menu.addEventListener('click', event => {
       const button = event.target.closest('button');
       if (!button || !active) return;
+      if (button.hasAttribute('data-menu-action')) {
+        const state = active;
+        const action = state.actions[Number(button.dataset.menuAction)];
+        if (!action || action.disabled) return;
+        close();
+        restoreFocus(state);
+        action.run();
+        return;
+      }
       if (button.hasAttribute('data-property-clear')) return commit(null);
       if (button.dataset.month) {
         active.month.setMonth(active.month.getMonth() + Number(button.dataset.month));
+        active.focusDate = null;
         renderCalendar(); position();
         menu.querySelector(`[data-month="${button.dataset.month}"]`).focus();
         return;
@@ -128,9 +147,40 @@
       if (button.dataset.dateValue) return commit(button.dataset.dateValue);
       if (button.dataset.priorityValue) return commit(button.dataset.priorityValue);
       if (button.hasAttribute('data-choice-value')) return commit(button.dataset.choiceValue);
-      if (button.dataset.tagValue) commit(button.dataset.tagValue);
     });
-    menu.addEventListener('input', event => { if (event.target.matches('[data-tag-search]')) renderTags(); });
+    menu.addEventListener('keydown', event => {
+      if (active?.actions && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault();
+        const items = [...menu.querySelectorAll('button:not(:disabled)')];
+        const index = items.indexOf(document.activeElement);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+          : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        items[next]?.focus({ preventScroll: true });
+        return;
+      }
+      const day = event.target.closest('[data-date-value]');
+      if (!active || !day) return;
+      const date = new Date(`${day.dataset.dateValue}T12:00:00`);
+      const offset = calendarDayOffset(date, event.key, true);
+      if (offset === undefined) return;
+      event.preventDefault();
+      date.setDate(date.getDate() + offset);
+      if (date.getFullYear() < 1 || date.getFullYear() > 9999) return;
+      const key = dateKey(date);
+      let next = menu.querySelector(`[data-date-value="${key}"]`);
+      if (!next) {
+        active.focusDate = key;
+        date.setDate(1);
+        active.month = date;
+        renderCalendar();
+        position();
+        next = menu.querySelector(`[data-date-value="${key}"]`);
+      }
+      if (!next) return;
+      menu.querySelector('[data-date-value][tabindex="0"]').tabIndex = -1;
+      next.tabIndex = 0;
+      next.focus({ preventScroll: true });
+    });
     menu.addEventListener('change', event => { if (event.target.matches('input[type="time"]') && event.target.validity.valid) commit(event.target.value || null); });
     menu.addEventListener('submit', event => { event.preventDefault(); const input = event.target.querySelector('input'); if (input?.validity.valid) commit(input.value || null); });
     document.addEventListener('pointerdown', event => { if (active && !menu.contains(event.target) && !active.anchor.contains(event.target)) close(); }, true);
@@ -139,14 +189,19 @@
       if (!active) return;
       if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); close(true); }
       if (event.key === 'Tab') {
-        const buttons = [...menu.querySelectorAll('button, input')];
-        if ((event.shiftKey && event.target === buttons[0]) || (!event.shiftKey && event.target === buttons.at(-1))) close();
+        if (active.actions) { event.preventDefault(); close(true); return; }
+        const buttons = [...menu.querySelectorAll('button, input')].filter(control => control.tabIndex >= 0);
+        if ((event.shiftKey && event.target === buttons[0]) || (!event.shiftKey && event.target === buttons.at(-1))) {
+          const withinDetail = Boolean(active.anchor.closest('#task-detail-modal'));
+          if (withinDetail) event.preventDefault();
+          close(withinDetail);
+        }
       }
     }, true);
     document.addEventListener('scroll', event => { if (active && !menu.contains(event.target)) close(); }, true);
     window.addEventListener('resize', position);
     window.addEventListener('lets-todo:popover-open', event => { if (event.detail !== menu) close(); });
-    return { open, openDatePicker, openChoices, close, owns: (node, root) => Boolean(active && root.contains(active.anchor) && menu.contains(node)) };
+    return { open, openActions, openDatePicker, openChoices, close, owns: (node, root) => Boolean(active && root.contains(active.anchor) && menu.contains(node)) };
   }
-  window.letsTodoTaskProperties = { create, priorities };
+  window.letsTodoTaskProperties = { create, priorities, calendarDayOffset };
 })();
