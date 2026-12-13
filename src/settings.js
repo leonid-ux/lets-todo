@@ -260,15 +260,20 @@
     });
   } else $('sync-pair-retry').addEventListener('click', createPairOffer);
   let syncNoticeTimer;
-  function showSyncNotice(message) {
-    const notice = $('sync-notice');
-    const surface = document.querySelector('#workspace-dialog[open]') || document.body;
-    if (notice.parentElement !== surface) surface.append(notice);
-    notice.hidden = false;
-    if (notice.textContent !== message) notice.textContent = message;
-    window.letsTodoSubtasks?.positionNotice(notice);
+  const syncNotice = $('sync-notice');
+  function hideSyncNotice() {
     clearTimeout(syncNoticeTimer);
-    syncNoticeTimer = setTimeout(() => { notice.hidden = true; }, 3500);
+    syncNotice.hidden = true;
+  }
+  window.letsTodoNotices.enableSwipe(syncNotice, hideSyncNotice);
+  function showSyncNotice(message) {
+    const surface = document.querySelector('#workspace-dialog[open]') || document.body;
+    if (syncNotice.parentElement !== surface) surface.append(syncNotice);
+    syncNotice.hidden = false;
+    if (syncNotice.textContent !== message) syncNotice.textContent = message;
+    window.letsTodoSubtasks?.positionNotice(syncNotice);
+    clearTimeout(syncNoticeTimer);
+    syncNoticeTimer = setTimeout(hideSyncNotice, 3500);
   }
   function finishTransfer(error = '', changesSent = false) {
     const requested = Boolean(transferTimer);
@@ -388,10 +393,12 @@
     }
   });
   $('open-update-details').addEventListener('click', showUpdateDialog);
-  $('dismiss-update-notice').addEventListener('click', () => {
+  function hideUpdateNotice() {
     dismissedUpdateVersion = updateState.info?.version;
     renderUpdateNotice();
-  });
+  }
+  $('dismiss-update-notice').addEventListener('click', hideUpdateNotice);
+  window.letsTodoNotices.enableSwipe(updateNotice, hideUpdateNotice);
   $('update-primary-action').addEventListener('click', async () => {
     if (!updater) return;
     if (updateState.status === 'downloaded') await runUpdate('install');
@@ -517,6 +524,6 @@
   if (sessionStorage.getItem('lets-todo.ui.restore-settings')) {
     sessionStorage.removeItem('lets-todo.ui.restore-settings');
     window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'settings' }));
-    $('app-language').focus({ preventScroll: true });
+    $('app-language').querySelector('input:checked').focus({ preventScroll: true });
   }
 })();

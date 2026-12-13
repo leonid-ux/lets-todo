@@ -893,7 +893,7 @@
     const series = new Intl.NumberFormat(window.letsTodoUi.locale, { style: 'unit', unit: weekly ? 'week' : 'day', unitDisplay: 'long' });
     const currentWeek = latest?.weekly && latest.end >= today ? latest : { done: 0, goal: schedule.target };
     const weekProgress = weekly ? t.html`<p class="habit-current-week">Текущая неделя · ${currentWeek.done} из ${currentWeek.goal}</p>` : '';
-    return t.html`<div class="habit-regularity-summary"><strong>${percent}</strong><div><b>Регулярность</b><span>${note}</span><span>Только завершённые дни или недели по расписанию.</span>${streak ? t.html`<span>Серия · ${series.format(streak)} подряд</span>` : ''}</div></div>${weekProgress}`;
+    return t.html`<div class="habit-regularity-summary"><div><b>Регулярность</b><span>${note}</span><span>Только завершённые дни или недели по расписанию.</span>${streak ? t.html`<span>Серия · ${series.format(streak)} подряд</span>` : ''}</div><strong>${percent}</strong></div>${weekProgress}`;
   }
   function renderRecentCalendar(entry, records, start, today) {
     const first = Math.max(start, today - 29);
@@ -1226,6 +1226,12 @@
       actions.push({ label: active ? t('Остановить таймер') : t('Запустить таймер'), icon: active ? 'square' : 'play', run() { toggleTimer(entry.id); restore(); } });
     }
     actions.push({ id: 'edit-habit-entry', label: t('Изменить'), icon: 'pencil', run() { if (fromList) open(); openEditor(entry); } });
+    if (!fromList && !entry.private && !entry.archivedAt) {
+      actions.push({
+        id: 'habit-entry-access', label: t('Доступ'), icon: 'lock-keyhole-open',
+        run() { openHabitProperty(entry, detailMenuToggle, selectedDate, 'access'); },
+      });
+    }
     if (entry.type === 'habit' && !entry.archivedAt) {
       const today = localDateKey(new Date());
       const tomorrow = habitSchedule.dateKey(habitSchedule.dayNumber(today) + 1);
@@ -1555,12 +1561,9 @@
     privateUnlocked = false; showHiddenInToday = false; hiddenUnlockPending = false; detailId = null;
     renderAll();
   }
-  $('open-private-entries').addEventListener('change', event => {
+  $('open-private-entries').addEventListener('click', showPrivateEntries);
+  $('close-private-entries').addEventListener('click', () => {
     if (canShowPrivateEntries()) hidePrivateEntries();
-    else {
-      event.target.checked = false;
-      showPrivateEntries();
-    }
   });
   $('task-private-indicator').addEventListener('click', () => {
     hidePrivateEntries();
@@ -1803,7 +1806,7 @@
       const label = rhythm.mode === 'weekly' ? t`${rhythm.target} в неделю` : rhythm.mode === 'days' ? t('По дням недели') : t('Каждый день');
       chips.push(['schedule', 'calendar', [label, entry.habitTime].filter(Boolean).join(' · '), true]);
     }
-    chips.push(['access', entry.private ? 'lock-keyhole' : 'lock-keyhole-open', entry.private ? t('Личная') : t('Доступ'), entry.private]);
+    if (entry.private) chips.push(['access', 'lock-keyhole', t('Личная'), true]);
     const root = $('habit-detail-properties');
     const signature = JSON.stringify([entry.id, entry.type, entry.archivedAt, chips]);
     if (root.dataset.signature === signature) return;
@@ -1878,16 +1881,16 @@
     if (day) day.setCustomValidity(mode === 'days' && !form.querySelector('[name="day"]:checked') ? t('Выберите хотя бы один день.') : '');
   }
 
-  function openHabitProperty(entry, anchor, date = selectedDate) {
+  function openHabitProperty(entry, anchor, date = selectedDate, part = anchor.dataset.editHabitPart) {
     if (habitPropertyPopover.matches(':popover-open') && anchor === propertyAnchor) return closeHabitProperty();
     if (habitPropertyPopover.matches(':popover-open')) closeHabitProperty(false);
     window.dispatchEvent(new CustomEvent('lets-todo:popover-open', { detail: habitPropertyPopover }));
     propertyAnchor = anchor;
-    propertyPart = anchor.dataset.editHabitPart;
+    propertyPart = part;
     propertyDate = date;
     renderHabitProperty(entry);
     habitPropertyPopover.showPopover();
-    anchor.setAttribute('aria-expanded', 'true');
+    if (anchor.dataset.editHabitPart) anchor.setAttribute('aria-expanded', 'true');
     positionHabitProperty();
     const first = habitPropertyPopover.querySelector('[aria-pressed="true"], input, select') || habitPropertyPopover.querySelector('button');
     first?.focus({ preventScroll: true });
@@ -1901,7 +1904,7 @@
 
   habitPropertyPopover.addEventListener('beforetoggle', event => {
     if (event.newState === 'closed') {
-      propertyAnchor?.setAttribute('aria-expanded', 'false');
+      if (propertyAnchor?.dataset.editHabitPart) propertyAnchor.setAttribute('aria-expanded', 'false');
       propertyAnchor = null;
       propertyPart = '';
       propertyDate = null;
@@ -1967,7 +1970,10 @@
     }
     closeHabitProperty(false);
     persistEntryChanges(entry);
-    if (detailId) $('habit-detail-properties').querySelector(`[data-edit-habit-part="${part}"]`)?.focus({ preventScroll: true });
+    if (detailId) {
+      const chip = $('habit-detail-properties').querySelector(`[data-edit-habit-part="${part}"]`);
+      (chip || (part === 'access' ? detailMenuToggle : null))?.focus({ preventScroll: true });
+    }
   });
   window.addEventListener('lets-todo:popover-open', event => { if (event.detail !== habitPropertyPopover) closeHabitProperty(false); });
   window.addEventListener('lets-todo:page-shown', () => closeHabitProperty(false));

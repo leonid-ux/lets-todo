@@ -50,7 +50,17 @@ app.whenReady().then(async () => {
       assert($('update-status').textContent==='Checksum mismatch','Verification error is visible');
       $('update-dialog-close').click(); $('check-for-update').click(); await tick();
       assert(updateCalls.check===2 && $('update-dialog').open,'Manual recheck');
-      return 'PASS: Android bridge, automatic check, download, permission retry, installer state, errors and manual check';
+      $('update-dialog-close').click(); await tick();
+      nativeUpdateState({status:'available',info:{version:'0.2.2'}}); await tick();
+      const notice = $('update-notice');
+      assert(!notice.hidden, 'A different available version shows the notice');
+      const pointer = (type, x) => notice.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch',
+        isPrimary: true, button: 0, clientX: x, clientY: 20,
+      }));
+      pointer('pointerdown', 20); pointer('pointermove', 150); pointer('pointerup', 150);
+      assert(notice.hidden, 'A horizontal swipe dismisses the update notice');
+      return 'PASS: Android update flow and swipe to dismiss the notice';
     })()`);
     if(errors.length)throw Error(errors.join('\n'));
     console.log(result); app.exit(0);

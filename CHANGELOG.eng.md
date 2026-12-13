@@ -2,6 +2,14 @@
 
 The complete release history of Lets Todo, kept independently of installers and build folders.
 
+## 0.4.1
+
+- Task filters share one panel for tags, priority, and Regular or Private mode.
+- Discard a draft directly from quick entry. Make a task private from its menu.
+- All language and theme options are visible in Settings. Buttons, menus, and notices have updated styling.
+- Swipe to dismiss sync, update, and undo notices.
+- Updated the cancel button in the Android QR scanner.
+
 ## 0.4.0
 
 - **Languages.** The interface is available in English and Russian. Switch languages in Settings. Quick task entry now understands dates, times, and recurring schedules in English phrases like “Call Alex tomorrow at 3 pm.”

@@ -113,7 +113,7 @@ app.whenReady().then(async () => {
       assert(!$('[data-entry-id="private"]'), 'Private habits remain hidden');
       click('#open-profile'); click('[data-profile-page="archive"]');
       click('#archive-list [data-entry-id="archived"] [data-open-entry]');
-      assert(total() === 1 && $('#habit-statistics-overview').textContent.includes('В архиве'), 'Archived history visible');
+      assert(total() === 1 && !$('#habit-statistics-overview').hidden, 'Archived history visible');
       assert($('#habit-detail-plus').disabled, 'Archived habit remains read-only');
       click('#habit-detail-page .back-link');
       click('#workspace-dialog-close');
@@ -182,7 +182,7 @@ app.whenReady().then(async () => {
         if (id === 'timer') assert(JSON.parse(localStorage.getItem('lets-todo.timer-sessions.v1')).filter(session => session.timerId === id).every(session => session.endedAt != null), 'Archiving stops active timer');
         click('#archive-list [data-entry-id="' + id + '"] [data-open-entry]');
         const overview = id === 'timer' ? $('#habit-statistics-overview') : $('#habit-statistics');
-        assert(overview.textContent.includes('В архиве') && (id === 'timer' ? $('#habit-detail-timer-toggle').disabled : $('#habit-detail-plus').disabled), 'Archived statistics and read-only action for ' + id);
+        assert(!overview.hidden && (id === 'timer' ? $('#habit-detail-timer-toggle').disabled : $('#habit-detail-plus').disabled), 'Archived statistics and read-only action for ' + id);
         if (id === 'event') assert(total() === before, 'Archived event retains history');
         click('#habit-detail-menu-toggle'); click('#archive-habit-entry');
         assert(!!$('[data-entry-id="' + id + '"]'), 'Restore returns card for ' + id);
@@ -202,6 +202,8 @@ app.whenReady().then(async () => {
       toggle.click(); await tick();
       assert(menu.matches(':popover-open') && toggle.getAttribute('aria-expanded') === 'true', 'Overflow menu opens');
       assert(document.activeElement.id === 'edit-habit-entry', 'Menu keyboard focus');
+      menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      assert(document.activeElement.id === 'habit-entry-access', 'ArrowDown focuses access settings');
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
       assert(document.activeElement.id === 'skip-habit-today', 'Menu arrow navigation');
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
@@ -333,6 +335,7 @@ app.whenReady().then(async () => {
       for (const id of ['event', 'timer']) {
         document.querySelector('#habit-detail-page .back-link').click();
         document.querySelector('[data-entry-id="' + id + '"] [data-open-entry]').click();
+        document.querySelector('[data-habit-period="month"]').click();
         result[id] = document.querySelector('#habit-stats-total').textContent;
       }
       return result;
@@ -340,6 +343,7 @@ app.whenReady().then(async () => {
     await load();
     console.log(await run(`(() => {
       document.querySelector('[data-entry-id="counted"] [data-open-entry]').click();
+      document.querySelector('[data-habit-period="all"]').click();
       if (document.querySelector('#habit-stats-total').textContent !== '20') throw new Error('Statistics changed after reload');
       return 'PASS: statistics survive reload';
     })()`));
@@ -348,6 +352,7 @@ app.whenReady().then(async () => {
       for (const id of ['event', 'timer']) {
         document.querySelector('#habit-detail-page .back-link').click();
         document.querySelector('[data-entry-id="' + id + '"] [data-open-entry]').click();
+        document.querySelector('[data-habit-period="month"]').click();
         if (document.querySelector('#habit-stats-total').textContent !== expected[id]) throw new Error(id + ' statistics changed after reload');
       }
       return 'PASS: event and timer statistics survive reload';

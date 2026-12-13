@@ -502,7 +502,7 @@
     const focusedTag = tagButtons.contains(document.activeElement) ? document.activeElement.dataset.filterTag : null;
     tagButtons.innerHTML = tags.length ? tags.map(({ id, name }) => {
       const active = selectedTaskTags.has(id);
-      return `<button class="menu-option${active ? ' active' : ''}" type="button" data-filter-tag="${escape(id)}" aria-pressed="${active}">${icon('hash')}<span>${escape(name)}</span></button>`;
+      return `<button class="task-tag" type="button" data-filter-tag="${escape(id)}" aria-pressed="${active}">${icon('hash')}<span>${escape(name)}</span>${active ? icon('check') : ''}</button>`;
     }).join('') : t.markup('<span class="task-filter-empty">Тегов пока нет</span>');
     if (focusedTag) tagButtons.querySelector(`[data-filter-tag="${CSS.escape(focusedTag)}"]`)?.focus({ preventScroll: true });
     if (!$('task-tag-manager').hidden) renderTagManager();
@@ -512,7 +512,8 @@
       button.setAttribute('aria-pressed', String(active));
     });
     const privateMode = Boolean(window.letsTodoPrivateEntries?.canShow());
-    $('open-private-entries').checked = privateMode;
+    $('open-private-entries').setAttribute('aria-pressed', String(privateMode));
+    $('close-private-entries').setAttribute('aria-pressed', String(!privateMode));
     $('task-private-indicator').hidden = !privateMode;
     const filterButton = $('task-filter-button');
     filterButton.classList.toggle('has-private-mode', privateMode);
@@ -533,7 +534,14 @@
     const summary = $('task-filter-summary');
     const text = activeFilters ? t`Показано ${visibleCount} из ${totalCount}` : t`Вид списка: ${taskViewMode === 'running' ? t('План недели') : t('Список')}`;
     if (summary.textContent !== text) summary.textContent = text;
+    const show = $('task-filter-show');
+    const countCategory = taskFilterCountRules.select(visibleCount);
+    const label = countCategory === 'one' ? t`Показать ${visibleCount} задачу`
+      : countCategory === 'few' ? t`Показать ${visibleCount} задачи`
+        : t`Показать ${visibleCount} задач`;
+    if (show.textContent !== label) show.textContent = label;
   }
+  const taskFilterCountRules = new Intl.PluralRules(window.letsTodoUi.locale);
   const taskNavigationPeriod = () => taskCalendarVisible ? (taskCalendarMonth ? 'month' : 'week') : 'day';
   const taskPeriodLabel = $('task-period-label');
   let taskPeriodLabels = [];
@@ -1229,6 +1237,7 @@
   window.addEventListener('lets-todo:page-shown', () => closeTaskFilters());
   window.addEventListener('lets-todo:popover-open', event => { if (event.detail !== taskFilterPanel) closeTaskFilters(); });
   $('open-tag-manager').addEventListener('click', () => showTagManager(true));
+  $('task-filter-show').addEventListener('click', () => closeTaskFilters(true));
   $('task-tag-manager-back').addEventListener('click', () => showTagManager(false));
   $('task-tag-manager-form').addEventListener('submit', event => {
     event.preventDefault();
@@ -1359,6 +1368,11 @@
   $('open-sync-settings').addEventListener('click', () => openSettings('sync'));
   const draftFields = { dueDate: $('draft-date'), dueTime: $('draft-time'), endTime: $('draft-end-time'), priority: $('draft-priority'), recurrence: $('draft-repeat'), tags: $('draft-tags') };
   const editedDraftFields = new Set();
+  const refreshDraftDiscard = () => {
+    const hasContent = composerValue(composer).trim() || $('task-draft-description').value.trim()
+      || Object.values(draftFields).some(input => input.value.trim()) || $('draft-reminder').value !== 'auto';
+    $('task-draft-discard').hidden = !$('quick-add').classList.contains('is-expanded') || !hasContent;
+  };
   const refreshDraftOptionLabels = () => {
     const repeat = draftFields.recurrence;
     const priority = draftFields.priority;
@@ -1384,6 +1398,7 @@
       button.querySelector('[data-draft-label]').textContent = label;
       button.title = label;
     });
+    refreshDraftDiscard();
   };
   const renderDraftTags = () => {
     const selected = parseTagText(draftFields.tags.value);
@@ -1471,12 +1486,15 @@
   const attachDraftDescription = (title, id, formId) => {
     const input = $(id);
     title.setAttribute('aria-description', t`${title.getAttribute('aria-description') || ''} Tab — добавить подпись задачи.`);
-    const resize = () => { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; };
+    const resize = formId === 'quick-add' ? null : () => {
+      input.style.height = 'auto';
+      input.style.height = `${input.scrollHeight}px`;
+    };
     title.addEventListener('keydown', event => {
       if (event.key !== 'Tab' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing || !title.textContent.trim()) return;
-      event.preventDefault(); input.hidden = false; resize(); input.focus();
+      event.preventDefault(); input.hidden = false; resize?.(); input.focus();
     });
-    input.addEventListener('input', resize);
+    if (resize) input.addEventListener('input', resize);
     input.addEventListener('keydown', event => {
       if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
       event.preventDefault(); openCreatedTask = event.ctrlKey; $(formId).requestSubmit();
@@ -1484,9 +1502,10 @@
   };
   attachDraftDescription(composer, 'task-draft-description', 'quick-add');
   attachDraftDescription(quickComposer, 'quick-task-description', 'quick-add-modal-form');
+  $('task-draft-description').addEventListener('input', refreshDraftDiscard);
   const expandQuickAdd = () => {
     $('quick-add').classList.add('is-expanded');
-    $('task-draft-discard').hidden = false;
+    refreshDraftDiscard();
     if ($('task-draft-description').value) $('task-draft-description').hidden = false;
     $('task-draft-options').hidden = false;
     renderDraftTags();
@@ -1497,12 +1516,13 @@
   composer.addEventListener('click', expandQuickAdd);
   const draftEditor = $('draft-property-editor');
   const draftReminder = $('draft-reminder');
+  draftReminder.addEventListener('input', refreshDraftDiscard);
   const draftReminderChoices = $('draft-reminder-choices');
   draftReminderChoices.innerHTML = [...draftReminder.options].map(option => `<button type="button" class="task-property-option draft-reminder-choice" data-draft-reminder="${escape(option.value)}">${icon(option.dataset.choiceIcon)}<span>${escape(option.textContent)}</span></button>`).join('');
   const renderDraftReminders = () => draftReminderChoices.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.draftReminder === draftReminder.value)));
   draftReminderChoices.addEventListener('click', event => {
     const choice = event.target.closest('[data-draft-reminder]');
-    if (choice) { draftReminder.value = choice.dataset.draftReminder; renderDraftReminders(); }
+    if (choice) { draftReminder.value = choice.dataset.draftReminder; renderDraftReminders(); refreshDraftDiscard(); }
   });
   let draftEditorAnchor = null;
   const closeDraftEditor = (focus = false) => {
@@ -2022,6 +2042,7 @@
     const subtasks = task.subtasks || [];
     const canComplete = completed || !hasUnfinishedSubtasks(task);
     detailComplete.disabled = !canComplete;
+    detailComplete.classList.toggle('ui-button--primary', !completed);
     detailComplete.classList.toggle('is-completed', completed);
     detailComplete.title = completed ? t('Отменить выполнение задачи') : canComplete ? '' : subtaskCompletionHint;
     $('task-detail-complete-hint').hidden = canComplete;
@@ -2035,6 +2056,8 @@
     const task = tasks.find(item => item.id === detailTaskId);
     if (!task || !taskIsVisible(task)) return closeTaskDetail();
     updateTaskCompletion(task);
+    $('task-detail-access').hidden = !task.private;
+    $('task-detail-private-action').textContent = task.private ? t('Вернуть в обычные задачи') : t('Перенести задачу в личные');
     const title = $('task-detail-name');
     if (!fromDeviceSync || document.activeElement !== title) title.innerHTML = renderTaskEditor(task.title);
     if (!fromDeviceSync || document.activeElement !== detailDescription) detailDescription.value = taskDescription(task);
@@ -2118,6 +2141,15 @@
     detailMenu.open = false;
     detailMenu.querySelector('summary').focus({ preventScroll: true });
     task.startedAt = null; save(); renderTaskDetail();
+  });
+  $('task-detail-toggle-private').addEventListener('click', () => {
+    const task = tasks.find(item => item.id === detailTaskId);
+    if (!task) return;
+    detailMenu.open = false;
+    task.private = !task.private;
+    save();
+    renderTaskDetail();
+    if (detailTaskId) detailMenu.querySelector('summary').focus({ preventScroll: true });
   });
   const recordDeleteDialog = $('record-delete-dialog');
   let pendingConfirmation;
@@ -2446,7 +2478,7 @@
     document.addEventListener('touchstart', event => {
       stopGesture();
       if (event.touches.length !== 1 || backScreenTransition || document.documentElement.classList.contains('device-lock-required')) return;
-      if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (event.target.closest('input, textarea, select, [contenteditable="true"], .swipe-notice')) return;
       const touch = event.touches[0];
       const overlay = document.querySelector('.quick-add-modal.is-open, dialog[open], :popover-open:not(.undo-notice)');
       const canGoBack = touch.clientX <= 36 && Boolean(overlay || currentPage !== 'tasks' || taskCalendarVisible);

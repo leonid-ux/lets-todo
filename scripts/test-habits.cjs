@@ -70,7 +70,9 @@ app.whenReady().then(async () => {
       assert(Math.abs(nextHabit.getBoundingClientRect().left + parseFloat(divider.left) - title.left) < 1, 'The divider starts at the text');
       const caption = nextHabit.querySelector('.habit-card-caption').getBoundingClientRect();
       assert(Math.abs(caption.top - title.bottom + 2) < 1, 'The caption sits two pixels closer to the title');
-      assert(getComputedStyle($('#add-habit-entry'), '::before').content === 'none', 'Add habit has an icon without a filled shape');
+      const addSurface = getComputedStyle($('#add-habit-entry'), '::before');
+      assert(parseFloat(addSurface.borderRadius) >= parseFloat(addSurface.height) / 2 && addSurface.backgroundImage.startsWith('linear-gradient'),
+        'Add habit uses the rounded secondary action surface');
       change('legacy-single', 1);
       assert(row('legacy-single').textContent.includes('Цель достигнута'), 'Single completion status');
       assert($('#today-habits-summary').textContent === '1/2', 'Daily summary');
@@ -211,7 +213,7 @@ app.whenReady().then(async () => {
       await run('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
       console.log(await run(`(() => {
         const content = document.querySelector('#tasks-page').getBoundingClientRect();
-        const input = document.querySelector('#quick-add').getBoundingClientRect();
+        const input = document.querySelector('.quick-add-bar').getBoundingClientRect();
         if (Math.abs(content.left - input.left) > 1 || Math.abs(content.width - input.width) > 1) throw new Error('Composer width mismatch at ${width}px');
         if (document.querySelector('.app-shell').scrollWidth > ${width}) throw new Error('Horizontal overflow at ${width}px');
         document.querySelector('#add-habit-entry').click();

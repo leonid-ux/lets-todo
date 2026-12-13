@@ -133,7 +133,7 @@ app.whenReady().then(async () => {
       $('#open-private-entries').click(); await new Promise(resolve => setTimeout(resolve, 50));
       document.querySelector('[data-entry-id="' + privateState.id + '"] [data-state-level]').click();
       assert(JSON.parse(localStorage.getItem('lets-todo.habit-history.v1'))[privateState.id][key(0)], 'Private state recorded');
-      $('#open-private-entries').click();
+      $('#close-private-entries').click();
       assert(!document.querySelector('[data-entry-id="' + privateState.id + '"]'), 'Private state locks');
       window.letsTodo = { sync: { onMessage: handler => { window.testSync = handler; }, getState: async () => ({ deviceId: 'state-test' }), respond: (id, message) => { window.syncResponse = message; } } };
       await new Promise((resolve, reject) => { const script = document.createElement('script'); script.src = 'device-sync.js'; script.onload = resolve; script.onerror = reject; document.body.append(script); });

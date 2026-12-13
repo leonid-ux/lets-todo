@@ -165,10 +165,21 @@ app.whenReady().then(async () => {
     await swipe(longRow, -110);
     assert.equal(await count(longRow), 0);
     assert.equal(await count('#task-detail-modal.is-open'), 1);
-    assert.ok(await run(() => document.getElementById('task-detail-complete').disabled));
+    assert.ok(await run(() => {
+      const button = document.getElementById('task-detail-complete');
+      const hint = document.getElementById('task-detail-complete-hint');
+      const style = getComputedStyle(button);
+      return button.disabled && button.previousElementSibling === hint && !hint.hidden
+        && button.getAttribute('aria-describedby') === hint.id
+        && style.backgroundImage === 'none' && style.boxShadow === 'none';
+    }), 'Incomplete subtasks keep the action disabled and show the reason above a button without glow');
     await click('#subtask-list [data-subtask-id="b"] input');
     assert.equal(await text('#task-detail-progress strong'), '1/1');
-    assert.ok(await run(() => !document.getElementById('task-detail-complete').disabled));
+    assert.ok(await run(() => {
+      const button = document.getElementById('task-detail-complete');
+      return !button.disabled && document.getElementById('task-detail-complete-hint').hidden
+        && getComputedStyle(button).backgroundImage.startsWith('linear-gradient');
+    }), 'Completing the last subtask restores the primary action and hides the hint');
     await click('#subtask-add-form label');
     await assertUnderline('#subtask-title');
     assert.ok(await run(() => {
@@ -297,7 +308,7 @@ app.whenReady().then(async () => {
     assert.equal(await text('#habit-stats-subtask-count'), '2');
     assert.equal(await text(habitCard + ' .subtask-status'), '2');
     await run(() => {
-      const today = document.querySelector('#habit-statistics [aria-current="date"]');
+      const today = document.querySelector('#habit-statistics [data-activity-date][aria-current="date"]');
       today.focus();
       today.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
     });
@@ -305,7 +316,7 @@ app.whenReady().then(async () => {
     assert.equal(await count('#habit-subtask-list input'), 2);
     assert.equal(await text('#habit-detail-checklist .subtask-summary strong'), '2');
     assert.equal(await text('#habit-stats-subtask-count'), '2');
-    await click('#habit-statistics [aria-current="date"]');
+    await click('#habit-statistics [data-activity-date][aria-current="date"]');
     assert.ok(await run(s => document.querySelector(s).checked, completedStep), 'Revisiting a date groups its saved completions');
     assert.equal(await text('#habit-subtasks-completed-count'), '1');
     await click(completedGroup + ' summary');
@@ -326,7 +337,7 @@ app.whenReady().then(async () => {
     await click(completedGroup + ' summary');
     assert.ok(await run(s => document.querySelector(s).open, completedGroup));
     await run(() => {
-      const today = document.querySelector('#habit-statistics [aria-current="date"]');
+      const today = document.querySelector('#habit-statistics [data-activity-date][aria-current="date"]');
       today.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
     });
     await click(completedStep);
@@ -376,7 +387,7 @@ app.whenReady().then(async () => {
     assert.ok(await run(() => document.getElementById('habit-subtasks-older').disabled));
     await click('#habit-subtasks-newer');
     assert.equal(await text('#habit-subtasks-page'), '2 / 3');
-    await click('#habit-statistics [aria-current="date"]');
+    await click('#habit-statistics [data-activity-date][aria-current="date"]');
     assert.equal(await count('#habit-subtask-list input'), 0);
     assert.equal(await text('#habit-subtasks-completed-count'), '23');
     await click(yesterdayCell);

@@ -1,9 +1,51 @@
 .ui-card { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); }
-.ui-button { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; gap: var(--space-2); padding: 0 var(--space-4); border: 1px solid transparent; border-radius: var(--radius-md); font: inherit; cursor: pointer; transition: background var(--transition-fast), color var(--transition-fast); }
-.ui-button--primary { background: var(--color-accent); color: #fff; font-weight: 700; }
-.ui-button--primary:hover { background: var(--color-accent-hover); }
-.ui-button--secondary { border-color: var(--color-border); background: var(--color-surface); color: var(--color-text); }
-.ui-button--secondary:hover { background: var(--color-surface-hover); }
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--action-edge, var(--button-edge));
+  border-radius: var(--radius-pill);
+  background-color: var(--action-fill, var(--button-fill));
+  background-image: var(--action-sheen, var(--button-sheen));
+  box-shadow: var(--action-shadow, var(--button-rim));
+  color: var(--action-text, var(--color-text));
+  font: inherit;
+  font-size: var(--font-sm);
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.ui-button--primary {
+  --action-fill: var(--button-primary-base);
+  --action-sheen: linear-gradient(180deg, var(--action-highlight, var(--button-primary-top)), transparent);
+  --action-edge: var(--button-primary-edge);
+  --action-shadow: var(--button-primary-shadow);
+  --action-text: #fff;
+  font-size: var(--font-md);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .ui-button:hover:not(:disabled) { background-color: var(--action-fill-hover, var(--button-fill-hover)); }
+  .ui-button--primary:hover:not(:disabled) {
+    --action-fill-hover: var(--button-primary-base);
+    --action-highlight: var(--button-primary-top-hover);
+  }
+}
+.ui-button:active:not(:disabled) { box-shadow: inset 0 1px 4px rgb(0 0 0 / .2); }
+.ui-button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.ui-button:disabled {
+  border-color: var(--button-disabled-edge);
+  background: var(--button-disabled-fill);
+  box-shadow: none;
+  color: var(--button-disabled-text);
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .ui-button { min-height: 44px; }
+}
 .ui-input { min-height: 40px; border: 1px solid var(--color-border); border-radius: var(--radius-md); outline: 0; padding: 0 var(--space-3); background: var(--color-surface); color: var(--color-text); font: inherit; }
 .ui-input:focus { border-color: var(--color-focus); box-shadow: 0 0 0 2px var(--color-focus-soft); }
 

@@ -68,12 +68,15 @@
   }
   applyTheme();
   systemTheme.addEventListener('change', () => { if (theme === 'system') applyTheme(); });
+  function selectPreference(name, value) {
+    const option = document.querySelector(`input[name="${name}"][value="${value}"]`);
+    if (option) option.checked = true;
+  }
   window.addEventListener('storage', event => {
     if (event.key !== themeKey) return;
     theme = read(themeKey, themes, 'dark');
     applyTheme();
-    const select = document.getElementById('app-theme');
-    if (select) select.value = theme;
+    selectPreference('app-theme', theme);
   });
 
   window.letsTodoUi = {
@@ -85,20 +88,20 @@
       if (language === 'en') { messages = entries; localizePage(); }
     },
     bindSettings() {
-      const themeSelect = document.getElementById('app-theme');
-      const languageSelect = document.getElementById('app-language');
-      themeSelect.value = theme;
-      languageSelect.value = language;
-      themeSelect.addEventListener('change', () => {
-        if (!themes.includes(themeSelect.value)) return;
-        theme = themeSelect.value;
+      selectPreference('app-theme', theme);
+      selectPreference('app-language', language);
+      document.getElementById('app-theme').addEventListener('change', event => {
+        const { checked, value } = event.target;
+        if (!checked || !themes.includes(value)) return;
+        theme = value;
         localStorage.setItem(themeKey, theme);
         applyTheme();
       });
-      languageSelect.addEventListener('change', () => {
-        if (!languages.includes(languageSelect.value) || languageSelect.value === language) return;
+      document.getElementById('app-language').addEventListener('change', event => {
+        const { checked, value } = event.target;
+        if (!checked || !languages.includes(value) || value === language) return;
         window.dispatchEvent(new Event('lets-todo:language-changing'));
-        localStorage.setItem(languageKey, languageSelect.value);
+        localStorage.setItem(languageKey, value);
         sessionStorage.setItem('lets-todo.ui.restore-settings', '1');
         location.reload();
       });

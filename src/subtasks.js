@@ -27,9 +27,12 @@
     notice.textContent = '';
   }
   window.addEventListener('lets-todo:page-shown', hideEditNotice);
+  window.letsTodoNotices.enableSwipe(notice, hideEditNotice);
 
   function announce(message) {
     clearTimeout(noticeTimer);
+    const surface = [...document.querySelectorAll('dialog:modal')].at(-1) || document.body;
+    if (notice.parentElement !== surface) surface.append(notice);
     positionNotice(notice);
     notice.hidden = false;
     notice.textContent = message;

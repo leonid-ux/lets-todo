@@ -10,6 +10,7 @@
   --color-text-helper: #a4adb6;
   --color-accent: #f04444; --color-accent-hover: #ff5757; --color-accent-soft: rgba(240,68,68,.14); --color-warm: #d88b62; --color-success: #7fd6a1; --color-danger: #ff7a7a;
   --color-checkbox-accent: var(--color-accent); --color-checkbox-mark: #fff;
+  --color-control-active: var(--color-accent);
   --color-date: #d88b62; --color-date-soft: rgba(216, 139, 98, .13);
   --color-time: #67b7ff; --color-time-soft: rgba(103, 183, 255, .13);
   --color-link: #bb8cff; --color-link-soft: rgba(187, 140, 255, .14);
@@ -17,6 +18,20 @@
   --color-selection: rgba(137, 147, 157, .24);
   --color-focus: #89939d;
   --color-focus-soft: rgba(137, 147, 157, .12);
+  --button-fill: var(--color-surface-raised);
+  --button-fill-hover: var(--color-surface-hover);
+  --button-sheen: linear-gradient(180deg, rgb(255 255 255 / .055), transparent 68%);
+  --button-edge: rgb(185 201 213 / .24);
+  --button-rim: inset 0 1px 0 rgb(255 255 255 / .065);
+  --button-primary-top: color-mix(in srgb, var(--color-accent) 86%, #310914);
+  --button-primary-top-hover: color-mix(in srgb, var(--color-accent-hover) 73%, #420a1b);
+  --button-primary-base: color-mix(in srgb, var(--color-accent) 64%, #5e0e29);
+  --button-primary-edge: color-mix(in srgb, var(--color-accent) 58%, white);
+  --button-primary-rim: inset 0 1px 0 rgb(255 255 255 / .2), inset 0 0 7px rgb(255 215 218 / .18);
+  --button-primary-shadow: var(--button-primary-rim), 0 3px 14px color-mix(in srgb, var(--color-accent) 32%, transparent);
+  --button-disabled-fill: var(--color-surface);
+  --button-disabled-edge: var(--color-border);
+  --button-disabled-text: var(--color-text-muted);
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -31,4 +46,12 @@
   --color-link: #6844a0; --color-link-soft: rgb(104 68 160 / .12);
   --shadow-sm: 0 10px 24px rgb(22 35 48 / .13);
   --color-selection: rgb(57 93 129 / .19); --color-focus: #23689e; --color-focus-soft: rgb(35 104 158 / .16);
+  --button-fill: var(--color-surface);
+  --button-fill-hover: #f0f3f6;
+  --button-sheen: linear-gradient(180deg, rgb(255 255 255 / .85), transparent 76%);
+  --button-edge: rgb(38 48 62 / .25);
+  --button-rim: inset 0 1px 0 rgb(255 255 255 / .9);
+  --button-primary-edge: color-mix(in srgb, var(--color-accent) 90%, white);
+  --button-primary-shadow: var(--button-primary-rim), 0 2px 9px color-mix(in srgb, var(--color-accent) 22%, transparent);
+  --button-disabled-fill: var(--color-surface-raised);
 }

@@ -32,5 +32,16 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
         android:layout_marginBottom="24dp"
-        android:text="@string/pair_qr_cancel" />
+        android:minHeight="48dp"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:background="@drawable/button_secondary"
+        android:backgroundTint="@null"
+        app:backgroundTint="@null"
+        android:fontFamily="sans-serif"
+        android:text="@string/pair_qr_cancel"
+        android:textAllCaps="false"
+        android:textColor="#F2F4F5"
+        android:textSize="14sp"
+        android:textStyle="normal" />
 </FrameLayout>

@@ -23,9 +23,8 @@ app.whenReady().then(async () => {
   const run = script => win.webContents.executeJavaScript(script);
   const load = () => win.loadFile(path.join(__dirname, '../src/index.html'));
   const change = (id, value) => run(`(() => {
-    const select = document.getElementById(${JSON.stringify(id)});
-    select.value = ${JSON.stringify(value)};
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const choices = document.getElementById(${JSON.stringify(id)});
+    choices.querySelector('input[value="' + ${JSON.stringify(value)} + '"]').click();
   })()`);
   const currentTheme = () => run('document.documentElement.dataset.theme');
   const switchLanguage = async language => {

@@ -20,6 +20,7 @@
   toast.innerHTML = t.markup('<span class="undo-message" role="status" aria-live="polite"></span><button type="button" data-undo>Отменить</button><span class="undo-time" aria-hidden="true"></span><button type="button" data-dismiss-undo aria-label="Скрыть уведомление">×</button>');
   document.body.append(toast);
   const hide = () => { if (toast.matches(':popover-open')) toast.hidePopover(); toast.hidden = true; pausedAt = null; };
+  window.letsTodoNotices.enableSwipe(toast, hide);
   const prune = () => { if (!pausedAt) entries = entries.filter(entry => entry.expires > Date.now()); };
   const display = () => {
     prune();

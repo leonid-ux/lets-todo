@@ -7,10 +7,13 @@ if (!process.versions.electron) {
   process.exit(result.status ?? 1);
 }
 const { app, BrowserWindow } = require('electron');
-app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'lets-todo-android-layout-')));
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'lets-todo-android-layout-'));
+app.setPath('userData', profile);
+const preload = path.join(profile, 'mock.cjs');
+fs.writeFileSync(preload, 'window.letsTodo = { privacy: { get: async () => ({ hasPin: false }), setPin: async pin => { window.pinSaved = pin; return { ok: true }; } } };');
 app.disableHardwareAcceleration();
 app.whenReady().then(async () => {
-  const win = new BrowserWindow({ show: false, width: 1000, height: 850, webPreferences: { offscreen: true, backgroundThrottling: false } });
+  const win = new BrowserWindow({ show: false, width: 1000, height: 850, webPreferences: { preload, contextIsolation: false, sandbox: false, offscreen: true, backgroundThrottling: false } });
   const run = async code => {
     const result = await win.webContents.executeJavaScript(`(async () => { try { ${code} } catch (error) { return { failure: error.stack }; } })()`, true);
     if (result?.failure) throw new Error(result.failure);
@@ -57,7 +60,7 @@ app.whenReady().then(async () => {
         assert(Math.abs(avatar.left + avatar.right - avatarCircle.left - avatarCircle.right) < 1
           && Math.abs(avatar.top + avatar.bottom - avatarCircle.top - avatarCircle.bottom) < 1, 'Avatar is centered in its circle');
         assert($('profile-badge-name').textContent && $('open-profile').querySelector('.profile-badge-chevron .icon'), 'The profile button includes a name and a dropdown chevron');
-        assert($('task-private-indicator').hidden && $('task-filter-panel').contains($('open-private-entries')), 'The privacy switch lives in filters and the inactive indicator is hidden');
+        assert($('task-private-indicator').hidden && $('task-filter-panel').contains($('open-private-entries')), 'The entry mode selector lives in filters and the inactive indicator is hidden');
         $('open-profile').click(); await frame();
         const accountMenu = $('profile-menu');
         const menuBounds = accountMenu.getBoundingClientRect();
@@ -71,9 +74,26 @@ app.whenReady().then(async () => {
         assert(!document.querySelector('.day-overview'), 'The day summary is absent');
         assert(getComputedStyle($('home-light')).top === '0px', 'Gradient reaches the top of the viewport');
         assert($('task-filter-panel').contains(document.querySelector('[data-task-view]')), 'View selector must live in filters');
-        $('task-filter-button').click(); document.querySelector('[data-task-view="running"]').click();
+        $('task-filter-button').click(); await frame();
+        const filters = $('task-filter-panel'), filterBounds = filters.getBoundingClientRect();
+        assert(filterBounds.left >= 0 && filterBounds.right <= innerWidth && filterBounds.bottom <= innerHeight
+          && filters.scrollWidth <= filters.clientWidth + 1, 'Filters fit the viewport without horizontal scrolling');
+        const regular = $('close-private-entries').getBoundingClientRect(), privateEntries = $('open-private-entries').getBoundingClientRect();
+        assert(regular.top === privateEntries.top && Math.abs(regular.width - privateEntries.width) < 1, 'Entry modes are equal segments on one line');
+        const priorities = [...filters.querySelectorAll('[data-filter-priority]')];
+        const priorityBounds = priorities.map(button => button.getBoundingClientRect());
+        assert(priorityBounds.every(bounds => bounds.top === priorityBounds[0].top
+          && Math.abs(bounds.width - priorityBounds[0].width) < 1), 'Priorities are equal segments on one line');
+        priorities[0].click(); priorities[1].click();
+        assert(priorities[0].getAttribute('aria-pressed') === 'false' && priorities[1].getAttribute('aria-pressed') === 'true',
+          'Selecting a priority moves selection to that segment');
+        const reset = filters.querySelector('[data-filter-action="clear"]'), resetStyle = getComputedStyle(reset);
+        assert(resetStyle.borderTopWidth === '0px' && resetStyle.backgroundColor === 'rgba(0, 0, 0, 0)' && resetStyle.backgroundImage === 'none',
+          'Reset is a text action without a border or fill');
+        document.querySelector('[data-task-view="running"]').click();
         assert(!$('running-list').hidden && $('task-list').hidden, 'Running mode cannot be selected through filters');
-        document.querySelector('[data-filter-action="clear"]').click(); assert(!$('running-list').hidden, 'Reset data filters should preserve the selected view');
+        reset.click(); assert(!$('running-list').hidden && priorities.every(button => button.getAttribute('aria-pressed') === 'false'),
+          'Reset clears priority and preserves the selected view');
         document.querySelector('[data-task-view="list"]').click(); assert(!$('task-list').hidden, 'Cannot restore ordinary list');
         $('task-filter-button').click(); navigate('profile'); await frame();
         const bounds = $('workspace-dialog').getBoundingClientRect();
@@ -124,7 +144,7 @@ app.whenReady().then(async () => {
       assert(!workspace.open, 'Second back should close profile');
       return 'PASS: Android fullscreen settings, sticky header, nested back navigation';`));
     console.log(await run(`${helpers}
-      window.pinSaved = null; window.letsTodo = {...window.letsTodo, privacy: {get:async()=>({hasPin:false}),setPin:async pin => { window.pinSaved = pin; return {ok:true}; }}};
+      window.pinSaved = null;
       navigate('settings'); $('privacy-pin-action').click(); await frame();
       assert($('privacy-modal').classList.contains('is-open'), 'PIN editor did not open');
       $('privacy-pin').value = '1234'; $('privacy-pin-confirm').value = '1234'; $('privacy-form').requestSubmit(); await frame();

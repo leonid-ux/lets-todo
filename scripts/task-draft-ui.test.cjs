@@ -27,13 +27,39 @@ app.whenReady().then(async () => {
       const title = value => { $('task-title').textContent = value; $('task-title').dispatchEvent(new InputEvent('input', { bubbles: true })); };
       const stored = () => JSON.parse(localStorage.getItem('lets-todo.tasks.v1') || '[]');
       assert($('task-draft-options').hidden, 'Initially collapsed');
-      document.querySelector('#quick-add > .ui-button').click();
+      const originalTheme = document.documentElement.dataset.theme;
+      document.documentElement.dataset.theme = 'light';
+      const addButton = document.querySelector('#quick-add > .ui-button');
+      const buttonStyle = getComputedStyle(addButton);
+      const addButtonFill = buttonStyle.backgroundColor;
+      assert(addButton.matches('.ui-button--primary') && addButtonFill !== 'rgba(0, 0, 0, 0)',
+        'The light theme shows quick add as a filled primary action');
+      const initialBorder = getComputedStyle($('quick-add')).borderTopColor;
+      const filterButton = $('task-filter-button');
+      filterButton.click();
+      const activeFilterBorder = getComputedStyle(filterButton).borderTopColor;
+      $('task-filter-panel').hidePopover();
+      addButton.click();
       assert(!$('task-draft-options').hidden && $('task-draft-description').hidden, 'Plus reveals options while keeping description hidden');
+      assert($('task-draft-discard').hidden && getComputedStyle(document.querySelector('.quick-add-plus')).display !== 'none',
+        'An empty composer keeps the plus and hides discard');
+      assert(getComputedStyle($('quick-add')).borderTopColor !== initialBorder, 'The expanded composer highlights its border');
+      assert(getComputedStyle($('quick-add')).borderTopColor === activeFilterBorder, 'The filter and composer share an active border');
+      const emptyHeight = $('quick-add').getBoundingClientRect().height;
+      title('Длинное название задачи '.repeat(24) + 'завтра в 18:30');
+      assert($('quick-add').getBoundingClientRect().height === emptyHeight, 'Typing a long title does not resize the composer');
+      assert(buttonStyle.backgroundColor === addButtonFill,
+        'The send action keeps the same primary fill as the plus');
+      assert(!$('task-draft-discard').querySelector('.icon'), 'Discard is available as text without a cross');
+      title('');
+      document.documentElement.dataset.theme = originalTheme;
       assert(!document.querySelector('[data-draft-option="subtasks"]') && !$('draft-subtasks'), 'Draft has no subtask entry');
       assert(!$('quick-add-modal').classList.contains('is-open') && !stored().length, 'Expands inline without creating empty task');
       assert(document.querySelector('[data-draft-option="date"] [data-draft-label]').textContent === 'Дата' && document.querySelector('[data-draft-option="time"] [data-draft-label]').textContent === 'Время' && document.querySelector('[data-draft-option="repeat"] [data-draft-label]').textContent === 'Повтор', 'Compact empty labels');
       assert($('draft-property-editor').hidden, 'Property controls remain hidden until requested');
       title('Обсудить завтра в 18:30 #проект важно');
+      assert(!$('task-draft-discard').hidden && getComputedStyle(document.querySelector('.quick-add-send')).display !== 'none',
+        'Entering a title enables submit and discard');
       assert($('draft-time').value === '18:30' && $('draft-priority').value === 'important' && $('draft-tags').value === '#проект', 'Text parsing updates controls');
       set('draft-date', '2026-12-20'); set('draft-time', '09:15'); set('draft-end-time', '10:00');
       set('draft-priority', 'urgent'); set('draft-repeat', 'каждую неделю'); set('draft-reminder', '30');
@@ -102,6 +128,15 @@ app.whenReady().then(async () => {
       await new Promise(resolve => setTimeout(resolve, 200));
       await run(`(() => {
         const form = document.getElementById('quick-add');
+        const composer = document.getElementById('task-title');
+        composer.focus();
+        const height = form.getBoundingClientRect().height;
+        const originalTitle = composer.textContent;
+        composer.textContent = 'Длинное название задачи '.repeat(24);
+        composer.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        if (form.getBoundingClientRect().height !== height) throw new Error('Composer height changes while typing at ' + innerWidth + 'px');
+        composer.textContent = originalTitle;
+        composer.dispatchEvent(new InputEvent('input', { bubbles: true }));
         if (form.scrollWidth > form.clientWidth || document.documentElement.scrollWidth > innerWidth) throw new Error('Composer overflows');
         const shell = document.querySelector('.app-shell');
         const bottom = parseFloat(getComputedStyle(shell).paddingBottom);
