@@ -163,7 +163,7 @@
   const parseTagText = text => [...new Set(text.split(/[,;\s]+/u).map(tag => tag.replace(/^#+/, '').toLocaleLowerCase('ru-RU')).filter(Boolean))];
   const renderTagChoices = (id, selected = [], query = '') => {
     const choices = [...new Map([...tagCatalog().map(tag => tag.name), ...selected].map(tag => [tagId(tag), tag])).values()].filter(tag => tagId(tag).includes(tagId(query)));
-    $(id).innerHTML = choices.length ? choices.map(tag => `<label class="task-tag-choice"><input type="checkbox" data-pick-tag="${escape(tag)}" ${selected.some(value => value.toLocaleLowerCase('ru-RU') === tag.toLocaleLowerCase('ru-RU')) ? 'checked' : ''}><span class="menu-option-label">${icon('tag')}<span>${escape(tag)}</span></span></label>`).join('') : t.markup('<span class="task-tags-empty">Тегов пока нет</span>');
+    $(id).innerHTML = choices.length ? choices.map(tag => `<label class="task-tag-choice"><input class="subtask-check" type="checkbox" data-pick-tag="${escape(tag)}" ${selected.some(value => value.toLocaleLowerCase('ru-RU') === tag.toLocaleLowerCase('ru-RU')) ? 'checked' : ''}><span class="menu-option-label">${icon('tag')}<span>${escape(tag)}</span></span></label>`).join('') : t.markup('<span class="task-tags-empty">Тегов пока нет</span>');
   };
   const toggleTag = (selected, value, checked) => checked ? [...new Set([...selected, value])] : selected.filter(tag => tag.toLocaleLowerCase('ru-RU') !== value.toLocaleLowerCase('ru-RU'));
   const taskDescription = task => typeof task.description === 'string' ? task.description : '';
@@ -282,14 +282,21 @@
     const isRepeat = /кажд|ежедневно|еженедельно|ежемесячно|по будням/i.test(raw);
     const kind = isLink ? 'link' : isTag ? 'tag' : isPriority ? 'priority' : isRepeat ? 'repeat' : isTime ? 'time' : 'date';
     const url = isLink ? taskLink(/^\[[^\]]+\]\((.*)\)$/.exec(raw)?.[1] ?? raw) : null;
+    if (isLink && !url) return escape(raw);
     const label = isLink ? (url ? siteLabel(url) : raw) : isTag ? raw.slice(1) : raw;
     const chipIcon = isLink ? siteIcon(url) : icon(isTag ? 'tag' : isPriority ? 'flag' : isRepeat ? 'repeat' : isTime ? 'clock' : 'calendar');
-    return `<span class="composer-chip composer-chip--${kind}" contenteditable="false" data-raw="${escape(raw)}">${chipIcon}<span>${escape(label)}</span></span>`;
+    const classes = isLink ? 'task-link-tag composer-chip--link' : `composer-chip composer-chip--${kind}`;
+    return `<span class="${classes}" contenteditable="false" data-raw="${escape(raw)}"${url ? ` title="${escape(url.href)}"` : ''}>${chipIcon}<span>${escape(label)}</span></span>`;
   };
-  const renderTaskEditor = value => {
+  const renderTaskEditor = (value, { deferTrailingLink = false } = {}) => {
     const links = /\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>"']+/gi;
     let html = ''; let cursor = 0; let match;
-    while ((match = links.exec(String(value)))) { html += escape(String(value).slice(cursor, match.index)); html += composerChip(match[0]); cursor = match.index + match[0].length; }
+    while ((match = links.exec(String(value)))) {
+      html += escape(String(value).slice(cursor, match.index));
+      const end = match.index + match[0].length;
+      html += deferTrailingLink && end === String(value).length ? escape(match[0]) : composerChip(match[0]);
+      cursor = end;
+    }
     return html + escape(String(value).slice(cursor));
   };
   const clipboardTextWithLinks = clipboard => {
@@ -477,25 +484,29 @@
     statistics: () => ({ exportedAt: new Date().toISOString(), periods: Object.fromEntries(['week', 'month', 'all'].map(period => { const bounds = periodBounds(period); const habits = habitStatistics(bounds); return [period, { completedTasks: completedTaskCount(tasks, bounds), achievedHabitGoals: habits.reached, habitRegularityPercent: habits.percent, habits: habits.rows.map(row => ({ name: row.name, achievedDays: row.reached, eligibleDays: row.eligibleDays, percent: row.percent })), eventsTotal: eventCount(bounds) }]; })) }),
   };
   const tagUses = id => tasks.filter(task => !task.archiveClearedAt && (task.tags || []).some(tag => tagId(tag) === id));
+  let editingTagId = null;
+  let tagManagerReturn = null;
   function renderTagManager() {
     const catalog = tagCatalog();
     $('task-tag-manager-list').innerHTML = catalog.length ? catalog.map(({ id, name }) => {
-      const uses = tagUses(id);
-      const visible = uses.filter(taskIsVisible).length;
-      const action = visible
-        ? t.html`<button type="button" class="task-property-option menu-option" data-tag-show="${escape(id)}" aria-label="Показать задачи с тегом ${escape(name)}">${icon('list-checks')}<span>Показать задачи</span></button>`
-        : uses.length ? t.markup('<span class="muted">Используется</span>')
-          : t.html`<button type="button" class="task-property-option tag-delete" data-tag-delete="${escape(id)}" aria-label="Удалить тег ${escape(name)}">${icon('x')}</button>`;
-      return `<li><span>#${escape(name)}${visible || !uses.length ? `<small class="muted">${visible} ${taskWord(visible)}</small>` : ''}</span>${action}</li>`;
+      const visible = tagUses(id).filter(taskIsVisible).length;
+      const editing = editingTagId === id;
+      return `<li data-managed-tag="${escape(id)}">${icon('tag')}<span class="tag-manager-name" ${editing ? 'hidden' : ''}>${escape(name)}</span><form class="tag-rename-form" data-rename-tag="${escape(id)}" ${editing ? '' : 'hidden'}><input class="ui-input" name="tagName" aria-label="${escape(t('Название тега'))}" value="${escape(name)}" maxlength="80" required><button type="submit" class="task-icon-button" aria-label="${escape(t('Сохранить'))}">${icon('check')}</button><button type="button" class="task-icon-button" data-cancel-tag-rename aria-label="${escape(t('Отмена'))}">${icon('x')}</button></form><span class="tag-manager-count muted" ${editing ? 'hidden' : ''}>${visible} ${taskWord(visible)}</span><button type="button" class="task-icon-button" data-tag-actions="${escape(id)}" aria-label="${escape(t`Действия с тегом ${name}`)}" ${editing ? 'hidden' : ''}>${icon('ellipsis-vertical')}</button></li>`;
     }).join('') : t.markup('<li class="muted">Тегов пока нет</li>');
   }
   function showTagManager(open) {
-    $('task-filter-controls').hidden = open;
-    $('task-tag-manager').hidden = !open;
+    const dialog = $('task-tag-manager');
+    if (!open) { dialog.close(); return; }
+    tagManagerReturn = () => { taskFilterPanel.showPopover(); $('open-tag-manager').focus({ preventScroll: true }); };
+    window.dispatchEvent(new CustomEvent('lets-todo:popover-open', { detail: dialog }));
+    window.letsTodoPropertyRows.closeWithin(document.body);
+    editingTagId = null;
+    $('task-tag-manager-name').value = '';
+    $('task-tag-manager-add').hidden = true;
     $('task-tag-manager-status').textContent = '';
-    if (open) renderTagManager();
-    positionTaskFilters();
-    $(open ? 'task-tag-manager-back' : 'open-tag-manager').focus({ preventScroll: true });
+    renderTagManager();
+    dialog.showModal();
+    $('task-tag-manager-back').focus({ preventScroll: true });
   }
   function renderTaskFilters(sourceTasks, visibleCount) {
     const tags = tagCatalog();
@@ -506,7 +517,7 @@
       return `<button class="task-tag" type="button" data-filter-tag="${escape(id)}" aria-pressed="${active}">${icon('tag')}<span>${escape(name)}</span>${active ? icon('check') : ''}</button>`;
     }).join('') : t.markup('<span class="task-filter-empty">Тегов пока нет</span>');
     if (focusedTag) tagButtons.querySelector(`[data-filter-tag="${CSS.escape(focusedTag)}"]`)?.focus({ preventScroll: true });
-    if (!$('task-tag-manager').hidden) renderTagManager();
+    if ($('task-tag-manager').open) renderTagManager();
     document.querySelectorAll('[data-filter-priority]').forEach(button => {
       const active = button.dataset.filterPriority === selectedTaskPriority;
       button.classList.toggle('active', active);
@@ -1213,8 +1224,7 @@
     if (returnFocus) taskFilterButton.focus({ preventScroll: true });
   }
   function backFromTaskFilters() {
-    if (!$('task-tag-manager').hidden) showTagManager(false);
-    else closeTaskFilters(true);
+    closeTaskFilters(true);
   }
   taskFilterPanel.addEventListener('beforetoggle', event => {
     const open = event.newState === 'open';
@@ -1223,7 +1233,6 @@
       window.dispatchEvent(new CustomEvent('lets-todo:popover-open', { detail: taskFilterPanel }));
       requestAnimationFrame(positionTaskFilters);
     } else {
-      $('task-tag-manager').hidden = true;
       $('task-filter-controls').hidden = false;
       taskFilterPanel.scrollTop = 0;
     }
@@ -1241,9 +1250,16 @@
   document.querySelector('.app-shell').addEventListener('scroll', () => closeTaskFilters(), { passive: true });
   window.addEventListener('lets-todo:page-shown', () => closeTaskFilters());
   window.addEventListener('lets-todo:popover-open', event => { if (event.detail !== taskFilterPanel) closeTaskFilters(); });
-  $('open-tag-manager').addEventListener('click', () => showTagManager(true));
+  document.addEventListener('click', event => { if (event.target.closest('[data-open-tag-manager]')) showTagManager(true); });
   $('task-filter-show').addEventListener('click', () => closeTaskFilters(true));
   $('task-tag-manager-back').addEventListener('click', () => showTagManager(false));
+  $('task-tag-manager').addEventListener('close', () => {
+    editingTagId = null;
+    renderDraftTags(); renderQuickTags();
+    const restore = tagManagerReturn; tagManagerReturn = null;
+    restore?.();
+  });
+  $('task-tag-manager-name').addEventListener('input', () => { $('task-tag-manager-add').hidden = !$('task-tag-manager-name').value.trim(); });
   $('task-tag-manager-form').addEventListener('submit', event => {
     event.preventDefault();
     const input = $('task-tag-manager-name');
@@ -1253,30 +1269,75 @@
     if (tagCatalog().some(tag => tag.id === id)) { status.textContent = t('Этот тег уже есть.'); return; }
     localStorage.setItem(taskTagsKey, JSON.stringify([...readTagCatalog(), { id: `tag:${id}`, name: id }]));
     input.value = '';
+    $('task-tag-manager-add').hidden = true;
     window.dispatchEvent(new CustomEvent('lets-todo:data-changed'));
     render();
     status.textContent = t`Тег #${id} добавлен.`;
+    input.focus({ preventScroll: true });
+  });
+  function updateManagedTag(id, name) {
+    const update = tags => [...new Map((tags || []).flatMap(tag => tagId(tag) === id ? name ? [name] : [] : [tag]).map(tag => [tagId(tag), tag])).values()];
+    for (const task of tasks) if ((task.tags || []).some(tag => tagId(tag) === id)) task.tags = update(task.tags);
+    const catalog = readTagCatalog().flatMap(tag => tagId(tag.name) === id ? name ? [{ ...tag, id: `tag:${name}`, name }] : [] : [tag]);
+    localStorage.setItem(taskTagsKey, JSON.stringify(catalog));
+    if (selectedTaskTags.delete(id) && name) selectedTaskTags.add(name);
+    if (managedTagFilter === id) managedTagFilter = name || null;
+    const draftTags = parseTagText(draftFields.tags.value);
+    if (draftTags.some(tag => tagId(tag) === id)) {
+      draftFields.tags.value = update(draftTags).map(tag => `#${tag}`).join(', ');
+      editedDraftFields.add('tags');
+    }
+    if (quickSelectedTags.some(tag => tagId(tag) === id)) { quickSelectedTags = update(quickSelectedTags); quickTagsEdited = true; }
+    editingTagId = null;
+    save(); render(); refreshDraftOptionLabels(); renderDraftTags(); renderQuickTags();
+    if (detailTaskId) renderTaskDetail();
+  }
+  function cancelTagRename() {
+    const id = editingTagId; editingTagId = null; renderTagManager();
+    $('task-tag-manager-list').querySelector(`[data-tag-actions="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  }
+  $('task-tag-manager-list').addEventListener('submit', event => {
+    const form = event.target.closest('[data-rename-tag]');
+    if (!form) return;
+    event.preventDefault(); event.stopPropagation();
+    const names = parseTagText(form.elements.tagName.value);
+    const id = form.dataset.renameTag;
+    const status = $('task-tag-manager-status');
+    if (names.length !== 1) { status.textContent = t('Введите один тег без пробелов.'); return; }
+    const name = names[0];
+    if (name !== id && (tasks.some(task => (task.tags || []).some(tag => tagId(tag) === name)) || tagCatalog().some(tag => tag.id === name))) { status.textContent = t('Этот тег уже есть.'); return; }
+    updateManagedTag(id, name);
+    status.textContent = t('Тег переименован.');
+    $('task-tag-manager-list').querySelector(`[data-tag-actions="${CSS.escape(name)}"]`)?.focus({ preventScroll: true });
+  });
+  $('task-tag-manager-list').addEventListener('keydown', event => {
+    if (event.key === 'Escape' && event.target.closest('[data-rename-tag]')) { event.preventDefault(); event.stopPropagation(); cancelTagRename(); }
   });
   $('task-tag-manager-list').addEventListener('click', event => {
-    const remove = event.target.closest('[data-tag-delete]')?.dataset.tagDelete;
-    const show = event.target.closest('[data-tag-show]')?.dataset.tagShow;
-    if (remove && !tagUses(remove).length) {
-      localStorage.setItem(taskTagsKey, JSON.stringify(readTagCatalog().filter(tag => tagId(tag.name) !== remove)));
-      selectedTaskTags.delete(remove);
-      if (managedTagFilter === remove) managedTagFilter = null;
-      window.dispatchEvent(new CustomEvent('lets-todo:data-changed'));
-      render();
-      $('task-tag-manager-status').textContent = t`Тег #${remove} удалён.`;
-      ($('task-tag-manager-list').querySelector('button') || $('task-tag-manager-name')).focus({ preventScroll: true });
-    } else if (show) {
-      managedTagFilter = show;
-      selectedTaskTags.clear();
-      selectedTaskTags.add(show);
-      selectedTaskPriority = null;
-      closeTaskFilters();
-      render();
-      $('task-list').querySelector('[data-clear-managed-tag]')?.focus({ preventScroll: true });
-    }
+    if (event.target.closest('[data-cancel-tag-rename]')) return cancelTagRename();
+    const button = event.target.closest('[data-tag-actions]');
+    if (!button) return;
+    const id = button.dataset.tagActions;
+    const name = tagCatalog().find(tag => tag.id === id)?.name;
+    if (!name) return;
+    const actions = [
+      { label: t('Переименовать'), icon: 'pencil', run() {
+        editingTagId = id; renderTagManager();
+        const input = $('task-tag-manager-list').querySelector(`[data-rename-tag="${CSS.escape(id)}"] input`);
+        input.focus({ preventScroll: true }); input.select();
+      } },
+      { label: t('Удалить тег'), icon: 'trash-2', danger: true, run() {
+        const remove = () => { updateManagedTag(id, null); $('task-tag-manager-status').textContent = t`Тег #${id} удалён.`; $('task-tag-manager-name').focus({ preventScroll: true }); };
+        if (!tagUses(id).length) return remove();
+        window.letsTodoConfirmDestructiveAction({ title: t`Удалить тег «${name}»?`, description: t('Тег будет снят со всех задач. Сами задачи сохранятся.'), onConfirm: remove, returnFocus: button });
+      } },
+    ];
+    if (tagUses(id).some(taskIsVisible)) actions.push({ label: t('Показать задачи'), icon: 'list-checks', run() {
+      tagManagerReturn = null; $('task-tag-manager').close();
+      managedTagFilter = id; selectedTaskTags.clear(); selectedTaskTags.add(id); selectedTaskPriority = null;
+      closeTaskFilters(); render(); $('task-list').querySelector('[data-clear-managed-tag]')?.focus({ preventScroll: true });
+    } });
+    taskPropertyPopover.openActions(button, t`Действия с тегом ${name}`, actions);
   });
   $('task-list').addEventListener('click', event => {
     if (event.target.closest('[data-clear-managed-tag]')) {
@@ -1473,7 +1534,7 @@
     preview.hidden = !parts.length;
   };
   const inputFallbackDate = () => currentPage === 'tasks' && !document.body.classList.contains('quick-window') ? selectedTaskDate : null;
-  const mainInput = window.letsTodoTaskComposer.attach(composer, { fallbackDate: inputFallbackDate, onChange: renderDraftPreview });
+  const mainInput = window.letsTodoTaskComposer.attach(composer, { fallbackDate: inputFallbackDate, onChange: renderDraftPreview, renderText: renderTaskEditor });
   const languageDraftKey = 'lets-todo.ui.language-draft';
   window.addEventListener('lets-todo:language-changing', () => {
     const snapshot = mainInput.snapshot();
@@ -1526,7 +1587,7 @@
   };
   $('quick-task-add-tag').addEventListener('click', addQuickTag);
   $('quick-task-new-tag').addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); addQuickTag(); } });
-  const quickInput = window.letsTodoTaskComposer.attach(quickComposer, { fallbackDate: () => quickEditedFields.has('dueDate') ? quickFields.dueDate.value : quickDefaultDate || inputFallbackDate(), onChange: parsed => { if (!quickTagsEdited) quickSelectedTags = parsed.tags || []; renderQuickTags(); refreshQuickProperties(parsed); } });
+  const quickInput = window.letsTodoTaskComposer.attach(quickComposer, { fallbackDate: () => quickEditedFields.has('dueDate') ? quickFields.dueDate.value : quickDefaultDate || inputFallbackDate(), renderText: renderTaskEditor, onChange: parsed => { if (!quickTagsEdited) quickSelectedTags = parsed.tags || []; renderQuickTags(); refreshQuickProperties(parsed); } });
   const quickProperties = $('quick-add-modal-form').querySelector('.full-add-properties');
   quickProperties.classList.add('record-properties');
   for (const [id, label, symbol] of [['quick-add-date', t('Дата'), 'calendar'], ['quick-add-time', t('Время'), 'clock'], ['quick-add-priority', t('Приоритет'), 'flag'], ['quick-add-reminder', t('Напоминание'), 'bell'], ['quick-add-repeat', t('Повтор'), 'repeat']]) {

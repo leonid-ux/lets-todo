@@ -1,15 +1,15 @@
-# Что нового в 0.4.3
+# Что нового в 0.4.4
 
-- Обновлены окна выбора даты, времени, напоминания, важности и повтора задачи. Выбранные значения можно изменить прямо в строках свойств.
-- В свойствах привычек обновлены выбор цели, времени и расписания: каждый день, по дням недели, несколько раз за неделю, ежемесячно или ежегодно.
-- События поддерживают разовую дату, ежедневные, недельные, ежемесячные и ежегодные повторы. События без даты сохраняют свободные отметки.
-- Исправлен расчёт ежемесячных и ежегодных повторений задач, привычек и событий: если нужного числа нет, используется последний день месяца с сохранением исходного числа.
-- Умный ввод распознаёт ежегодные повторы на русском и английском. Обновлены календари, иконки и оформление свойств в светлой и тёмной темах.
+- Управление тегами открывается отдельным экраном. Теги можно создавать, переименовывать и удалять через меню действий; рядом показано количество доступных задач с этим тегом.
+- Переименование тега обновляет связанные задачи и фильтры. Удаление снимает тег с задач, сохраняя сами задачи.
+- Улучшен ввод ссылок при создании и редактировании задач: адрес остаётся обычным текстом во время набора и превращается в компактную ссылку после завершения ввода или вставки.
+- Сохранены полный адрес ссылки, положение курсора, отмена ввода и распознавание даты и времени рядом со ссылкой.
+- Обновлены оформление выбора тегов и адаптация экрана управления тегами для узких окон, светлой и тёмной тем.
 
-## What’s new in 0.4.3
+## What’s new in 0.4.4
 
-- Updated task date, time, reminder, priority, and recurrence pickers. Change selected values directly from property rows.
-- Updated habit goal, time, and schedule controls: daily, selected weekdays, a weekly target, monthly, or yearly.
-- Events support a one-off date and daily, weekly, monthly, or yearly recurrence. Undated events keep their flexible activity marks.
-- Corrected monthly and yearly recurrence for tasks, habits, and events: when a day is missing, use the last day of the month while retaining the original day.
-- Smart entry recognizes yearly recurrence in Russian and English. Updated calendars, icons, and property styling in light and dark themes.
+- Tag management opens in a dedicated screen. Create, rename, and delete tags from their action menus; each row shows the number of accessible tasks using the tag.
+- Renaming a tag updates related tasks and filters. Deleting a tag removes it from tasks while keeping the tasks themselves.
+- Improved link entry when creating or editing tasks: URLs stay editable while typing and become compact links after completing the address or pasting it.
+- Full URLs, cursor position, undo, and date/time recognition alongside links are preserved.
+- Updated tag selection styling and tag management layouts for narrow windows and both light and dark themes.

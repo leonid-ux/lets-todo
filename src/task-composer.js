@@ -17,21 +17,40 @@
   window.addEventListener('resize', () => close());
   document.addEventListener('scroll', event => { if (!menu.contains(event.target)) close(); }, true);
 
-  function attach(target, { fallbackDate = () => null, onChange = () => {} } = {}) {
+  function attach(target, { fallbackDate = () => null, onChange = () => {}, renderText = escape } = {}) {
     target.setAttribute('aria-description', t('Дата и время подсвечиваются. Нажмите на подсветку или Alt + стрелка вниз, чтобы изменить значение или оставить обычным текстом. Текст в кавычках не распознаётся.'));
     let raw = target.textContent || ''; let ignored = []; let result;
     let composing = false; let history = []; let historyIndex = -1;
+    let deferTrailingLink = false;
+    const sourceText = node => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+      if (node.nodeType === Node.ELEMENT_NODE && node.hasAttribute('data-raw')) return node.dataset.raw;
+      return [...node.childNodes].map(sourceText).join('');
+    };
     const selection = () => {
       const sel = window.getSelection();
-      const offset = (node, at) => { const range = document.createRange(); range.selectNodeContents(target); range.setEnd(node, at); return range.toString().length; };
+      const offset = (node, at) => { const range = document.createRange(); range.selectNodeContents(target); range.setEnd(node, at); return sourceText(range.cloneContents()).length; };
       return sel?.anchorNode && target.contains(sel.anchorNode) && target.contains(sel.focusNode) ? [offset(sel.anchorNode, sel.anchorOffset), offset(sel.focusNode, sel.focusOffset)] : null;
     };
     const restore = points => {
       if (!points) return;
       const position = wanted => {
-        const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
-        let node; let left = wanted;
-        while ((node = walker.nextNode())) { if (left <= node.length) return [node, left]; left -= node.length; }
+        let left = wanted;
+        const find = parent => {
+          for (const [index, node] of [...parent.childNodes].entries()) {
+            if (node.nodeType === Node.TEXT_NODE) {
+              if (left <= node.length) return [node, left];
+              left -= node.length;
+            } else if (node.nodeType === Node.ELEMENT_NODE && node.hasAttribute('data-raw')) {
+              if (left === 0) return [parent, index];
+              if (left <= node.dataset.raw.length) return [parent, index + 1];
+              left -= node.dataset.raw.length;
+            } else {
+              const found = find(node); if (found) return found;
+            }
+          }
+        };
+        const found = find(target); if (found) return found;
         return [target, target.childNodes.length];
       };
       const sel = window.getSelection();
@@ -50,31 +69,42 @@
       const ranges = [...result.tokens, ...ignored.map(range => ({ ...range, kind: 'literal' }))].sort((a, b) => a.start - b.start);
       let html = ''; let cursor = 0;
       ranges.forEach(range => {
-        html += escape(raw.slice(cursor, range.start));
+        html += renderText(raw.slice(cursor, range.start));
         html += `<span class="composer-highlight composer-highlight--${range.kind}" data-composer-range="${range.start}" title="${range.kind === 'literal' ? t('Обычный текст · нажмите, чтобы распознать') : t`${labels[range.kind]} · нажмите, чтобы изменить`}">${escape(raw.slice(range.start, range.end))}</span>`;
         cursor = range.end;
       });
-      html += escape(raw.slice(cursor));
+      html += renderText(raw.slice(cursor), { deferTrailingLink });
       if (target.innerHTML !== html) { target.innerHTML = html; restore(points); }
       onChange(result, raw);
     };
-    const update = () => {
+    const update = event => {
       if (composing) return;
-      const next = target.textContent || '';
+      const next = sourceText(target);
       ignored = rebaseIgnored(raw, next, ignored); raw = next;
+      deferTrailingLink = event?.inputType === 'insertText' && !/\s/.test(event.data || '') && selection()?.[0] === raw.length;
       close(); render(); remember();
     };
     const replace = (range, text) => {
       const next = raw.slice(0, range.start) + text + raw.slice(range.end);
       ignored = rebaseIgnored(raw, next, ignored).filter(item => item.start !== range.start || item.end !== range.end);
-      raw = next; close(); target.focus(); render([range.start + text.length, range.start + text.length]); remember();
+      raw = next; deferTrailingLink = false; close(); target.focus(); render([range.start + text.length, range.start + text.length]); remember();
     };
     const undo = direction => {
       const entry = history[historyIndex + direction]; if (!entry) return;
-      historyIndex += direction; raw = entry.raw; ignored = entry.ignored.map(range => ({ ...range }));
+      historyIndex += direction; raw = entry.raw; ignored = entry.ignored.map(range => ({ ...range })); deferTrailingLink = false;
       close(); render(entry.points);
     };
     target.addEventListener('input', update);
+    target.addEventListener('blur', () => { if (!composing) { deferTrailingLink = false; render(null); } });
+    target.addEventListener('paste', () => queueMicrotask(() => update()));
+    for (const type of ['copy', 'cut']) target.addEventListener(type, event => {
+      const points = selection();
+      if (!points || points[0] === points[1] || !event.clipboardData) return;
+      const [start, end] = [...points].sort((a, b) => a - b);
+      event.clipboardData.setData('text/plain', raw.slice(start, end));
+      event.preventDefault();
+      if (type === 'cut') replace({ start, end }, '');
+    });
     target.addEventListener('compositionstart', () => { composing = true; });
     target.addEventListener('compositionend', () => { composing = false; update(); });
     target.addEventListener('beforeinput', event => {
@@ -124,9 +154,9 @@
       contains: node => Boolean(node && (target.contains(node) || (active?.target === target && menu.contains(node)))),
       read: () => { update(); return { raw, parsed: result }; },
       snapshot: () => ({ raw, ignored }),
-      restoreDraft: draft => { raw = draft.raw; ignored = draft.ignored; render(null); remember(); },
+      restoreDraft: draft => { raw = draft.raw; ignored = draft.ignored; deferTrailingLink = false; render(null); remember(); },
       refresh: () => render(),
-      clear: () => { close(); raw = ''; ignored = []; history = []; historyIndex = -1; render([0, 0]); remember(); },
+      clear: () => { close(); raw = ''; ignored = []; history = []; historyIndex = -1; deferTrailingLink = false; render([0, 0]); remember(); },
     };
   }
   window.letsTodoTaskComposer = { attach, closeMenu: close };

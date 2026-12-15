@@ -17,7 +17,10 @@ app.disableHardwareAcceleration();
 app.whenReady().then(async () => {
   const window = new BrowserWindow({ show: false, width: 1180, height: 900, webPreferences: { partition: 'archive-tests', contextIsolation: true, offscreen: true, backgroundThrottling: false } });
   const run = code => window.webContents.executeJavaScript(code, true);
-  const load = () => window.loadFile(path.join(__dirname, '..', 'src', 'index.html'));
+  const load = async () => {
+    await window.loadFile(path.join(__dirname, '..', 'src', 'index.html'));
+    await window.webContents.insertCSS('*, *::before, *::after { animation: none !important; transition: none !important; }');
+  };
   const errors = [];
   window.webContents.on('console-message', event => { if (event.level === 'error') errors.push(event.message); });
   try {

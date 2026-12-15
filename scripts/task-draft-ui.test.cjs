@@ -170,10 +170,12 @@ app.whenReady().then(async () => {
       field.value = 'заготовка';
       field.form.requestSubmit();
       assert($('task-tag-manager-list').textContent.includes('0 задач'), 'A tag can exist before a task uses it');
-      assert(!document.querySelector('[data-tag-delete="работа"]'), 'Used tags cannot be deleted');
-      document.querySelector('[data-tag-delete="заготовка"]').click();
+      assert($('task-tag-manager').open, 'Tags are managed on a separate screen');
+      document.querySelector('[data-tag-actions="заготовка"]').click();
+      $('task-property-popover').querySelector('[data-menu-action="1"]').click();
       assert(!JSON.parse(localStorage.getItem('lets-todo.task-tags.v1')).some(tag => tag.name === 'заготовка'), 'An unused tag can be deleted');
-      document.querySelector('[data-tag-show="работа"]').click();
+      document.querySelector('[data-tag-actions="работа"]').click();
+      $('task-property-popover').querySelector('[data-menu-action="2"]').click();
       assert($('task-list').textContent.includes('Задачи с тегом #работа'), 'The tag manager opens all matching tasks');
       const light = document.querySelector('.home-light');
       const NativeDate = Date;

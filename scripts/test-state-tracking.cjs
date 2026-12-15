@@ -19,7 +19,10 @@ app.whenReady().then(async () => {
     if (result?.testError) throw new Error(result.testError);
     return result;
   };
-  const load = () => win.loadFile(path.join(__dirname, '../src/index.html'));
+  const load = async () => {
+    await win.loadFile(path.join(__dirname, '../src/index.html'));
+    await win.webContents.insertCSS('*, *::before, *::after { animation: none !important; transition: none !important; }');
+  };
   const helpers = `
     window.$ = selector => document.querySelector(selector);
     window.assert = (value, message) => { if (!value) throw new Error(message); };

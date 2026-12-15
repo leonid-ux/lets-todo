@@ -63,7 +63,7 @@
       <section id="task-filter-panel" class="task-filter-panel composer-token-menu property-surface" popover="auto" role="dialog" aria-label="Фильтры">
         <div id="task-filter-controls">
           <header><h2>Фильтры</h2><button class="text-link" type="button" data-filter-action="clear"><span data-icon="rotate-ccw"></span><span>Сбросить</span></button></header>
-          <div class="settings-section task-filter-group"><h3>Теги</h3><div id="task-filter-tags" class="task-filter-options"></div><button id="open-tag-manager" class="ui-button ui-button--secondary" type="button"><span data-icon="settings"></span><span>Управление тегами</span></button></div>
+          <div class="settings-section task-filter-group"><h3>Теги</h3><div id="task-filter-tags" class="task-filter-options"></div><button id="open-tag-manager" class="ui-button ui-button--secondary" type="button" data-open-tag-manager><span data-icon="settings"></span><span>Управление тегами</span></button></div>
           <div class="settings-section task-filter-group"><h3>Приоритет</h3>
             <div class="task-view-switcher settings-segment" role="group" aria-label="Приоритет">
               <button type="button" data-filter-priority="urgent" aria-pressed="false">Срочно</button>
@@ -88,11 +88,6 @@
             <button id="task-filter-show" class="ui-button ui-button--primary" type="button">Показать задачи</button>
           </footer>
         </div>
-        <section id="task-tag-manager" aria-labelledby="task-tag-manager-heading" hidden>
-          <header><button id="task-tag-manager-back" class="task-property-option menu-option" type="button"><span data-icon="arrow-left"></span><span>Назад</span></button><strong id="task-tag-manager-heading">Управление тегами</strong></header>
-          <form id="task-tag-manager-form" class="task-tag-create"><input id="task-tag-manager-name" class="ui-input task-property-input" maxlength="80" placeholder="Новый тег" aria-label="Новый тег" required><button class="ui-button ui-button--secondary menu-option" type="submit"><span data-icon="plus"></span><span>Добавить</span></button></form>
-          <ul id="task-tag-manager-list"></ul><p id="task-tag-manager-status" class="muted" role="status"></p>
-        </section>
       </section>
       <section class="today-habits" aria-label="Привычки">
         <div class="habits-toolbar"><button id="today-habits-toggle" class="section-toggle" type="button" aria-expanded="true" aria-controls="today-habits-content"><span class="section-toggle-label"><span id="today-habits-label">Привычки</span><span class="section-toggle-arrow" data-icon="chevron-down"></span></span><span id="today-habits-summary" class="section-toggle-count">0/0</span></button><button id="add-habit-entry" class="habit-add-button" type="button" aria-label="Добавить привычку, событие, таймер или состояние" title="Добавить"><span data-icon="plus"></span></button></div>
@@ -363,6 +358,12 @@
   <section id="habit-editor-modal" class="quick-add-modal habit-editor-modal record-screen" aria-hidden="true"><div id="habit-editor-content"></div></section>
   <section id="privacy-modal" class="quick-add-modal habit-editor-modal" aria-hidden="true"><div id="privacy-modal-content"></div></section>
   <dialog id="profile-editor-dialog" class="due-dialog profile-editor-dialog"><form id="profile-editor-form" method="dialog" class="due-dialog-card"><header><div><p class="eyebrow">ПРОФИЛЬ</p><h2>Изменить профиль</h2></div><button class="dialog-close" value="cancel" type="submit" aria-label="Закрыть"><span data-icon="x"></span></button></header><label>Имя<input id="profile-name-input" class="ui-input" maxlength="60" required></label><fieldset class="emoji-picker"><legend>Эмодзи-аватар</legend><div id="profile-emoji-options"></div></fieldset><footer><button class="ui-button ui-button--secondary" value="cancel" type="submit">Отмена</button><button class="ui-button ui-button--primary" value="save" type="submit">Сохранить</button></footer></form></dialog>
+  <dialog id="task-tag-manager" class="workspace-dialog record-workspace tag-manager-dialog" aria-labelledby="task-tag-manager-heading">
+    <header class="record-header"><button id="task-tag-manager-back" class="dialog-close record-back" type="button"><span data-icon="arrow-left"></span><span>Назад</span></button><div><h1 id="task-tag-manager-heading">Управление тегами</h1></div></header>
+    <ul id="task-tag-manager-list"></ul>
+    <form id="task-tag-manager-form" class="task-tag-add-row"><label><span data-icon="plus"></span><input id="task-tag-manager-name" class="inline-record-editor" type="text" maxlength="80" placeholder="Добавить тег…" aria-label="Новый тег" autocomplete="off" required></label><button id="task-tag-manager-add" class="task-icon-button" type="submit" aria-label="Добавить тег" hidden><span data-icon="check"></span></button></form>
+    <p id="task-tag-manager-status" class="muted" role="status"></p>
+  </dialog>
   <section id="quick-add-modal" class="quick-add-modal record-screen" aria-hidden="true">
     <div id="quick-add-light" class="page-glow task-detail-light" aria-hidden="true"></div>
     <div class="quick-add-sheet record-panel" role="dialog" aria-modal="true" aria-labelledby="quick-add-title">
