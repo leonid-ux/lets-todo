@@ -12,6 +12,8 @@ const DEFAULT_PORT = 45455;
 const OFFER_TTL_MS = 5 * 60 * 1000;
 const REQUEST_TTL_MS = 2 * 60 * 1000;
 const MAX_FRAME_BYTES = 1024 * 1024;
+const MAX_TOTAL_DEVICES = 5;
+const MAX_PAIRED_DEVICES = MAX_TOTAL_DEVICES - 1;
 
 const base64url = value => Buffer.from(value).toString('base64url');
 const fromBase64url = value => Buffer.from(String(value), 'base64url');
@@ -65,7 +67,11 @@ class SyncService {
     try {
       const parsed = JSON.parse(fs.readFileSync(this.statePath, 'utf8'));
       const serverPrivateKey = parsed.serverPrivateKeyProtected ? this.unprotectSecret?.(parsed.serverPrivateKeyProtected) : parsed.serverPrivateKey;
-      return { deviceId: parsed.deviceId || crypto.randomUUID(), serverPrivateKey, serverPublicKey: parsed.serverPublicKey, devices: Array.isArray(parsed.devices) ? parsed.devices : [] };
+      const devices = Array.isArray(parsed.devices) ? parsed.devices.map(device => ({
+        ...device,
+        lastConnectedAt: Number(device.lastConnectedAt || device.lastSeen || device.pairedAt) || 0,
+      })) : [];
+      return { deviceId: parsed.deviceId || crypto.randomUUID(), serverPrivateKey, serverPublicKey: parsed.serverPublicKey, devices };
     } catch (_) { return { deviceId: crypto.randomUUID(), devices: [] }; }
   }
 
@@ -143,7 +149,7 @@ class SyncService {
 
   publicState() {
     const offer = this.offer && this.offer.expiresAt > Date.now() ? { id: this.offer.id, code: this.offer.code, expiresAt: this.offer.expiresAt, qrDataUrl: this.offer.qrDataUrl, addresses: localAddresses(), port: this.port } : null;
-    return { available: this.available, deviceId: this.state.deviceId, deviceName: this.deviceName, addresses: localAddresses(), port: this.port, discoveryPort: DISCOVERY_PORT, offer, devices: this.state.devices.map(device => ({ id: device.id, name: device.name, platform: device.platform, pairedAt: device.pairedAt, lastSeen: device.lastSeen, status: this.connections.has(device.id) ? 'online' : 'offline' })), pending: [...this.pending.values()].map(item => ({ requestId: item.requestId, device: item.device, verificationCode: item.verificationCode, expiresAt: item.expiresAt })) };
+    return { available: this.available, deviceId: this.state.deviceId, deviceName: this.deviceName, addresses: localAddresses(), port: this.port, discoveryPort: DISCOVERY_PORT, offer, devices: this.state.devices.map(device => ({ id: device.id, name: device.name, platform: device.platform, pairedAt: device.pairedAt, lastSeen: device.lastSeen, lastConnectedAt: device.lastConnectedAt, status: this.connections.has(device.id) ? 'online' : 'offline' })), pending: [...this.pending.values()].map(item => ({ requestId: item.requestId, device: item.device, verificationCode: item.verificationCode, expiresAt: item.expiresAt })) };
   }
 
   emitState() { this.onStateChanged?.(this.publicState()); }
@@ -177,8 +183,21 @@ class SyncService {
     socket.syncSession.seenIvs.add(message.iv);
     if (socket.syncSession.seenIvs.size > 1000) socket.syncSession.seenIvs.delete(socket.syncSession.seenIvs.values().next().value);
     let payload; try { payload = decryptFrame(socket.syncSession.key, message); } catch (_) { return socket.destroy(); }
+    if (payload?.type === 'device.unpair') return this.handleRemoteUnpair(socket, payload);
     if (!isSyncMessage(payload)) return;
     this.onSyncMessage?.(socket.syncSession.deviceId, payload, response => this.send(socket, encryptedFrame(socket.syncSession.key, response)));
+  }
+
+  handleRemoteUnpair(socket, message) {
+    const session = socket.syncSession;
+    if (!session || message.deviceId !== session.deviceId) return socket.destroy();
+    this.send(socket, encryptedFrame(session.key, { type: 'device.unpaired', deviceId: this.state.deviceId }));
+    if (this.connections.get(session.deviceId) === socket) this.connections.delete(session.deviceId);
+    this.state.devices = this.state.devices.filter(device => device.id !== session.deviceId);
+    socket.syncSession = null;
+    this.writeState();
+    socket.end();
+    this.emitState();
   }
 
   handlePairRequest(socket, message) {
@@ -190,6 +209,9 @@ class SyncService {
     if (offer.attempts > 8 || !safeEqual(message.code, offer.code)) return this.rejectSocket(socket, 'Неверный или истёкший код');
     const device = { id: String(message.device?.id || ''), name: String(message.device?.name || 'Android-устройство').slice(0, 80), platform: String(message.device?.platform || 'Android').slice(0, 40) };
     if (!device.id || device.id.length > 128) return this.rejectSocket(socket, 'Некорректные данные устройства');
+    const alreadyPaired = this.state.devices.some(item => item.id === device.id);
+    const pendingNewDevices = new Set([...this.pending.values()].filter(item => !this.state.devices.some(saved => saved.id === item.device.id)).map(item => item.device.id));
+    if (!alreadyPaired && !pendingNewDevices.has(device.id) && this.state.devices.length + pendingNewDevices.size >= MAX_PAIRED_DEVICES) return this.rejectSocket(socket, `К этому компьютеру можно подключить не более ${MAX_PAIRED_DEVICES} устройств`);
     let clientKey; try { clientKey = crypto.createPublicKey({ key: fromBase64url(message.publicKey), type: 'spki', format: 'der' }); } catch (_) { return this.rejectSocket(socket, 'Некорректный ключ устройства'); }
     let secret; try { secret = crypto.diffieHellman({ privateKey: offer.privateKey, publicKey: clientKey }); } catch (_) { return this.rejectSocket(socket, 'Не удалось согласовать ключ'); }
     const transcript = JSON.stringify({ version: PROTOCOL_VERSION, offerId: offer.id, server: this.state.deviceId, client: device.id, serverPublicKey: offer.publicKey, clientPublicKey: message.publicKey });
@@ -234,6 +256,7 @@ class SyncService {
     this.connections.get(handshake.device.id)?.destroy();
     this.connections.set(handshake.device.id, socket);
     handshake.device.lastSeen = Date.now();
+    handshake.device.lastConnectedAt = handshake.device.lastSeen;
     this.writeState();
     this.send(socket, encryptedFrame(key, { type: 'session.accepted', version: PROTOCOL_VERSION, deviceId: this.state.deviceId }));
     this.emitState();
@@ -246,7 +269,13 @@ class SyncService {
     if (!accepted) { this.rejectSocket(pending.socket, 'Подключение отклонено'); this.emitState(); return true; }
     const now = Date.now();
     const existing = this.state.devices.find(item => item.id === pending.device.id);
-    const record = { ...pending.device, publicKey: pending.clientPublicKey, pairedAt: existing?.pairedAt || now, lastSeen: now, status: 'offline' };
+    if (!existing && this.state.devices.length >= MAX_PAIRED_DEVICES) {
+      this.pending.delete(requestId);
+      this.rejectSocket(pending.socket, `К этому компьютеру можно подключить не более ${MAX_PAIRED_DEVICES} устройств`);
+      this.emitState();
+      return false;
+    }
+    const record = { ...pending.device, publicKey: pending.clientPublicKey, pairedAt: existing?.pairedAt || now, lastSeen: now, lastConnectedAt: now, status: 'offline' };
     this.state.devices = [...this.state.devices.filter(item => item.id !== record.id), record];
     pending.socket.syncSession = { deviceId: record.id, key: pending.key, seenIvs: new Set() };
     pending.socket.setTimeout(0);

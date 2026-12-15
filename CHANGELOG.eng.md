@@ -2,6 +2,13 @@
 
 The complete release history of Lets Todo, kept independently of installers and build folders.
 
+## 0.4.2
+
+- Open the task calendar from the date heading. Day and week navigation is inside the calendar.
+- Date, time, reminder, priority, recurrence, and tags are shown as separate rows when creating or editing tasks.
+- Updated the details and editors for habits, events, and timers. Add a description when creating an entry and edit it from its details.
+- Sync settings show when devices last connected. Pair up to four Android devices with one PC. Unpairing from a connected Android device also removes it from the PC's list.
+
 ## 0.4.1
 
 - Task filters share one panel for tags, priority, and Regular or Private mode.

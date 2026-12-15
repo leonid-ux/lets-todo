@@ -14,8 +14,15 @@ const { app, BrowserWindow } = require('electron');
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'lets-todo-habit-statistics-')));
 app.disableHardwareAcceleration();
 app.whenReady().then(async () => {
-  const window = new BrowserWindow({ show: false, width: 1180, height: 1000, webPreferences: { contextIsolation: true, offscreen: true, backgroundThrottling: false } });
-  const run = code => window.webContents.executeJavaScript(code, true);
+  const window = new BrowserWindow({ show: false, frame: false, width: 1180, height: 1000, webPreferences: { contextIsolation: true, offscreen: true, backgroundThrottling: false } });
+  const run = async code => {
+    const source = code.trimStart().startsWith('(')
+      ? `(async () => { try { return await ${code}; } catch (error) { return { failure: error.stack }; } })()`
+      : code;
+    const result = await window.webContents.executeJavaScript(source, true);
+    if (result?.failure) throw new Error(result.failure);
+    return result;
+  };
   const load = () => window.loadFile(path.join(__dirname, '..', 'src', 'index.html'));
   const errors = [];
   window.webContents.on('console-message', event => { if (event.level === 'error') errors.push(event.message); });
@@ -28,6 +35,7 @@ app.whenReady().then(async () => {
       localStorage.setItem('lets-todo.habits.v1', JSON.stringify([
         { id: 'counted', type: 'habit', name: 'Пить воду каждый день', goal: 4, goalMode: 'count', color: '#3aa8ff', createdAt: key(-800) },
         { id: 'single', type: 'habit', name: 'Прогулка', goal: 1, color: '#35c78a' },
+        { id: 'weekly', type: 'habit', name: 'Тренировка', goal: 2, goalMode: 'count', createdAt: key(-30), scheduleHistory: [{ from: key(-30), mode: 'weekly', target: 3 }] },
         { id: 'empty', type: 'habit', name: 'Новая привычка', goal: 1, color: '#a879ff' },
         { id: 'archived', type: 'habit', name: 'Архивная привычка', goal: 1, color: '#35c78a', archivedAt: Date.now() },
         { id: 'private', type: 'habit', name: 'Личная привычка', goal: 1, color: '#35c78a', private: true }
@@ -36,7 +44,7 @@ app.whenReady().then(async () => {
       localStorage.setItem('lets-todo.timers.v1', JSON.stringify([{ id: 'timer', type: 'timer', name: 'Таймер', color: '#35c78a', createdAt: key(-60) }, { id: 'empty-timer', type: 'timer', name: 'Новый таймер', color: '#35c78a' }, { id: 'private-timer', type: 'timer', name: 'Личный таймер', color: '#35c78a', private: true }]));
       localStorage.setItem('lets-todo.habit-history.v1', JSON.stringify({
         counted: { [key(-800)]: 4, [key(-400)]: 2, [key(-30)]: 4, [key(-29)]: 1, [key(-6)]: 4, [key(-1)]: 2, [key(0)]: 3, '2030-02-31': 90, invalid: 50, [key(-5)]: -1 },
-        single: { [key(-3)]: 8, [key(0)]: 1 }, archived: { [key(-2)]: 1 }, private: { [key(0)]: 1 },
+        single: { [key(-3)]: 8, [key(0)]: 1 }, weekly: { [key(-1)]: 1 }, archived: { [key(-2)]: 1 }, private: { [key(0)]: 1 },
         event: { [key(-30)]: 11, [key(-29)]: 2, [key(-6)]: 5, [key(0)]: 3, invalid: 50, [key(-5)]: -2 }
       }));
       const stamp = (offset, time) => new Date(key(offset) + 'T' + time + ':00').getTime();
@@ -70,7 +78,7 @@ app.whenReady().then(async () => {
       assert(!$('#habit-statistics-overview').textContent.includes('4 в день'), 'Statistics do not duplicate the header goal');
       assert($('.habit-created-at').textContent.includes('Дата создания') && !$('.habit-created-at').textContent.includes('Не указана'), 'Creation date shown');
       assert(total() === 10 && $('#habit-stats-active-days').textContent === '4' && $('#habit-stats-goal-days').textContent === '1', 'Default summary uses the same 30 days as the chart');
-      assert($('.habit-regularity-summary').textContent.includes('1 из 29 плановых целей'), 'Regularity counts completed days and excludes the open day');
+      assert($('.habit-regularity-summary').textContent.includes('1 из 29 завершённых дней') && $('.habit-regularity-track').value === 3, 'Regularity counts completed days and excludes the open day');
       assert(document.querySelectorAll('[data-recent-date]').length === 30 && !$('.habit-activity-history').open, 'Recent days are shown and year history starts collapsed');
       assert(bars().length === 30 && chartTotal() === 10, '30-day chart includes zeros and exact boundary');
       click('[data-habit-period="week"]');
@@ -98,6 +106,10 @@ app.whenReady().then(async () => {
       click('#habit-detail-minus');
       assert(total() === 1 && $('#habit-stats-goal-days').textContent === '1', 'Single habit undo updates statistics');
       click('#habit-detail-page .back-link');
+      click('[data-entry-id="weekly"] [data-open-entry]');
+      assert($('.habit-regularity-summary').textContent.includes('завершённых недель') && $('#habit-statistics-overview').textContent.includes('Текущая неделя'), 'Weekly targets use weeks');
+      assert($('.habit-chart-column[data-chart-count="1"] .habit-chart-bar').style.height === '50%', 'Partial days are drawn relative to the daily target');
+      click('#habit-detail-page .back-link');
       click('[data-entry-id="empty"] [data-open-entry]');
       assert(total() === 0 && !!$('.habit-chart-empty'), 'Empty history guidance');
       click('[data-habit-period="all"]');
@@ -113,8 +125,8 @@ app.whenReady().then(async () => {
       assert(!$('[data-entry-id="private"]'), 'Private habits remain hidden');
       click('#open-profile'); click('[data-profile-page="archive"]');
       click('#archive-list [data-entry-id="archived"] [data-open-entry]');
-      assert(total() === 1 && !$('#habit-statistics-overview').hidden, 'Archived history visible');
-      assert($('#habit-detail-plus').disabled, 'Archived habit remains read-only');
+      assert(total() === 1 && $('#habit-statistics-overview').textContent.includes('В архиве'), 'Archived history visible');
+      assert($('#habit-detail-completion button').disabled, 'Archived habit remains read-only');
       click('#habit-detail-page .back-link');
       click('#workspace-dialog-close');
       click('[data-entry-id="counted"] [data-open-entry]');
@@ -182,7 +194,7 @@ app.whenReady().then(async () => {
         if (id === 'timer') assert(JSON.parse(localStorage.getItem('lets-todo.timer-sessions.v1')).filter(session => session.timerId === id).every(session => session.endedAt != null), 'Archiving stops active timer');
         click('#archive-list [data-entry-id="' + id + '"] [data-open-entry]');
         const overview = id === 'timer' ? $('#habit-statistics-overview') : $('#habit-statistics');
-        assert(!overview.hidden && (id === 'timer' ? $('#habit-detail-timer-toggle').disabled : $('#habit-detail-plus').disabled), 'Archived statistics and read-only action for ' + id);
+        assert(overview.textContent.includes('В архиве') && (id === 'timer' ? $('#habit-detail-timer-toggle').disabled : $('#habit-detail-plus').disabled), 'Archived statistics and read-only action for ' + id);
         if (id === 'event') assert(total() === before, 'Archived event retains history');
         click('#habit-detail-menu-toggle'); click('#archive-habit-entry');
         assert(!!$('[data-entry-id="' + id + '"]'), 'Restore returns card for ' + id);
@@ -203,9 +215,7 @@ app.whenReady().then(async () => {
       assert(menu.matches(':popover-open') && toggle.getAttribute('aria-expanded') === 'true', 'Overflow menu opens');
       assert(document.activeElement.id === 'edit-habit-entry', 'Menu keyboard focus');
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-      assert(document.activeElement.id === 'habit-entry-access', 'ArrowDown focuses access settings');
-      menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-      assert(document.activeElement.id === 'skip-habit-today', 'Menu arrow navigation');
+      assert(document.activeElement === menu.querySelectorAll('[role="menuitem"]')[1], 'Menu arrow navigation');
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       assert(!menu.matches(':popover-open') && document.activeElement === toggle, 'Escape closes menu and restores focus');
       toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })); await tick();
@@ -251,11 +261,25 @@ app.whenReady().then(async () => {
       document.querySelector('[data-entry-id="counted"] [data-open-entry]').click();
       return 'PASS: header menu, keyboard navigation, delete confirmation, fullscreen editing and preserving history';
     })()`));
-    for (const width of [1180, 680, 390, 320]) {
-      window.setContentSize(width, 1100);
+    window.webContents.debugger.attach();
+    for (const [width, height] of [[1920, 1080], [1366, 768], [1180, 820], [900, 700], [768, 1024], [680, 900], [390, 844], [320, 640]]) {
+      window.setContentSize(width, height);
+      await window.webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+      await window.webContents.debugger.sendCommand('Emulation.setTouchEmulationEnabled', { enabled: width <= 390 });
+      await run(`document.documentElement.classList.toggle('platform-android', ${width <= 390}); document.documentElement.dataset.theme = '${[1366, 320].includes(width) ? 'light' : 'dark'}'`);
       await run('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
       console.log(await run(`(() => {
         const root = document.querySelector('#habit-statistics');
+        const calendar = root.querySelector('.habit-recent').getBoundingClientRect();
+        const chart = root.querySelector('.habit-progress-chart').getBoundingClientRect();
+        if (innerWidth !== ${width} || innerHeight !== ${height}) throw new Error('Unexpected viewport ' + innerWidth + '×' + innerHeight);
+        const content = root.getBoundingClientRect();
+        const recordWidth = parseFloat(getComputedStyle(document.body).getPropertyValue('--record-width'));
+        if (content.width > recordWidth + 1) throw new Error('Habit statistics exceed the record width at ${width}px');
+        if (chart.top < calendar.bottom) throw new Error('Chart must follow the calendar at ${width}px');
+        for (const bounds of [calendar, chart]) {
+          if (Math.abs(bounds.left - content.left) > 1 || Math.abs(bounds.right - content.right) > 1) throw new Error('Statistics block does not fill the content width at ${width}px');
+        }
         if (root.scrollWidth > root.clientWidth + 1 || document.querySelector('.app-shell').scrollWidth > ${width}) throw new Error('Statistics overflow at ${width}px');
         const header = document.querySelector('.habit-detail-header');
         if (header.scrollWidth > header.clientWidth + 1) throw new Error('Header overflow at ${width}px');
@@ -265,7 +289,7 @@ app.whenReady().then(async () => {
         if (document.querySelector('#habit-detail-completion').offsetHeight > 38) throw new Error('Completion control is not compact at ${width}px');
         const statistics = document.querySelector('#habit-statistics');
         const created = statistics.lastElementChild;
-        if (statistics.textContent.includes('Активна') || document.querySelector('#habit-statistics-overview').textContent.includes('Дневная цель')) throw new Error('Statistics omit the duplicate goal and active status');
+        if (statistics.textContent.includes('Активна') || [...document.querySelectorAll('#habit-statistics-overview dt')].some(label => label.textContent === 'Дневная цель')) throw new Error('Statistics omit the duplicate goal and active status');
         if (!created.matches('.habit-created-at') || !created.textContent.includes('Дата создания') || !created.querySelector('.icon') || !document.querySelector('#habit-detail-kind .icon')) throw new Error('Creation date appears last with a calendar icon');
         for (const selector of ['.habit-chart-column:first-child', '.habit-chart-column:last-child']) {
           const bar = root.querySelector(selector); bar.focus();
@@ -275,6 +299,12 @@ app.whenReady().then(async () => {
         document.querySelector('[data-habit-period="month"]').focus();
         return 'PASS: statistics and keyboard tooltips fit at ${width}px';
       })()`));
+      if (process.argv.includes('--screenshots') && [1920, 390].includes(width)) {
+        await run('document.querySelector("[data-dismiss-undo]")?.click(); document.querySelector("#habit-detail-page").scrollTop = 0; document.activeElement.blur(); new Promise(resolve => setTimeout(resolve, 150))');
+        const output = path.join(__dirname, '..', 'build');
+        fs.mkdirSync(output, { recursive: true });
+        fs.writeFileSync(path.join(output, `habit-progress-${width}.png`), (await window.webContents.capturePage()).toPNG());
+      }
       await run('document.querySelector(".app-shell").scrollTop = 0; document.querySelector("#habit-detail-menu-toggle").click(); new Promise(resolve => setTimeout(resolve, 50))');
       console.log(await run(`(() => {
         const bounds = document.querySelector('#habit-detail-menu').getBoundingClientRect();
@@ -335,7 +365,6 @@ app.whenReady().then(async () => {
       for (const id of ['event', 'timer']) {
         document.querySelector('#habit-detail-page .back-link').click();
         document.querySelector('[data-entry-id="' + id + '"] [data-open-entry]').click();
-        document.querySelector('[data-habit-period="month"]').click();
         result[id] = document.querySelector('#habit-stats-total').textContent;
       }
       return result;

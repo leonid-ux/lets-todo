@@ -33,6 +33,14 @@ public class SyncTransportTest {
             result = client.exchange(result);
             assertTrue(result.getJSONObject("collections").getJSONObject("tasks").getJSONObject("desktop-task").getJSONObject("value").getBoolean("completed"));
             assertTrue(result.getJSONObject("collections").getJSONObject("tasks").getJSONObject("phone-task").getBoolean("deleted"));
+            client.unpair();
+            assertFalse(client.connected());
+            try {
+                client.reconnect(offer);
+                fail("A device removed from the desktop must pair again before connecting");
+            } catch (IOException expected) {
+                assertFalse(client.connected());
+            }
         } finally { server.destroyForcibly(); server.waitFor(); }
     }
     @Test public void rejectsTamperedEncryptedFrames() throws Exception {

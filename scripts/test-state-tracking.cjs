@@ -38,15 +38,15 @@ app.whenReady().then(async () => {
     await load(); await run(`(() => { localStorage.clear(); })()`); await load();
     console.log(await run(`(() => {
       ${helpers}
-      $('#add-habit-entry').click(); $('button[data-entry-type="scale"]').click();
+      window.letsTodoPropertyRows.closeWithin(document.getElementById("habit-editor-modal")); $('#add-habit-entry').click(); $('button[data-entry-type="scale"]').click();
       assert($('#habit-editor-heading').textContent === 'Новая запись' && $('[data-entry-type="scale"]').getAttribute('aria-pressed') === 'true', 'The state type is selected in New entry');
       assert($('#habit-goal').disabled && $('#habit-goal-mode-field').hidden, 'No daily goal');
       $('#habit-name').value = 'Энергия';
       input($('[data-level-name]'), '   ');
       assert(!$('#habit-editor-form').checkValidity(), 'Reject blank level name');
-      $('button[data-entry-type="event"]').click();
+      window.letsTodoPropertyRows.closeWithin(document.getElementById("habit-editor-modal")); $('button[data-entry-type="event"]').click();
       assert([...document.querySelectorAll('[data-level-name]')].every(node => node.disabled), 'Inactive scale fields cannot block other types');
-      $('button[data-entry-type="scale"]').click();
+      window.letsTodoPropertyRows.closeWithin(document.getElementById("habit-editor-modal")); $('button[data-entry-type="scale"]').click();
       input($('[data-level-name]'), 'Нет энергии');
       input($('[data-level-color]'), '#89939d');
       $('#scale-add-level').click(); $('#scale-add-level').click();
@@ -83,7 +83,7 @@ app.whenReady().then(async () => {
       select(0); chooseDate(1);
       assert([...row().querySelectorAll('[data-state-level]')].every(button => button.disabled), 'Cannot record future state');
       chooseDate(0); row().querySelector('[data-open-entry]').click();
-      assert($('#habit-detail-kind').textContent === 'Состояние', 'State detail');
+      assert($('#habit-detail-kind .record-property-value').textContent === 'Состояние', 'State detail');
       assert(!$('#habit-detail-plus') && !$('#habit-detail-minus'), 'No completion controls');
       assert($('#state-stats-days').textContent === '2', 'Recorded day count');
       assert($('[data-activity-date="' + key(-1) + '"]').dataset.stateColor === '#89939d', 'Calendar uses lowest level color');
@@ -125,7 +125,7 @@ app.whenReady().then(async () => {
       assert([...document.querySelectorAll('.scale-completion [data-state-level]')].every(button => button.disabled), 'Archive history read only');
       $('#habit-detail-menu').showPopover(); $('#archive-habit-entry').click();
       assert(!state().archivedAt && Object.keys(stateHistory()).length === 2, 'Restore preserves state history');
-      $('#add-habit-entry').click(); $('button[data-entry-type="scale"]').click();
+      window.letsTodoPropertyRows.closeWithin(document.getElementById("habit-editor-modal")); $('#add-habit-entry').click(); $('button[data-entry-type="scale"]').click();
       $('#habit-name').value = 'Личное состояние'; $('#habit-private').checked = true; $('#habit-editor-form').requestSubmit();
       const privateState = definitions().find(entry => entry.private);
       assert(privateState, 'Private state saved');

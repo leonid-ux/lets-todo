@@ -154,17 +154,17 @@ app.whenReady().then(async () => {
       pick('dicom').click(); click('#task-detail-close'); click('#task-detail-close');
       assert(!stored('archived').tags.length && $('#workspace-dialog').open, 'Archive tag editing returns to archive dialog');
       click('#workspace-dialog-close');
-      const otherTask = $('#task-list [data-id="other"] .task-title');
-      context(otherTask);
+
+      context($('#task-list [data-id="other"] .task-title'));
       const composer = $('#task-title'); composer.textContent = 'Обсудить завтра'; composer.dispatchEvent(new InputEvent('input', { bubbles: true }));
       click('#task-title .composer-highlight--date');
       assert(!isOpen() && $('#composer-token-menu').hidden, 'First click only closes the task property');
       click('#task-title .composer-highlight--date');
       assert(!$('#composer-token-menu').hidden, 'Second click opens the composer menu');
-      otherTask.click();
+      $('#task-list [data-id="other"] .task-title').click();
       assert(!isOpen() && $('#composer-token-menu').hidden, 'First click dismisses the composer menu');
       composer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      context(otherTask);
+      context($('#task-list [data-id="other"] .task-title'));
       assert(isOpen() && $('#composer-token-menu').hidden, 'Property closes composer popover');
       window.dispatchEvent(new StorageEvent('storage', { key: 'lets-todo.tasks.v1', newValue: localStorage.getItem('lets-todo.tasks.v1') }));
       assert(!isOpen(), 'External rerender closes stale popover');

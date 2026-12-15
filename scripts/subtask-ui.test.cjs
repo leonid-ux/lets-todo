@@ -257,6 +257,10 @@ app.whenReady().then(async () => {
     const open = habitCard + ' [data-open-entry]';
     await click(open);
     assert.equal(await count('#habit-subtask-list input'), 0, 'A newly created habit starts without subtasks');
+    assert.ok(await run(() => document.getElementById('habit-subtasks-body').hidden));
+    await click('#habit-detail-menu-toggle');
+    await click('#add-habit-subtask');
+    assert.ok(await run(() => document.activeElement === document.getElementById('habit-subtask-form').elements.title));
     await run(() => {
       const form = document.getElementById('habit-subtask-form');
       for (const title of ['Собрать вещи', 'Надеть кроссовки']) {
@@ -308,6 +312,7 @@ app.whenReady().then(async () => {
     assert.equal(await text('#habit-stats-subtask-count'), '2');
     assert.equal(await text(habitCard + ' .subtask-status'), '2');
     await run(() => {
+      document.querySelector('.habit-activity-history').open = true;
       const today = document.querySelector('#habit-statistics [data-activity-date][aria-current="date"]');
       today.focus();
       today.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
@@ -316,7 +321,7 @@ app.whenReady().then(async () => {
     assert.equal(await count('#habit-subtask-list input'), 2);
     assert.equal(await text('#habit-detail-checklist .subtask-summary strong'), '2');
     assert.equal(await text('#habit-stats-subtask-count'), '2');
-    await click('#habit-statistics [data-activity-date][aria-current="date"]');
+    await click('#habit-statistics [aria-current="date"]');
     assert.ok(await run(s => document.querySelector(s).checked, completedStep), 'Revisiting a date groups its saved completions');
     assert.equal(await text('#habit-subtasks-completed-count'), '1');
     await click(completedGroup + ' summary');
@@ -337,6 +342,7 @@ app.whenReady().then(async () => {
     await click(completedGroup + ' summary');
     assert.ok(await run(s => document.querySelector(s).open, completedGroup));
     await run(() => {
+      document.querySelector('.habit-activity-history').open = true;
       const today = document.querySelector('#habit-statistics [data-activity-date][aria-current="date"]');
       today.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
     });
@@ -387,7 +393,7 @@ app.whenReady().then(async () => {
     assert.ok(await run(() => document.getElementById('habit-subtasks-older').disabled));
     await click('#habit-subtasks-newer');
     assert.equal(await text('#habit-subtasks-page'), '2 / 3');
-    await click('#habit-statistics [data-activity-date][aria-current="date"]');
+    await click('#habit-statistics [aria-current="date"]');
     assert.equal(await count('#habit-subtask-list input'), 0);
     assert.equal(await text('#habit-subtasks-completed-count'), '23');
     await click(yesterdayCell);

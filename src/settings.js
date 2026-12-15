@@ -19,6 +19,12 @@
   const unpairingDevices = new Set();
   const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const dateTime = value => value ? window.letsTodoUi.calendarFormat({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
+  const deviceType = platform => {
+    const name = String(platform || '');
+    if (/android|ios|iphone|ipad/i.test(name)) return t`Телефон · ${name || 'Android'}`;
+    if (/windows|linux|mac|desktop/i.test(name)) return t`Компьютер · ${name}`;
+    return name || t('Устройство');
+  };
 
   function setPairingIssue(error, options) {
     const message = String(error?.message || error || '');
@@ -111,7 +117,8 @@
       pairingIssue ||= { kind: 'expired' };
     }
     $('sync-create-offer').hidden = Boolean(offer) || (!isClient && Boolean(pairingIssue) && available);
-    $('sync-create-offer').disabled = !available || pairingBusy;
+    const devices = state.devices || [];
+    $('sync-create-offer').disabled = !available || pairingBusy || devices.length >= 4;
     $('sync-connect').disabled = !available || pairingBusy || scanning || Boolean(state.pairing);
     $('sync-scan').disabled = !available || pairingBusy || scanning || Boolean(state.pairing);
     $('sync-offer').hidden = !offer;
@@ -121,8 +128,18 @@
       $('sync-network-address').textContent = state.offer.addresses?.length ? `${state.offer.addresses.join(', ')}:${state.offer.port}` : t`Порт ${state.offer.port}`;
       updateCountdown(); clearInterval(countdown); countdown = setInterval(updateCountdown, 1000);
     } else { clearInterval(countdown); countdown = null; $('sync-qr').removeAttribute('src'); }
-    const devices = state.devices || [];
-    const markup = devices.length ? devices.map(device => t.html`<article class="sync-device"><span class="sync-device-icon">${icon(/android|ios/i.test(device.platform) ? 'smartphone' : 'monitor')}</span><div><strong>${escape(device.name)}</strong><small>${device.status === 'online' ? t('В сети') : t('Не в сети')}</small></div><button class="ui-button ui-button--secondary" type="button" data-unpair="${escape(device.id)}" aria-label="Отвязать ${escape(device.name)}" ${unpairingDevices.has(device.id) ? 'disabled' : ''}>Отвязать</button></article>`).join('') : t.markup('<p class="settings-empty">Подключённых устройств пока нет.</p>');
+    const capacity = $('sync-device-capacity');
+    if (capacity) {
+      capacity.hidden = isClient || !available;
+      capacity.textContent = t`Сопряжено ${devices.length + 1} из 5 устройств · этот компьютер — главный`;
+    }
+    const markup = devices.length ? devices.map(device => {
+      const lastConnectedAt = Number(device.lastConnectedAt || device.lastSeen || device.pairedAt) || 0;
+      const status = device.status === 'online'
+        ? (lastConnectedAt ? t`В сети · подключено ${dateTime(lastConnectedAt)}` : t('В сети'))
+        : (lastConnectedAt ? t`Не в сети · последнее подключение ${dateTime(lastConnectedAt)}` : t('Не подключалось'));
+      return t.html`<article class="sync-device"><span class="sync-device-icon">${icon(/android|ios|iphone|ipad/i.test(device.platform) ? 'smartphone' : 'monitor')}</span><div><strong>${escape(device.name)}</strong><small>${escape(deviceType(device.platform))}</small><small>${escape(status)}</small></div><button class="ui-button ui-button--secondary" type="button" data-unpair="${escape(device.id)}" aria-label="Отвязать ${escape(device.name)}" ${unpairingDevices.has(device.id) ? 'disabled' : ''}>Отвязать</button></article>`;
+    }).join('') : t.markup('<p class="settings-empty">Подключённых устройств пока нет.</p>');
     if (markup !== devicesMarkup) {
       const focusedDevice = document.activeElement?.dataset.unpair;
       $('sync-device-list').innerHTML = markup;

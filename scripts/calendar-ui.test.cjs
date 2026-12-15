@@ -70,7 +70,7 @@ app.whenReady().then(async () => {
       calendarAssert(document.getElementById('task-week-label').textContent === '16 Декабря', 'Hidden calendar labels the selected day');
       calendarAssert(!todayButton.hidden, 'Today is visible on other dates');
       await Promise.all(todayButton.getAnimations().map(animation => animation.finished));
-      calendarAssert(['.task-view-switcher', '#task-go-today'].every(selector => background(selector) !== 'rgba(0, 0, 0, 0)'), 'The view switcher and Today button have filled surfaces');
+      calendarAssert(['.task-view-switcher', '#task-go-today'].every(selector => background(selector) === buttonBackground), 'Inactive date controls share a background');
       const alphaPixel = document.createElement('canvas').getContext('2d');
       const alpha = color => {
         alphaPixel.clearRect(0, 0, 1, 1);
@@ -211,7 +211,7 @@ app.whenReady().then(async () => {
         calendarAssert(toggle.getAttribute('aria-expanded') === 'true' && grid.children.length === 35, 'Rapid toggles settle in month');
         document.querySelector('[data-task-period="1"]').click();
         const periodLabel = document.getElementById('task-week-label');
-        calendarAssert(periodLabel.getAttribute('aria-label').toLocaleLowerCase('ru').includes('январь') && periodLabel.scrollWidth <= periodLabel.clientWidth, 'Month navigation stays readable');
+        calendarAssert(periodLabel.getAttribute('aria-label').includes('январь') && periodLabel.scrollWidth <= periodLabel.clientWidth, 'Month navigation stays readable');
         document.getElementById('task-go-today').click();
         toggle.click(); await calendarSettle();
         calendarAssert(grid.children.length === 7 && grid.querySelector('.selected').dataset.taskDate === '2026-12-15', 'Today and selection survive toggles');

@@ -121,6 +121,12 @@ final class SyncTransport implements AutoCloseable {
         if (!"sync.result".equals(response.optString("type")) || !response.optBoolean("ok")) throw new IOException(response.optString("error", "Ошибка синхронизации"));
         return response.getJSONObject("snapshot");
     }
+    void unpair() throws Exception {
+        send(SyncCrypto.encrypt(sessionKey, new JSONObject().put("type", "device.unpair").put("deviceId", deviceId)));
+        JSONObject response = secureReceive();
+        if (!"device.unpaired".equals(response.optString("type")) || !peer.optString("deviceId").equals(response.optString("deviceId"))) throw new IOException("Компьютер не подтвердил отключение устройства");
+        close();
+    }
     boolean connected() { return socket != null && !socket.isClosed() && sessionKey != null; }
     @Override public void close() { try { if (socket != null) socket.close(); } catch (IOException ignored) {} socket = null; input = null; sessionKey = null; seen.clear(); }
 }

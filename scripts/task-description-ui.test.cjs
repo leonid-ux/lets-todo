@@ -103,7 +103,7 @@ app.whenReady().then(async () => {
       const properties = document.querySelector('.task-detail-sheet .task-detail-quick-properties');
       assert(input.compareDocumentPosition(properties) & Node.DOCUMENT_POSITION_FOLLOWING, 'Properties follow the description');
       assert(properties.compareDocumentPosition(subtasks) & Node.DOCUMENT_POSITION_FOLLOWING, 'Subtask list follows the property chips');
-      assert(properties.querySelectorAll('.task-detail-chip').length === 5 && !document.getElementById('task-detail-additional'), 'Task properties share one chip group');
+      assert(properties.querySelectorAll(':scope > .record-property-row:not([hidden])').length === 6 && !document.getElementById('task-detail-additional'), 'Task properties share one chip group');
       const scheduleToggle = document.getElementById('task-detail-schedule-toggle');
       const schedule = document.getElementById('task-detail-schedule');
       assert(properties.contains(scheduleToggle), 'Schedule belongs to the property chips');
@@ -143,11 +143,10 @@ app.whenReady().then(async () => {
       const repeat = document.getElementById('task-repeat-label');
       const repeatChip = repeat.closest('.task-detail-select-chip');
       const emptyRepeatWidth = repeatChip.getBoundingClientRect().width;
-      const emptyRepeatFill = getComputedStyle(repeatChip).backgroundColor;
-      assert(emptyRepeatWidth < 110 && repeatChip.querySelector('.task-detail-chip-label').textContent === 'Повтор', 'Empty repeat sizes to its visible label');
+      assert(emptyRepeatWidth <= properties.clientWidth && repeatChip.querySelector('.task-detail-chip-label').textContent === repeat.selectedOptions[0].textContent, 'Repeat chip shows its current value');
       repeat.value = 'каждый день'; repeat.dispatchEvent(new Event('change', { bubbles: true }));
       assert(JSON.parse(localStorage.getItem('lets-todo.tasks.v1'))[0].recurrence.type === 'daily', 'Repeat selection saves rule');
-      assert(repeatChip.querySelector('.task-detail-chip-label').textContent === 'Каждый день' && getComputedStyle(repeatChip).backgroundColor !== emptyRepeatFill, 'Selected repeat shows its own label and filled color');
+      assert(repeatChip.querySelector('.task-detail-chip-label').textContent === 'Каждый день' && repeatChip.classList.contains('has-value'), 'Selected repeat shows its current value');
       repeat.value = ''; repeat.dispatchEvent(new Event('change', { bubbles: true }));
       assert(JSON.parse(localStorage.getItem('lets-todo.tasks.v1'))[0].recurrence === null && repeat.value === '', 'No repeat clears rule');
       assert(repeatChip.getBoundingClientRect().width === emptyRepeatWidth, 'Clearing repeat restores compact width');

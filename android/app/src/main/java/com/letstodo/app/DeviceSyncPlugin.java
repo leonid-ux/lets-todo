@@ -26,6 +26,7 @@ public class DeviceSyncPlugin extends Plugin {
     private boolean pairing;
     private String error = "";
     private long lastSync;
+    private long lastConnectedAt;
     private static final String KEY_ALIAS = "lets-todo-device-sync-v1";
 
     @Override public void load() {
@@ -37,6 +38,8 @@ public class DeviceSyncPlugin extends Plugin {
             if (stored.isEmpty()) { privateKey = SyncCrypto.random(32); prefs.edit().putString("id", id).putString("secret", protect(privateKey)).commit(); }
             else privateKey = unprotect(stored);
             transport = new SyncTransport(id, privateKey);
+            lastConnectedAt = prefs.getLong("lastConnectedAt", 0L);
+            lastSync = lastConnectedAt;
             String peer = prefs.getString("peer", "");
             if (!peer.isEmpty()) saved = new JSONObject(peer);
         } catch (Exception ex) { error = "Ключ подключения недоступен. Перезапустите приложение и подключите компьютер заново"; prefs.edit().clear().commit(); }
@@ -55,7 +58,7 @@ public class DeviceSyncPlugin extends Plugin {
     private JSObject state() throws Exception {
         JSObject state = new JSObject(); state.put("available", transport != null); state.put("deviceId", transport == null ? "" : transport.deviceId); state.put("client", true); state.put("error", error); state.put("lastSync", lastSync); state.put("pairing", pairing);
         JSONArray devices = new JSONArray();
-        if (saved != null) devices.put(new JSONObject().put("id", saved.getString("deviceId")).put("name", saved.optString("name", "Компьютер")).put("platform", "Windows").put("status", transport.connected() && !pairing ? "online" : "offline").put("lastSeen", lastSync));
+        if (saved != null) devices.put(new JSONObject().put("id", saved.getString("deviceId")).put("name", saved.optString("name", "Компьютер")).put("platform", "Windows").put("status", transport.connected() && !pairing ? "online" : "offline").put("lastSeen", lastConnectedAt).put("lastConnectedAt", lastConnectedAt));
         state.put("devices", devices); state.put("pending", new JSONArray()); return state;
     }
     private void changed() { try { notifyListeners("stateChanged", state()); } catch (Exception ignored) {} }
@@ -96,12 +99,14 @@ public class DeviceSyncPlugin extends Plugin {
         transport.finishPair();
         // Persist only after the user has checked the verification code on both devices.
         saved = transport.peer; saved.remove("code"); saved.remove("expiresAt");
-        prefs.edit().putString("peer", saved.toString()).commit(); pairing = false; error = "";
+        lastConnectedAt = System.currentTimeMillis(); lastSync = lastConnectedAt;
+        prefs.edit().putString("peer", saved.toString()).putLong("lastConnectedAt", lastConnectedAt).commit(); pairing = false; error = "";
         call.resolve(state()); changed();
     }); }
     @PluginMethod public void exchange(PluginCall call) { execute(call, () -> {
         if (pairing || saved == null) throw new Exception("Сначала подключите компьютер");
         try {
+            boolean connectedNow = false;
             if (!transport.connected()) {
                 try { transport.reconnect(saved); }
                 catch (Exception initial) {
@@ -112,14 +117,21 @@ public class DeviceSyncPlugin extends Plugin {
                     }
                     if (!found) throw new Exception("Компьютер недоступен. Проверьте общую Wi-Fi-сеть и запустите Lets Todo на Windows");
                 }
+                connectedNow = true;
             }
             JSONObject snapshot = call.getObject("snapshot");
             if (snapshot == null) throw new Exception("Нет данных для синхронизации");
-            JSONObject received = transport.exchange(snapshot); lastSync = System.currentTimeMillis(); error = "";
+            JSONObject received = transport.exchange(snapshot); lastSync = System.currentTimeMillis();
+            if (connectedNow) { lastConnectedAt = lastSync; prefs.edit().putLong("lastConnectedAt", lastConnectedAt).apply(); }
+            error = "";
             JSObject result = new JSObject(); result.put("snapshot", received); call.resolve(result); changed();
         } catch (Exception ex) { transport.close(); throw ex; }
     }); }
-    @PluginMethod public void unpair(PluginCall call) { execute(call, () -> { transport.close(); saved = null; pairing = false; lastSync = 0; error = ""; prefs.edit().remove("peer").commit(); call.resolve(state()); changed(); }); }
+    @PluginMethod public void unpair(PluginCall call) { execute(call, () -> {
+        if (transport.connected()) transport.unpair(); else transport.close();
+        saved = null; pairing = false; lastSync = 0; lastConnectedAt = 0; error = "";
+        prefs.edit().remove("peer").remove("lastConnectedAt").commit(); call.resolve(state()); changed();
+    }); }
     @PluginMethod public void scan(PluginCall call) {
         ScanOptions options = new ScanOptions()
             .setCaptureActivity(PairQrActivity.class)

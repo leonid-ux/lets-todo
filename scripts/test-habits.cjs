@@ -195,7 +195,7 @@ app.whenReady().then(async () => {
       schedule.elements.target.value = '3';
       schedule.requestSubmit();
       assert(entry('Вода').scheduleHistory.at(-1).target === 3, 'Schedule chip saves the weekly target');
-      assert($('#habit-detail-kind').matches('button[data-entry-type-info]') && !$('#habit-detail-kind').hasAttribute('data-edit-habit-part'), 'Saved types are informational');
+      assert($('#habit-detail-kind').matches('span.record-property-static') && !$('#habit-detail-kind').hasAttribute('data-edit-habit-part'), 'Saved types cannot be edited');
       $('#habit-detail-kind').click();
       assert($('#edit-notice').textContent.includes('Тип записи закреплён'), 'Pressing the saved type explains why it cannot be edited');
       $('#habit-detail-page .record-back').click();

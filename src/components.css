@@ -28,6 +28,7 @@
   font-weight: 600;
 }
 @media (hover: hover) {
+  button:hover:not(:disabled) { --button-sheen: none; --action-sheen: none; --glass-sheen: none; }
   .ui-button:hover:not(:disabled) { background-color: var(--action-fill-hover, var(--button-fill-hover)); }
   .ui-button--primary:hover:not(:disabled) {
     --action-fill-hover: var(--button-primary-base);
@@ -51,3 +52,29 @@
 
 .icon { display: inline-block; width: 16px; height: 16px; flex: 0 0 auto; vertical-align: middle; pointer-events: none; }
 [data-icon] { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; pointer-events: none; }
+
+/* Shared settings and editing rows. Typography and dividers use design tokens. */
+.ui-setting-row {
+  min-width: 0;
+  min-height: var(--setting-row-min-height);
+  padding-block: var(--setting-row-padding);
+  border-bottom: 1px solid var(--setting-row-divider);
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--setting-row-title-size);
+  line-height: 1.45;
+}
+.ui-setting-row > span { min-width: 0; }
+.ui-setting-row strong, .ui-setting-row > legend, .ui-setting-row > span:first-child, .ui-setting-row > label:first-child {
+  font-size: var(--setting-row-title-size);
+  font-weight: var(--setting-row-title-weight);
+  color: var(--color-text);
+}
+.ui-setting-row small, .ui-setting-row > .muted {
+  color: var(--color-text-muted);
+  font-size: var(--setting-row-description-size);
+  font-weight: 400;
+  line-height: 1.45;
+}
+.ui-setting-row small { display: block; }
+.ui-setting-row--stacked { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); font-weight: var(--setting-row-title-weight); }

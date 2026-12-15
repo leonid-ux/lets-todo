@@ -10,7 +10,7 @@ Send `{"type":"lets-todo.discover","version":1}` over UDP. The desktop replies w
 
 The QR payload is `lets-todo://pair?data=<base64url JSON>` and contains the offer id, one-time code, LAN addresses, port, desktop X25519 public key and expiry. A manual code uses the same offer.
 
-Android sends `pair.request` with `version`, `offerId`, `code`, `device: { id, name, platform }` and its X25519 SPKI DER public key encoded as base64url. Both peers derive a 32-byte key with X25519 and HKDF-SHA256 (`salt = SHA256("lets-todo/pair/<offerId>/<code>")`, info `lets-todo/session/v1`). The transcript is the canonical JSON object `{ version, offerId, server, client, serverPublicKey, clientPublicKey }` in that exact key order. Android must verify `pair.challenge.proof = HMAC-SHA256(key, "server:" + transcript)` and independently display `uint32be(HMAC-SHA256(key, "verify:" + transcript)[0..3]) mod 1000000` as six digits. The desktop does not mark the device paired until the user confirms that both independently calculated codes match. `pair.accepted` is the first AES-256-GCM protected frame.
+Android sends `pair.request` with `version`, `offerId`, `code`, `device: { id, name, platform }` and its X25519 SPKI DER public key encoded as base64url. Both peers derive a 32-byte key with X25519 and HKDF-SHA256 (`salt = SHA256("lets-todo/pair/<offerId>/<code>")`, info `lets-todo/session/v1`). The transcript is the canonical JSON object `{ version, offerId, server, client, serverPublicKey, clientPublicKey }` in that exact key order. Android must verify `pair.challenge.proof = HMAC-SHA256(key, "server:" + transcript)` and independently display `uint32be(HMAC-SHA256(key, "verify:" + transcript)[0..3]) mod 1000000` as six digits. The desktop does not mark the device paired until the user confirms that both independently calculated codes match. `pair.accepted` is the first AES-256-GCM protected frame. One desktop and up to four paired clients are supported, for five devices total.
 
 ## Reconnection
 
@@ -22,8 +22,10 @@ Protected frames are `{ "type":"secure", "iv", "data", "tag" }`, using AES-256-G
 
 Inside the secure channel:
 
+- `device.unpair` lets the authenticated Android client remove its own pairing from the desktop; the desktop confirms with `device.unpaired` before closing the session. A client may still clear its local pairing while offline; in that case the desktop entry remains until it is removed from the desktop's device list.
 - `sync.pull` returns `sync.result` with a complete snapshot.
 - `sync.push` carries `snapshot` and returns the merged snapshot. An optional `peerAppliedChanges` boolean in the returned snapshot reports whether the push changed application data on the receiving device. It is used for sync feedback. Older versions can omit or ignore it.
 - Collections are tasks, task tags, habits, events, timers, habit history, timer sessions and profile.
 - Private tasks, habits, events, timers and their associated history stay on the originating device.
 - Every entity has a Lamport-style `{ counter, deviceId }` revision, `modifiedAt`, payload and optional tombstone (`deleted: true`). Conflicts resolve deterministically by counter, then timestamp, then device id. Returned snapshots advance the receiver clock before later offline edits.
+- Device records keep `lastConnectedAt` separately from `lastSeen`. Existing records use their saved `lastSeen` or pairing time as a migration fallback.

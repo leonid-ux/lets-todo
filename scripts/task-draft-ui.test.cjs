@@ -31,9 +31,9 @@ app.whenReady().then(async () => {
       document.documentElement.dataset.theme = 'light';
       const addButton = document.querySelector('#quick-add > .ui-button');
       const buttonStyle = getComputedStyle(addButton);
-      const addButtonFill = buttonStyle.backgroundColor;
-      assert(addButton.matches('.ui-button--primary') && addButtonFill !== 'rgba(0, 0, 0, 0)',
-        'The light theme shows quick add as a filled primary action');
+      assert(buttonStyle.backgroundColor === 'rgba(0, 0, 0, 0)' && buttonStyle.backgroundImage === 'none'
+        && buttonStyle.borderTopColor === 'rgba(0, 0, 0, 0)' && buttonStyle.color === 'rgb(187, 37, 57)',
+        'In the light theme only the red plus is visible');
       const initialBorder = getComputedStyle($('quick-add')).borderTopColor;
       const filterButton = $('task-filter-button');
       filterButton.click();
@@ -48,8 +48,9 @@ app.whenReady().then(async () => {
       const emptyHeight = $('quick-add').getBoundingClientRect().height;
       title('Длинное название задачи '.repeat(24) + 'завтра в 18:30');
       assert($('quick-add').getBoundingClientRect().height === emptyHeight, 'Typing a long title does not resize the composer');
-      assert(buttonStyle.backgroundColor === addButtonFill,
-        'The send action keeps the same primary fill as the plus');
+      assert(buttonStyle.backgroundColor === 'rgba(0, 0, 0, 0)' && buttonStyle.backgroundImage === 'none'
+        && buttonStyle.borderTopColor === 'rgba(0, 0, 0, 0)' && buttonStyle.color === 'rgb(187, 37, 57)',
+        'The send icon has the same red foreground and transparent surface as the plus');
       assert(!$('task-draft-discard').querySelector('.icon'), 'Discard is available as text without a cross');
       title('');
       document.documentElement.dataset.theme = originalTheme;
