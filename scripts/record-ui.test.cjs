@@ -123,9 +123,9 @@ app.whenReady().then(async () => {
     await run(`$('#habit-detail-page [data-page="tasks"]').click(); $('#task-list .task').click(); $('#task-detail-schedule-toggle').click();`);
     for (const width of [320, 390, 1180]) {
       win.setContentSize(width, 900); await settle();
-      await run(`const panel = $('#task-detail-schedule'); assert(!panel.hidden && panel.scrollWidth <= panel.clientWidth, 'Task date and time still fit'); assert([...panel.querySelectorAll('input')].every(input => input.getBoundingClientRect().width > 0), 'Task fields visible');`);
+      await run(`const panel = $('#task-property-popover'), bounds = panel.getBoundingClientRect(); assert(!panel.hidden && bounds.left >= 0 && bounds.right <= innerWidth && panel.scrollWidth <= panel.clientWidth, 'Task calendar fits the viewport'); assert(panel.querySelectorAll('[data-date-value]').length >= 28, 'Task calendar shows month days');`);
     }
-    await run(`window.letsTodoNavigation.back(); window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'settings' }));`);
+    await run(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); window.letsTodoNavigation.back(); window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'settings' }));`);
     win.setContentSize(320, 900); await settle();
     await run(`assert($('#workspace-dialog').open, 'Settings open'); const settings = $('#settings-page'); assert(settings.scrollWidth <= settings.clientWidth, 'Settings fit narrow screen'); assert([...settings.querySelectorAll('.settings-segment')].every(segment => segment.scrollWidth <= segment.clientWidth), 'Settings segments fit');`);
     console.log('PASS shared rows in task editing and settings');
