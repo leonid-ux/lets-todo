@@ -12,32 +12,18 @@
 .scale-level-actions button:hover:not(:disabled) { background: var(--color-surface-hover); color: var(--color-text); }
 .scale-level-actions button:disabled { opacity: .3; cursor: default; }
 .scale-level-actions .icon { width: 16px; height: 16px; }
-.scale-picker { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); width: max-content; min-width: 0; max-width: 100%; overflow: clip; overflow-clip-margin: 4px; }
-.scale-picker > * { grid-area: 1 / 1; }
-.scale-options { display: flex; align-items: center; gap: var(--space-1); width: max-content; }
-.scale-option { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--space-1); min-height: 34px; border: 1px solid var(--glass-edge); border-radius: var(--radius-control); padding: 5px 8px; background: var(--glass-fill); color: var(--color-text-muted); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
-.scale-option i, .scale-distribution-label i, .scale-state-color { flex: 0 0 auto; width: 9px; height: 9px; border: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent); border-radius: 50%; background: var(--level-color); }
+.scale-picker { min-width: 0; max-width: 100%; }
+.scale-options { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.scale-option { display: inline-flex; min-width: 0; max-width: 100%; align-items: center; justify-content: center; gap: var(--space-1); min-height: 34px; border: 1px solid var(--glass-edge); border-radius: var(--radius-control); padding: 5px 8px; background: var(--glass-fill); color: var(--color-text-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.scale-option-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.scale-option i, .scale-distribution-label i { flex: 0 0 auto; width: 9px; height: 9px; border: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent); border-radius: 50%; background: var(--level-color); }
 .scale-option i { width: 7px; height: 7px; }
 .scale-option:hover:not(:disabled), .scale-option[aria-pressed="true"] { border-color: color-mix(in srgb, var(--level-color) 45%, transparent); background: color-mix(in srgb, var(--level-color) 10%, var(--glass-fill)); color: var(--color-text); }
 .scale-option:disabled { opacity: .4; cursor: default; }
 .scale-option:disabled[aria-pressed="true"] { opacity: 1; }
 .scale-option:focus-visible, .scale-level-row button:focus-visible, .scale-level-row input:focus-visible { outline: 1.5px solid var(--color-focus); outline-offset: 3px; }
-.habit-row.habit-card.scale-row {
-  --state-action-share: 60%;
-  --state-name-min: 112px;
-  --state-action-limit: max(0px, min(var(--state-action-share), calc(100% - var(--habit-icon-size) - var(--state-name-min) - var(--habit-label-gap) - var(--habit-label-gap))));
-  grid-template-columns: var(--habit-icon-size) minmax(0, 1fr) fit-content(var(--state-action-limit));
-}
-.scale-row .habit-name { overflow-wrap: normal; }
-.scale-row .habit-card-actions { min-width: 0; max-width: 100%; }
-.scale-picker .scale-menu-toggle { display: none; justify-self: start; align-self: center; min-height: 34px; }
-.scale-menu-toggle .task-detail-chip-label { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
-.scale-row .scale-menu-toggle { justify-self: end; }
-.scale-picker.is-compact .scale-options { visibility: hidden; }
-.scale-row .scale-picker.is-compact .scale-options { position: absolute; inset: 0 auto auto 0; }
-.scale-picker.is-compact .scale-menu-toggle { display: inline-flex; }
-.habit-property-popover [data-habit-state-level] { white-space: normal; overflow-wrap: anywhere; }
-.scale-row:has(.scale-picker.is-compact) .habit-status { display: none; }
+.habit-row.habit-card.scale-row { grid-template-columns: var(--habit-icon-size) minmax(0, 1fr); row-gap: var(--space-1); }
+.scale-row .habit-card-actions { grid-area: 2 / 2; justify-self: stretch; justify-content: flex-start; min-width: 0; max-width: 100%; }
 .habit-detail-completion.scale-completion { flex-direction: column; align-items: flex-start; min-width: 0; max-width: 100%; }
 .scale-detail-value { font-size: var(--font-xs); color: var(--color-text-muted); overflow-wrap: anywhere; }
 .habit-statistics[data-entry-type="scale"] .habit-statistics-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }

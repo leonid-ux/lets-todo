@@ -29,7 +29,7 @@ app.whenReady().then(async () => {
   try {
     await win.loadFile(path.resolve(__dirname, '../src/index.html'));
     if (process.argv.includes('--editor-variants')) {
-      await run(`$('#add-habit-entry').click(); $('[name="habit-goal-mode"][value="count"]').click(); $('[name="habit-schedule-mode"][value="weekly"]').click(); $('#habit-schedule-time').value = '09:30'; $('#habit-schedule-time').dispatchEvent(new Event('input', { bubbles: true }));`);
+      await run(`$('#add-habit-entry').click(); $('[name="habit-goal-mode"][value="count"]').click(); $('#habit-schedule-mode').value = 'weekly'; $('#habit-schedule-mode').dispatchEvent(new Event('change', { bubbles: true })); $('#habit-schedule-time').value = '09:30'; $('#habit-schedule-time').dispatchEvent(new Event('input', { bubbles: true }));`);
       for (const width of [320, 390, 1180]) for (const theme of ['dark', 'light']) {
         win.setContentSize(width, 900); await settle();
         await run(`document.documentElement.dataset.theme = '${theme}'; const form = $('#habit-editor-form'); assert(form.scrollWidth <= form.clientWidth, 'Count and weekly fields fit'); assert(!$('#habit-schedule-week').hidden && !$('#habit-goal-field').hidden, 'Both targets are visible'); assert(!$('#habit-schedule-week').closest('fieldset'), 'Weekly target is a separate row'); const timeRow = $('#habit-schedule-time').closest('.ui-setting-row'); assert(timeRow.scrollWidth <= timeRow.clientWidth, 'Time and clear button fit');`);
@@ -90,20 +90,18 @@ app.whenReady().then(async () => {
         time.value = '09:30'; time.dispatchEvent(new Event('input', { bubbles: true }));
         assert(!$('[data-clear-habit-time]').hidden, 'Time can be cleared');
         $('[data-clear-habit-time]').click(); assert(!time.value, 'Time clears');
-        const segments = [...$('#habit-editor-form').querySelectorAll('.settings-segment')];
-        const fills = segments.map(segment => getComputedStyle(segment).backgroundColor);
-        assert(new Set(fills).size === 1, 'Segment tracks are identical');
-        assert(segments.every(segment => getComputedStyle(segment).backgroundImage === 'none'), 'Segment tracks have no gradients');
-        assert(new Set(segments.map(segment => getComputedStyle(segment.querySelector('label > span, button')).minHeight)).size === 1, 'Segment minimum heights match');
+        const goalOptions = $('#habit-editor-form .habit-goal-options');
+        assert(goalOptions.querySelectorAll('[name="habit-goal-mode"]').length === 2, 'Single and counted goals remain available');
+        assert($('#habit-editor-form [data-editor-schedule-preset="monthly"]') && $('#habit-editor-form [data-editor-schedule-preset="yearly"]'), 'Monthly and yearly presets are available in the shared editor');
         assert($('#habit-editor-form').scrollWidth <= $('#habit-editor-form').clientWidth, 'No editor overflow');
         const reference = getComputedStyle($('.settings-toggle-row strong'));
         const heading = getComputedStyle($('#habit-goal-mode-label'));
         assert(reference.fontSize === heading.fontSize && reference.fontWeight === heading.fontWeight, 'Row typography matches settings');
-        $('[name="habit-schedule-mode"][value="days"]').click();
+        $('#habit-schedule-mode').value = 'days'; $('#habit-schedule-mode').dispatchEvent(new Event('change', { bubbles: true }));
         const weekdays = $('#habit-schedule-days');
         assert(weekdays.querySelectorAll('input').length === 7 && weekdays.scrollWidth <= weekdays.clientWidth, 'Seven weekdays fit');
-        assert(getComputedStyle(weekdays).backgroundColor === fills[0], 'Weekdays use the shared control');
-        $('[name="habit-schedule-mode"][value="daily"]').click();
+        assert(!weekdays.hidden, 'Selected weekdays are displayed');
+        $('#habit-schedule-mode').value = 'daily'; $('#habit-schedule-mode').dispatchEvent(new Event('change', { bubbles: true }));
         for (const button of $('#habit-editor-form').querySelectorAll('[data-entry-type]')) {
           button.click(); assert(!$('#habit-editor-details').hidden, 'Description for '+button.dataset.entryType);
         }

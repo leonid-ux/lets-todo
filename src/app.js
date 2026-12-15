@@ -161,9 +161,9 @@
   const overdue = task => task.dueDate && task.dueDate < today() && !task.completed;
   const renderTaskRecurrence = task => task.recurrence ? `<span class="task-repeat" role="img" aria-label="${escape(t`Повтор: ${task.recurrence.label || t('Повторяющаяся задача')}`)}" title="${escape(task.recurrence.label || t('Повторяющаяся задача'))}">${icon('repeat')}</span>` : '';
   const parseTagText = text => [...new Set(text.split(/[,;\s]+/u).map(tag => tag.replace(/^#+/, '').toLocaleLowerCase('ru-RU')).filter(Boolean))];
-  const renderTagChoices = (id, selected = []) => {
-    const choices = [...new Map([...tagCatalog().map(tag => tag.name), ...selected].map(tag => [tagId(tag), tag])).values()];
-    $(id).innerHTML = choices.length ? choices.map(tag => `<label class="task-tag-choice"><input type="checkbox" data-pick-tag="${escape(tag)}" ${selected.some(value => value.toLocaleLowerCase('ru-RU') === tag.toLocaleLowerCase('ru-RU')) ? 'checked' : ''}><span class="menu-option-label">${icon('hash')}<span>${escape(tag)}</span></span></label>`).join('') : t.markup('<span class="task-tags-empty">Тегов пока нет</span>');
+  const renderTagChoices = (id, selected = [], query = '') => {
+    const choices = [...new Map([...tagCatalog().map(tag => tag.name), ...selected].map(tag => [tagId(tag), tag])).values()].filter(tag => tagId(tag).includes(tagId(query)));
+    $(id).innerHTML = choices.length ? choices.map(tag => `<label class="task-tag-choice"><input type="checkbox" data-pick-tag="${escape(tag)}" ${selected.some(value => value.toLocaleLowerCase('ru-RU') === tag.toLocaleLowerCase('ru-RU')) ? 'checked' : ''}><span class="menu-option-label">${icon('tag')}<span>${escape(tag)}</span></span></label>`).join('') : t.markup('<span class="task-tags-empty">Тегов пока нет</span>');
   };
   const toggleTag = (selected, value, checked) => checked ? [...new Set([...selected, value])] : selected.filter(tag => tag.toLocaleLowerCase('ru-RU') !== value.toLocaleLowerCase('ru-RU'));
   const taskDescription = task => typeof task.description === 'string' ? task.description : '';
@@ -235,8 +235,7 @@
   };
   const toIsoDate = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   const formatTaskDate = value => taskDateFormat.format(new Date(`${value}T12:00:00`));
-  const nextWeekday = (from, weekdays) => { const result = new Date(from); for (let offset = 0; offset < 7; offset += 1) { const candidate = new Date(from); candidate.setDate(candidate.getDate() + offset); if (weekdays.includes(candidate.getDay())) return candidate; } return result; };
-  function nextRepeatDate(task) { const current = new Date(`${task.dueDate || today()}T12:00:00`); const rule = task.recurrence; if (!rule) return current; if (rule.type === 'daily') current.setDate(current.getDate() + 1); else if (rule.type === 'weekly') { current.setDate(current.getDate() + 1); return nextWeekday(current, rule.weekdays); } else if (rule.type === 'monthly') current.setMonth(current.getMonth() + 1, rule.day || current.getDate()); else if (rule.type === 'intervalWeeks') current.setDate(current.getDate() + 7 * (rule.interval || 1)); else current.setDate(current.getDate() + (rule.interval || 1)); return current; }
+  function nextRepeatDate(task) { return window.letsTodoTaskLanguage.nextRepeatDate({ ...task, dueDate: task.dueDate || today() }); }
   function parseNaturalDate(raw, fallbackDate = null) {
     return window.letsTodoTaskLanguage.parse(raw, { fallbackDate });
   }
@@ -271,6 +270,7 @@
     if (detailTaskId) renderTaskDetail();
   };
   const taskPropertyPopover = window.letsTodoTaskProperties.create({ onSave: updateTaskProperty });
+  window.letsTodoTaskProperties.picker = taskPropertyPopover;
   const composer = $('task-title');
   const quickComposer = $('quick-task-title');
   const composerValue = target => [...target.childNodes].map(node => node.nodeType === Node.ELEMENT_NODE && node.dataset.raw ? node.dataset.raw : node.textContent).join('');
@@ -283,7 +283,7 @@
     const kind = isLink ? 'link' : isTag ? 'tag' : isPriority ? 'priority' : isRepeat ? 'repeat' : isTime ? 'time' : 'date';
     const url = isLink ? taskLink(/^\[[^\]]+\]\((.*)\)$/.exec(raw)?.[1] ?? raw) : null;
     const label = isLink ? (url ? siteLabel(url) : raw) : isTag ? raw.slice(1) : raw;
-    const chipIcon = isLink ? siteIcon(url) : icon(isTag ? 'hash' : isPriority ? 'flag' : isRepeat ? 'repeat' : isTime ? 'clock' : 'calendar');
+    const chipIcon = isLink ? siteIcon(url) : icon(isTag ? 'tag' : isPriority ? 'flag' : isRepeat ? 'repeat' : isTime ? 'clock' : 'calendar');
     return `<span class="composer-chip composer-chip--${kind}" contenteditable="false" data-raw="${escape(raw)}">${chipIcon}<span>${escape(label)}</span></span>`;
   };
   const renderTaskEditor = value => {
@@ -503,7 +503,7 @@
     const focusedTag = tagButtons.contains(document.activeElement) ? document.activeElement.dataset.filterTag : null;
     tagButtons.innerHTML = tags.length ? tags.map(({ id, name }) => {
       const active = selectedTaskTags.has(id);
-      return `<button class="task-tag" type="button" data-filter-tag="${escape(id)}" aria-pressed="${active}">${icon('hash')}<span>${escape(name)}</span>${active ? icon('check') : ''}</button>`;
+      return `<button class="task-tag" type="button" data-filter-tag="${escape(id)}" aria-pressed="${active}">${icon('tag')}<span>${escape(name)}</span>${active ? icon('check') : ''}</button>`;
     }).join('') : t.markup('<span class="task-filter-empty">Тегов пока нет</span>');
     if (focusedTag) tagButtons.querySelector(`[data-filter-tag="${CSS.escape(focusedTag)}"]`)?.focus({ preventScroll: true });
     if (!$('task-tag-manager').hidden) renderTagManager();
@@ -707,7 +707,6 @@
     const subtasks = task.subtasks || [];
     const expanded = !task.completed || expandedCompletedSubtasks.has(task.id);
     const subtaskMeta = taskSubtasks.status(taskSubtasks.completedCount(subtasks), subtasks.length, task.completed ? expanded : undefined);
-    const headingMeta = renderTaskRecurrence(task) + subtaskMeta;
     const editAttributes = (field, label) => `data-action="${field}" aria-label="${escape(label)}" aria-haspopup="dialog" aria-controls="task-property-popover" aria-expanded="false"`;
     const dateMeta = overdue(task)
       ? `<span class="due-badge due-badge--date overdue" title="${escape(formatDate(task.dueDate))}">${icon('calendar')} ${escape(formatDate(task.dueDate))}</span>`
@@ -717,12 +716,14 @@
       ? `<button class="due-badge due-badge--time" ${editAttributes('time', t('Изменить время'))} type="button">${timeLabel}</button>`
       : `<span class="due-badge due-badge--time">${timeLabel}</span>`;
     const priorityLabels = window.letsTodoTaskProperties.priorities;
-    const priorityLabel = task.priority ? `${icon('flag')} ${priorityLabels[task.priority]}` : '';
+    const priorityLabel = priorityLabels[task.priority] ? `${icon('flag')} ${escape(priorityLabels[task.priority])}` : '';
     const priorityClass = `priority-badge priority-badge--${escape(task.priority || '')}`;
     const priorityMeta = !priorityLabel ? '' : editableProperties
       ? `<button type="button" class="${priorityClass}" ${editAttributes('priority', t('Изменить приоритет'))}>${priorityLabel}</button>`
       : `<span class="${priorityClass}">${priorityLabel}</span>`;
-    const tagMeta = (task.tags || []).map(tag => `<span class="task-tag">${icon('hash')}${escape(tag)}</span>`).join('');
+    const privateMeta = task.private ? `<span class="task-status-indicator task-private-status" role="img" aria-label="${t('Личная')}" title="${t('Личная')}">${icon('eye')}</span>` : '';
+    const headingMeta = renderTaskRecurrence(task) + subtaskMeta + privateMeta;
+    const tagMeta = (task.tags || []).map(tag => `<span class="task-tag">${icon('tag')}${escape(tag)}</span>`).join('');
     const taskMeta = `${task.startedAt && !task.completed ? t.markup('<span class="task-started-state">В работе</span>') : ''}${dateMeta}${dueMeta}${priorityMeta}${tagMeta}`;
     const inlineSubtasks = subtasks.length ? `<div class="inline-subtasks" ${expanded ? '' : 'hidden'}>${subtasks.map(subtask => taskSubtasks.row(subtask, { inline: true })).join('')}</div>` : '';
     return t.html`<article class="task ${task.completed ? 'completed' : ''}" data-id="${escape(task.id)}" role="button" tabindex="0" aria-keyshortcuts="Shift+F10">${renderTaskCheck(task)}<div class="task-body"><div class="task-heading"><div class="task-title">${renderTaskText(task.title)}</div>${headingMeta ? `<div class="task-heading-meta">${headingMeta}</div>` : ''}</div>${renderTaskDescription(task)}${inlineSubtasks}${taskMeta ? `<div class="task-meta task-schedule">${taskMeta}</div>` : ''}</div></article>`;
@@ -1387,16 +1388,17 @@
       date: draftFields.dueDate.value,
       time: draftFields.dueTime.value,
       repeat: repeat.value,
+      reminder: Number($('draft-reminder').value) > 0,
       priority: priority.value,
       tags,
     };
     const labels = {
-      date: draftFields.dueDate.value ? formatTaskDate(draftFields.dueDate.value) : t('Без даты'),
-      time: draftFields.dueTime.value || t('Не задано'),
-      repeat: repeat.selectedOptions[0].textContent,
-      priority: priority.selectedOptions[0].textContent,
-      tags: tags || t('Не выбраны'),
-      reminder: $('draft-reminder').selectedOptions[0].textContent,
+      date: draftFields.dueDate.value ? formatTaskDate(draftFields.dueDate.value) : t('Дата'),
+      time: draftFields.dueTime.value || t('Время'),
+      repeat: repeat.value ? repeat.selectedOptions[0].textContent : t('Повтор'),
+      priority: priority.value ? priority.selectedOptions[0].textContent : t('Приоритет'),
+      tags: tags || t('Тег'),
+      reminder: $('draft-reminder').value === 'auto' || $('draft-reminder').value === '0' ? t('Напомнить') : $('draft-reminder').selectedOptions[0].textContent,
     };
     document.querySelectorAll('[data-draft-option]').forEach(button => {
       const option = button.dataset.draftOption;
@@ -1408,8 +1410,30 @@
   };
   const renderDraftTags = () => {
     const selected = parseTagText(draftFields.tags.value);
-    renderTagChoices('draft-editor-tag-choices', selected);
+    const query = $('draft-tag-search').value.trim();
+    renderTagChoices('draft-editor-tag-choices', selected, query);
+    const names = parseTagText(query);
+    if (names.length && names.some(name => ![...tagCatalog().map(tag => tag.name), ...selected].some(tag => tagId(tag) === tagId(name)))) {
+      const choices = $('draft-editor-tag-choices');
+      choices.querySelector('.task-tags-empty')?.remove();
+      choices.insertAdjacentHTML('beforeend', `<button type="button" class="task-property-option menu-option" data-create-draft-tag>${icon('plus')}<span>${escape(t`Создать «${names.join(', ')}»`)}</span></button>`);
+    }
   };
+  const addDraftSearchTags = () => {
+    const names = parseTagText($('draft-tag-search').value);
+    if (!names.length) return;
+    draftFields.tags.value = [...new Set([...parseTagText(draftFields.tags.value), ...names])].map(tag => `#${tag}`).join(', ');
+    $('draft-tag-search').value = '';
+    draftFields.tags.dispatchEvent(new Event('input', { bubbles: true }));
+    closeDraftEditor(true);
+  };
+  $('draft-tag-search').addEventListener('input', renderDraftTags);
+  $('draft-tag-search').addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); event.stopPropagation(); if (parseTagText($('draft-tag-search').value).length) addDraftSearchTags(); else closeDraftEditor(true); }
+  });
+  $('draft-editor-tag-choices').addEventListener('click', event => {
+    if (event.target.closest('[data-create-draft-tag]')) addDraftSearchTags();
+  });
   ['draft-editor-tag-choices'].forEach(id => $(id).addEventListener('change', event => {
     const input = event.target.closest('[data-pick-tag]');
     if (!input) return;
@@ -1444,7 +1468,7 @@
     if (parsed.dueTime) parts.push(`<span class="draft-time">${icon('clock')} ${escape(parsed.dueTime)}</span>`);
     if (parsed.recurrence) parts.push(`<span class="draft-repeat">${icon('repeat')} ${escape(parsed.recurrence.label || t('Повторяется'))}</span>`);
     if (parsed.priority) parts.push(`<span class="draft-priority draft-priority--${escape(parsed.priority)}">${icon('flag')}${escape(priorityLabels[parsed.priority])}</span>`);
-    (parsed.tags || []).forEach(tag => parts.push(`<span class="draft-tag">${icon('hash')}${escape(tag)}</span>`));
+    (parsed.tags || []).forEach(tag => parts.push(`<span class="draft-tag">${icon('tag')}${escape(tag)}</span>`));
     preview.innerHTML = parts.join('');
     preview.hidden = !parts.length;
   };
@@ -1507,7 +1531,26 @@
   quickProperties.classList.add('record-properties');
   for (const [id, label, symbol] of [['quick-add-date', t('Дата'), 'calendar'], ['quick-add-time', t('Время'), 'clock'], ['quick-add-priority', t('Приоритет'), 'flag'], ['quick-add-reminder', t('Напоминание'), 'bell'], ['quick-add-repeat', t('Повтор'), 'repeat']]) {
     const input = $(id);
-    window.letsTodoPropertyRows.inline(input.closest('label'), { label, symbol, value: () => input.tagName === 'SELECT' ? input.selectedOptions[0]?.textContent || t('Не задано') : input.type === 'date' ? input.value ? formatTaskDate(input.value) : t('Без даты') : input.value || t('Не задано') });
+    window.letsTodoPropertyRows.inline(input.closest('label'), { label, symbol, value: () => input.tagName === 'SELECT' ? input.selectedOptions[0]?.textContent || t('Не задано') : input.type === 'date' ? input.value ? formatTaskDate(input.value) : t('Без даты') : input.value || t('Без времени') });
+    if (id === 'quick-add-date' || id === 'quick-add-repeat' || id === 'quick-add-time') {
+      const field = input.closest('details');
+      const trigger = field.querySelector('summary');
+      trigger.addEventListener('click', event => {
+        event.preventDefault();
+        window.letsTodoPropertyRows.closeWithin(quickProperties);
+        if (id === 'quick-add-repeat') return taskPropertyPopover.openChoices(input, trigger);
+        if (id === 'quick-add-time') return taskPropertyPopover.openTimePicker(input.value, trigger, value => {
+          input.value = value || '';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        taskPropertyPopover.openDatePicker(input.value, trigger, value => {
+          input.value = value || '';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        }, { manual: true });
+      });
+    }
   }
   const quickTagPicker = $('quick-task-tag-picker');
   quickTagPicker.classList.add('record-property-field');
@@ -1549,7 +1592,6 @@
     $('task-draft-options').hidden = false;
     renderDraftTags();
     composer.setAttribute('aria-expanded', 'true');
-    $('draft-tag-suggestions').innerHTML = tagCatalog().map(({ name }) => `<option value="#${escape(name)}"></option>`).join('');
   };
   composer.addEventListener('focus', expandQuickAdd);
   composer.addEventListener('click', expandQuickAdd);
@@ -1570,7 +1612,11 @@
     if (draftEditor.matches(':popover-open')) draftEditor.hidePopover();
     draftEditor.hidden = true;
     previous?.setAttribute('aria-expanded', 'false');
-    if (focus) previous?.focus({ preventScroll: true });
+    if (focus && previous?.dataset.draftOption === 'tags') {
+      composer.focus({ preventScroll: true });
+      const range = document.createRange(); range.selectNodeContents(composer); range.collapse(false);
+      const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    } else if (focus) previous?.focus({ preventScroll: true });
   };
   $('task-draft-options').addEventListener('click', event => {
     const button = event.target.closest('[data-draft-option]');
@@ -1579,6 +1625,14 @@
     closeDraftEditor();
     const field = button.dataset.draftOption;
     if (field === 'reminder') { taskPropertyPopover.openChoices(draftReminder, button); return; }
+    if (field === 'time') {
+      taskPropertyPopover.openTimePicker(draftFields.dueTime.value, button, value => {
+        draftFields.dueTime.value = value || '';
+        if (!value) draftFields.endTime.value = '';
+        draftFields.dueTime.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      return;
+    }
     if (field === 'date') {
       taskPropertyPopover.openDatePicker(draftFields.dueDate.value, button, value => {
         draftFields.dueDate.value = value || '';
@@ -1590,9 +1644,14 @@
       taskPropertyPopover.openChoices(field === 'repeat' ? draftFields.recurrence : draftFields.priority, button);
       return;
     }
+    openDraftPropertyEditor(button, field);
+  });
+  function openDraftPropertyEditor(button, field) {
     window.dispatchEvent(new CustomEvent('lets-todo:popover-open', { detail: draftEditor }));
     draftEditorAnchor = button;
     if (field === 'time') renderDraftReminders();
+    if (field === 'tags') { $('draft-tag-search').value = ''; renderDraftTags(); }
+    draftEditor.querySelector('[data-draft-editor-apply]').hidden = field === 'tags';
     const headings = { time: t('Время'), tags: t('Теги') };
     draftEditor.setAttribute('aria-label', headings[field]);
     draftEditor.querySelectorAll('[data-draft-editor-field]').forEach(group => { group.hidden = group.dataset.draftEditorField !== field; });
@@ -1603,7 +1662,7 @@
     draftEditor.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - draftEditor.offsetWidth - 8))}px`;
     draftEditor.style.top = `${Math.max(8, rect.top - draftEditor.offsetHeight - 8)}px`;
     draftEditor.querySelector('[data-draft-editor-field]:not([hidden]) input')?.focus();
-  });
+  }
   draftEditor.querySelector('[data-draft-editor-apply]').addEventListener('click', () => closeDraftEditor(true));
   document.addEventListener('pointerdown', event => {
     if (draftEditorAnchor && !draftEditor.contains(event.target) && !draftEditorAnchor.contains(event.target)) closeDraftEditor();
@@ -2133,13 +2192,16 @@
     const dueLabel = task.dueDate === today() ? t('Сегодня') : task.dueDate ? formatTaskDate(task.dueDate) : '';
     const timeLabel = task.dueTime && task.endTime ? `${task.dueTime}–${task.endTime}` : task.dueTime;
     $('task-detail-schedule-label').textContent = dueLabel || t('Без даты');
-    $('task-detail-time-label').textContent = timeLabel || t('Не задано');
-    detailScheduleToggle.classList.toggle('has-value', Boolean(task.dueDate || task.dueTime));
+    $('task-detail-time-label').textContent = timeLabel || t('Без времени');
+    detailScheduleToggle.classList.toggle('has-value', Boolean(task.dueDate));
+    $('task-detail-time-toggle').classList.toggle('has-value', Boolean(task.dueTime));
     const priority = window.letsTodoTaskProperties.priorities[task.priority] || '';
     detailPriority.dataset.priority = priority ? task.priority : '';
     $('task-detail-priority-label').textContent = priority || t('Без приоритета');
     const reminder = $('task-reminder');
-    reminder.value = String(task.reminderMinutes || 0);
+    const reminderValue = String(task.reminderMinutes || 0);
+    if (![...reminder.options].some(option => option.value === reminderValue)) reminder.add(new Option(t`За ${reminderValue} мин`, reminderValue));
+    reminder.value = reminderValue;
     renderDetailSelectChip(reminder);
     renderDetailTags(task.tags || []);
     const repeat = $('task-repeat-label');
@@ -2195,7 +2257,13 @@
   $('task-detail-new-tag').addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); addDetailTag(); } });
   taskDetailCloseButton.addEventListener('click', event => transitionBack(closeTaskDetail, event.isTrusted));
   for (const { trigger, panel } of detailPanels) {
-    trigger.addEventListener('click', () => showDetailPanel(panel.hidden ? trigger : null));
+    trigger.addEventListener('click', () => {
+      if (trigger !== detailScheduleToggle) return showDetailPanel(panel.hidden ? trigger : null);
+      const task = tasks.find(item => item.id === detailTaskId);
+      if (!task) return;
+      showDetailPanel(null);
+      taskPropertyPopover.openDatePicker(task.dueDate, trigger, value => updateTaskProperty(task.id, 'date', value), { manual: true });
+    });
   }
   detailPriority.addEventListener('click', () => {
     const task = tasks.find(item => item.id === detailTaskId);
@@ -2351,7 +2419,7 @@
     list.hidden = !expanded;
     toggle.setAttribute('aria-expanded', String(expanded));
   });
-  onTaskList('click', event => { const row = event.target.closest('[data-id]'); if (!row || event.target.closest('.task-check, .subtask-check, [data-subtask-id], [data-action], [data-task-subtasks-toggle], .task-meta, a')) return; const task = tasks.find(t => t.id === row.dataset.id); if (task) openTaskDetail(task, { trigger: row }); });
+  onTaskList('click', event => { const row = event.target.closest('[data-id]'); if (!row || event.target.closest('.task-check, .subtask-check, [data-subtask-id], [data-action], [data-task-subtasks-toggle], .task-meta, .task-status-indicator, a')) return; const task = tasks.find(t => t.id === row.dataset.id); if (task) openTaskDetail(task, { trigger: row }); });
   onTaskList('keydown', event => { if (event.defaultPrevented || (event.key !== 'Enter' && event.key !== ' ')) return; const row = event.target.closest('[data-id]'); if (!row || event.target.closest('button, input, textarea, a, [data-subtask-edit]')) return; event.preventDefault(); const task = tasks.find(t => t.id === row.dataset.id); if (task) openTaskDetail(task, { trigger: row }); });
   onTaskList('click', event => { const anchor = event.target.closest('[data-action]'), action = anchor?.dataset.action, row = event.target.closest('[data-id]'); if (!action || !row) return; const task = tasks.find(t => t.id === row.dataset.id); if (!task) return; if (['time', 'priority'].includes(action)) taskPropertyPopover.open(task, action, anchor); if (action === 'delete') confirmTaskDeletion(task, anchor); });
 

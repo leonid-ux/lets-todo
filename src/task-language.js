@@ -40,7 +40,7 @@
     const base = new Date(now); base.setHours(12, 0, 0, 0);
     const scheduleBase = fallbackDate ? new Date(`${fallbackDate}T12:00:00`) : new Date(base);
     let recurrence = null;
-    const repeat = take(bound(`каждый будний день|по будням|каждый день|ежедневно|каждую неделю|еженедельно|каждый месяц|ежемесячно|каждые?\\s+[1-9]\\d*\\s+(?:дня|дней|недели|недель)|кажд(?:ый|ую)\\s+(?:${weekday})(?:\\s*(?:и|,)\\s*(?:${weekday}))*|every (?:weekday|day|week|month)|every [1-9]\\d* (?:days?|weeks?)|every (?:${weekday})(?:\\s*(?:and|,)\\s*(?:${weekday}))*|daily|weekly|monthly`), 'repeat');
+    const repeat = take(bound(`каждый будний день|по будням|каждый день|ежедневно|каждую неделю|еженедельно|каждый месяц|ежемесячно|каждый год|ежегодно|раз в год|раз в месяц|каждые?\\s+[1-9]\\d*\\s+(?:дня|дней|недели|недель)|кажд(?:ый|ую|ое)\\s+(?:${weekday})(?:\\s*(?:и|,)\\s*(?:${weekday}))*|every (?:weekday|day|week|month|year)|every [1-9]\\d* (?:days?|weeks?)|every (?:${weekday})(?:\\s*(?:and|,)\\s*(?:${weekday}))*|daily|weekly|monthly|yearly|annually`), 'repeat');
     if (repeat) {
       const text = repeat.raw.toLocaleLowerCase('ru-RU');
       const interval = text.match(/(?:каждые?|every)\s+(\d+)\s+(дня|дней|недели|недель|days?|weeks?)/u);
@@ -48,6 +48,7 @@
       else if (interval) recurrence = { type: /недел|week/u.test(interval[2]) ? 'intervalWeeks' : 'intervalDays', interval: Number(interval[1]) };
       else if (/каждый день|ежедневно|every day|daily/u.test(text)) recurrence = { type: 'daily' };
       else if (/месяц|ежемесячно|every month|monthly/u.test(text)) recurrence = { type: 'monthly', day: scheduleBase.getDate() };
+      else if (/год|ежегодно|every year|yearly|annually/u.test(text)) recurrence = { type: 'yearly', day: scheduleBase.getDate(), month: scheduleBase.getMonth() + 1 };
       else recurrence = { type: 'weekly', weekdays: [...text.matchAll(new RegExp(weekday, 'gu'))].map(match => dayMap[match[0]]) };
       recurrence.label = repeat.raw;
       repeat.value = recurrence;
@@ -92,6 +93,7 @@
         while (!recurrence.weekdays.includes(date.getDay())) date.setDate(date.getDate() + 1);
       }
       if (recurrence.type === 'monthly') recurrence.day = date.getDate();
+      if (recurrence.type === 'yearly') { recurrence.day = date.getDate(); recurrence.month = date.getMonth() + 1; }
     }
     const priorityToken = take(bound('не\\s+срочно|срочно|важно|not\\s+urgent|urgent|important'), 'priority', match => /не\s+срочно|not\s+urgent/iu.test(match[0]) ? 'not-urgent' : /срочно|urgent/iu.test(match[0]) ? 'urgent' : 'important');
     tokens.sort((a, b) => a.start - b.start);
@@ -113,7 +115,24 @@
       return [];
     });
   }
-  const api = { parse, rebaseIgnored };
+  function nextRepeatDate(task) {
+    const current = new Date(`${task.dueDate}T12:00:00`);
+    const rule = task.recurrence;
+    if (!rule) return current;
+    if (rule.type === 'monthly' || rule.type === 'yearly') {
+      const day = rule.day || current.getDate();
+      const month = rule.type === 'yearly' ? (rule.month || current.getMonth() + 1) - 1 : current.getMonth() + 1;
+      const year = current.getFullYear() + (rule.type === 'yearly' ? 1 : 0);
+      current.setDate(1); current.setFullYear(year, month, 1);
+      const last = new Date(current.getFullYear(), current.getMonth() + 1, 0).getDate();
+      current.setDate(Math.min(day, last));
+    } else if (rule.type === 'weekly') {
+      current.setDate(current.getDate() + 1);
+      for (let offset = 0; offset < 7 && !rule.weekdays.includes(current.getDay()); offset++) current.setDate(current.getDate() + 1);
+    } else current.setDate(current.getDate() + (rule.type === 'intervalWeeks' ? 7 * (rule.interval || 1) : rule.type === 'intervalDays' ? rule.interval || 1 : 1));
+    return current;
+  }
+  const api = { parse, rebaseIgnored, nextRepeatDate };
   if (typeof module !== 'undefined') module.exports = api;
   else window.letsTodoTaskLanguage = api;
 })();

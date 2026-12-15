@@ -108,7 +108,8 @@ app.whenReady().then(async () => {
       const schedule = document.getElementById('task-detail-schedule');
       assert(properties.contains(scheduleToggle), 'Schedule belongs to the property chips');
       scheduleToggle.click();
-      assert(!schedule.hidden && schedule.contains(document.getElementById('task-detail-date')) && schedule.contains(document.getElementById('task-detail-time')), 'Date and time open together');
+      const calendar = document.getElementById('task-property-popover');
+      assert(!calendar.hidden && calendar.querySelector('[data-date-value]'), 'Date property opens the shared calendar');
       const tags = document.getElementById('task-detail-tag-picker');
       const tagToggle = document.getElementById('task-detail-tag-toggle');
       assert(properties.contains(tagToggle) && tags.hidden, 'Tags picker starts closed');

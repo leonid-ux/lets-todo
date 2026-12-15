@@ -155,11 +155,6 @@ app.whenReady().then(async () => {
       console.log(await run(`(async () => {
         goTasks(); chooseDate(0);
         assert(document.querySelector('.app-shell').scrollWidth <= ${width}, 'No card overflow at ${width}px');
-        if (row().querySelector('.scale-picker.is-compact')) {
-          const name = row().querySelector('.habit-name');
-          const lineHeight = parseFloat(getComputedStyle(name).lineHeight);
-          assert(name.offsetHeight <= Math.ceil(lineHeight), 'Hidden scale choices do not wrap the short habit title');
-        }
         row().querySelector('[data-open-entry]').click();
         assert(document.querySelector('.app-shell').scrollWidth <= ${width}, 'No detail overflow at ${width}px');
         const calendarPeriod = () => $('.habit-activity-year strong').textContent;
@@ -179,21 +174,23 @@ app.whenReady().then(async () => {
         assert(document.querySelector('.app-shell').scrollWidth <= ${width}, 'No long-label card overflow at ${width}px');
         const card = row();
         const picker = card.querySelector('.scale-picker');
-        const trigger = picker.querySelector('.scale-menu-toggle');
-        assert(picker.classList.contains('is-compact') && trigger.getClientRects().length, 'Long labels use a dropdown at ${width}px');
-        assert(trigger.getBoundingClientRect().right <= card.getBoundingClientRect().right + 1, 'Dropdown fits in the card at ${width}px');
-        trigger.click();
-        const menu = $('#habit-property-popover');
-        assert(menu.matches(':popover-open') && !menu.querySelector('header'), 'The options open in the shared context menu without a title');
-        assert(menu.querySelectorAll('[data-habit-state-level]').length >= 4, 'All options remain available');
-        const option = menu.querySelector('[data-habit-state-level]:not([aria-pressed="true"])');
-        const levelId = option.dataset.habitStateLevel;
+        assert(!picker.querySelector('.scale-menu-toggle'), 'State selection has no dropdown at ${width}px');
+        const options = [...picker.querySelectorAll('[data-state-level]')];
+        assert(options.length >= 5, 'All levels remain visible at ${width}px');
+        const nameBounds = card.querySelector('.habit-card-identity').getBoundingClientRect();
+        const cardBounds = card.getBoundingClientRect();
+        for (const button of options) {
+          const bounds = button.getBoundingClientRect();
+          assert(bounds.width > 0 && bounds.height > 0 && getComputedStyle(button).visibility === 'visible', 'Each level is visible at ${width}px');
+          assert(bounds.top >= nameBounds.bottom && bounds.right <= cardBounds.right + 1 && bounds.left >= cardBounds.left, 'Levels fit below the title at ${width}px');
+          assert(button.scrollWidth <= button.clientWidth, 'Long level names fit at ${width}px');
+        }
+        const option = picker.querySelector('[data-state-level]:not([aria-pressed="true"])');
+        const levelId = option.dataset.stateLevel;
+        option.focus(); option.click();
+        assert(stateHistory()[key(0)].levelId === levelId && document.activeElement === option, 'Direct selection saves a state and retains focus');
         option.click();
-        assert(!menu.matches(':popover-open') && stateHistory()[key(0)].levelId === levelId, 'The dropdown saves a state');
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        row().querySelector('.scale-menu-toggle').click();
-        menu.querySelector('[aria-pressed="true"]').click();
-        assert(!stateHistory()[key(0)], 'Selecting the same state again clears the mark from the dropdown');
+        assert(!stateHistory()[key(0)], 'Selecting the same level again clears the mark');
         return 'PASS: state card, detail and editor fit at ${width}px';
       })()`));
     }

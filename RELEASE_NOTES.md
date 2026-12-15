@@ -1,13 +1,15 @@
-# Что нового в 0.4.2
+# Что нового в 0.4.3
 
-- Календарь задач открывается нажатием на заголовок даты. Переключение дней и недель находится внутри календаря.
-- При создании и редактировании задач дата, время, напоминание, приоритет, повтор и теги показаны отдельными строками.
-- Обновлены карточки и редакторы привычек, событий и таймеров. Подпись можно добавить при создании записи и изменить в карточке.
-- В разделе синхронизации видно время последнего подключения. К одному ПК можно подключить до четырёх Android-устройств. При отключении с Android по активному соединению устройство удаляется из списка на ПК.
+- Обновлены окна выбора даты, времени, напоминания, важности и повтора задачи. Выбранные значения можно изменить прямо в строках свойств.
+- В свойствах привычек обновлены выбор цели, времени и расписания: каждый день, по дням недели, несколько раз за неделю, ежемесячно или ежегодно.
+- События поддерживают разовую дату, ежедневные, недельные, ежемесячные и ежегодные повторы. События без даты сохраняют свободные отметки.
+- Исправлен расчёт ежемесячных и ежегодных повторений задач, привычек и событий: если нужного числа нет, используется последний день месяца с сохранением исходного числа.
+- Умный ввод распознаёт ежегодные повторы на русском и английском. Обновлены календари, иконки и оформление свойств в светлой и тёмной темах.
 
-## What’s new in 0.4.2
+## What’s new in 0.4.3
 
-- Open the task calendar from the date heading. Day and week navigation is inside the calendar.
-- Date, time, reminder, priority, recurrence, and tags are shown as separate rows when creating or editing tasks.
-- Updated the details and editors for habits, events, and timers. Add a description when creating an entry and edit it from its details.
-- Sync settings show when devices last connected. Pair up to four Android devices with one PC. Unpairing from a connected Android device also removes it from the PC's list.
+- Updated task date, time, reminder, priority, and recurrence pickers. Change selected values directly from property rows.
+- Updated habit goal, time, and schedule controls: daily, selected weekdays, a weekly target, monthly, or yearly.
+- Events support a one-off date and daily, weekly, monthly, or yearly recurrence. Undated events keep their flexible activity marks.
+- Corrected monthly and yearly recurrence for tasks, habits, and events: when a day is missing, use the last day of the month while retaining the original day.
+- Smart entry recognizes yearly recurrence in Russian and English. Updated calendars, icons, and property styling in light and dark themes.

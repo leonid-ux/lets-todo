@@ -7,7 +7,7 @@
 
   function scheduleOn(entry, key) {
     return (entry.scheduleHistory || []).reduce((match, schedule) =>
-      schedule.from <= key && (!match.from || schedule.from >= match.from) ? schedule : match, daily);
+      schedule.from <= key && (!match.from || schedule.from >= match.from) ? schedule : match, entry.type === 'event' ? { mode: 'none' } : daily);
   }
 
   function breakOn(entry, key) {
@@ -18,6 +18,16 @@
     const created = typeof entry.createdAt === 'string' ? entry.createdAt.match(/^\d{4}-\d{2}-\d{2}/)?.[0] : null;
     if ((created && key < created) || breakOn(entry, key)) return false;
     const schedule = scheduleOn(entry, key);
+    if (schedule.mode === 'once') return key === schedule.date;
+    if (schedule.mode === 'monthly' || schedule.mode === 'yearly') {
+      const date = new Date(`${key}T12:00:00Z`);
+      const anchor = new Date(`${schedule.date || schedule.from}T12:00:00Z`);
+      if (!Number.isFinite(anchor.getTime())) return false;
+      if (schedule.mode === 'yearly' && date.getUTCMonth() !== anchor.getUTCMonth()) return false;
+      const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+      return date.getUTCDate() === Math.min(anchor.getUTCDate(), last);
+    }
+    if (schedule.date && key < schedule.date) return false;
     return schedule.mode !== 'days' || schedule.days?.includes(weekday(dayNumber(key)));
   }
 

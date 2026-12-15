@@ -40,7 +40,8 @@
       window.dispatchEvent(new CustomEvent('lets-todo:popover-open', { detail: editor }));
       if (!editor.matches(':popover-open')) editor.showPopover();
       position();
-      (editor.querySelector('[aria-pressed="true"], input:checked') || editor.querySelector('input:not(:disabled), select:not(:disabled), button:not(:disabled)'))?.focus({ preventScroll: true });
+      const visible = control => !control.disabled && control.getClientRects().length;
+      ([...editor.querySelectorAll('[aria-pressed="true"], input:checked')].find(visible) || [...editor.querySelectorAll('input, select, button')].find(visible))?.focus({ preventScroll: true });
     };
     details.addEventListener('toggle', () => { if (details.open) open(); else if (editor.matches(':popover-open')) closeWithin(details); });
     editor.addEventListener('beforetoggle', event => { if (event.newState === 'closed') { details.open = false; if (active?.details === details) active = null; if (editor.contains(document.activeElement)) details.querySelector('summary').focus({ preventScroll: true }); } });
@@ -62,9 +63,10 @@
     row.classList.add('record-property-row');
     return row;
   }
-  function inline(field, { label, symbol, value, extra = [], dropdown = false }) {
+  function inline(field, { label, symbol, value, extra = [], dropdown = false, filled = () => true }) {
     const details = document.createElement('details');
     details.className = `record-property-field${dropdown ? ' has-dropdown' : ''}`;
+    details.dataset.propertyType = symbol;
     details.innerHTML = `<summary class="record-property-row">${icon(symbol)}<span class="record-property-label">${escape(label)}</span><span class="record-property-value"></span><span class="record-property-arrow" aria-hidden="true">${icon('chevron-down')}</span></summary><div class="record-property-editor"></div>`;
     field.before(details);
     details.lastElementChild.append(field, ...extra);
@@ -75,6 +77,7 @@
     details.refreshPropertyRow = () => {
       details.hidden = field.hidden;
       const text = value();
+      details.querySelector('summary').classList.toggle('has-value', Boolean(filled()));
       details.querySelector('.record-property-value').textContent = text;
       details.querySelector('.record-property-value').title = text;
     };
@@ -82,7 +85,10 @@
     popover(details);
     return details;
   }
-  function refresh(root) { root?.querySelectorAll('.record-property-field').forEach(row => row.refreshPropertyRow?.()); }
+  function refresh(root) {
+    root?.querySelectorAll('.record-property-field').forEach(row => row.refreshPropertyRow?.());
+    if (active && root?.contains(active.details)) position();
+  }
   for (const name of ['input', 'change']) document.addEventListener(name, event => refresh(event.target.closest('.record-properties')));
   document.addEventListener('click', event => { if (event.target.closest('[data-entry-type]') && active) closeWithin(active.details, true); });
   document.addEventListener('scroll', event => { if (active && !active.editor.contains(event.target)) closeWithin(active.details); }, true);

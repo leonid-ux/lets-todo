@@ -2,6 +2,14 @@
 
 The complete release history of Lets Todo, kept independently of installers and build folders.
 
+## 0.4.3
+
+- Updated task date, time, reminder, priority, and recurrence pickers. Change selected values directly from property rows.
+- Updated habit goal, time, and schedule controls: daily, selected weekdays, a weekly target, monthly, or yearly.
+- Events support a one-off date and daily, weekly, monthly, or yearly recurrence. Undated events keep their flexible activity marks.
+- Corrected monthly and yearly recurrence for tasks, habits, and events: when a day is missing, use the last day of the month while retaining the original day.
+- Smart entry recognizes yearly recurrence in Russian and English. Updated calendars, icons, and property styling in light and dark themes.
+
 ## 0.4.2
 
 - Open the task calendar from the date heading. Day and week navigation is inside the calendar.

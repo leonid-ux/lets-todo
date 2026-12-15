@@ -1,7 +1,37 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { parse, rebaseIgnored } = require('../src/task-language.js');
+const { parse, rebaseIgnored, nextRepeatDate } = require('../src/task-language.js');
 const read = (raw, options = {}) => parse(raw, { now: new Date(2026, 10, 30, 12), ...options });
+test('annual recurrence parses birthdays and retains leap-day and month-end anchors', () => {
+  for (const phrase of ['каждый год', 'ежегодно', 'раз в год', 'every year', 'yearly']) {
+    const task = read('День рождения 12 мая ' + phrase);
+    assert.equal(task.recurrence.type, 'yearly');
+    assert.equal(task.recurrence.month, 5);
+    assert.equal(task.recurrence.day, 12);
+  }
+  const key = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  const monthly = { dueDate: '2026-01-31', recurrence: { type: 'monthly', day: 31 } };
+  assert.equal(key(nextRepeatDate(monthly)), '2026-02-28');
+  monthly.dueDate = key(nextRepeatDate(monthly));
+  assert.equal(key(nextRepeatDate(monthly)), '2026-03-31');
+  const annual = { dueDate: '2024-02-29', recurrence: { type: 'yearly', month: 2, day: 29 } };
+  for (const expected of ['2025-02-28', '2026-02-28', '2027-02-28', '2028-02-29']) {
+    annual.dueDate = key(nextRepeatDate(annual)); assert.equal(annual.dueDate, expected);
+  }
+});
+
+test('weekday picker labels preserve all selected days and select a matching first date', () => {
+  for (const [label, weekdays] of [
+    ['каждое воскресенье', [0]], ['каждую субботу', [6]],
+    ['каждый понедельник, среду, пятницу', [1, 3, 5]],
+    ['каждую среду, пятницу, воскресенье', [3, 5, 0]],
+  ]) {
+    const result = read('Проверить ' + label, { fallbackDate: '2026-12-01' });
+    assert.equal(result.title, 'Проверить');
+    assert.deepEqual(result.recurrence.weekdays, weekdays);
+    assert.ok(weekdays.includes(new Date(result.dueDate + 'T12:00:00').getDay()));
+  }
+});
 
 test('date, time and consumed ranges agree with the saved title', () => {
   const result = read('Купить молоко завтра в 18:30');

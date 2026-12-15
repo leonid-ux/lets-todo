@@ -191,7 +191,7 @@ app.whenReady().then(async () => {
       assert(entry('Вода').goal === 6 && !popover.matches(':popover-open'), 'Goal updates from the chip');
       open('schedule');
       const schedule = popover.querySelector('form');
-      schedule.elements.mode.value = 'weekly'; schedule.elements.mode.dispatchEvent(new Event('change', { bubbles: true }));
+      schedule.querySelector('[data-habit-schedule-preset="weekly"]').click();
       schedule.elements.target.value = '3';
       schedule.requestSubmit();
       assert(entry('Вода').scheduleHistory.at(-1).target === 3, 'Schedule chip saves the weekly target');

@@ -25,3 +25,16 @@ assert.deepEqual(weeklyProgress(entry, '2026-12-21', reached), { done: 0, goal: 
 assert.deepEqual(summarize(entry, '2026-12-01', '2026-12-21', reached), { eligible: 8, completed: 6 });
 assert.deepEqual(summarize(entry, '2026-12-14', '2026-12-16', reached), { eligible: 2, completed: 2 });
 console.log('PASS: historical schedules, rest days, pause and weekly progress');
+const monthly = { type: 'habit', scheduleHistory: [{ mode: 'monthly', from: '2026-01-01', date: '2026-01-31' }] };
+for (const date of ['2026-01-31', '2026-02-28', '2026-03-31', '2028-02-29']) assert.equal(isPlanned(monthly, date), true, date);
+for (const date of ['2026-01-30', '2026-02-27', '2026-03-28']) assert.equal(isPlanned(monthly, date), false, date);
+assert.deepEqual(summarize(monthly, '2026-01-01', '2026-04-01', date => date === '2026-02-28'), { eligible: 3, completed: 1 });
+const birthday = { type: 'event', scheduleHistory: [{ mode: 'yearly', from: '2024-01-01', date: '2024-02-29' }] };
+for (const date of ['2024-02-29', '2025-02-28', '2028-02-29']) assert.equal(isPlanned(birthday, date), true, date);
+for (const date of ['2024-02-28', '2025-03-01', '2028-02-28']) assert.equal(isPlanned(birthday, date), false, date);
+const once = { type: 'event', scheduleHistory: [{ mode: 'once', from: '2026-01-01', date: '2026-05-12' }] };
+assert.equal(isPlanned(once, '2026-05-12'), true);
+assert.equal(isPlanned(once, '2027-05-12'), false);
+assert.equal(isPlanned({ type: 'event' }, '2026-05-12'), true, 'Legacy unplanned events remain available');
+assert.equal(scheduleOn({ type: 'event' }, '2026-05-12').mode, 'none');
+console.log('PASS: monthly, yearly, leap years, one-off events and legacy events');
