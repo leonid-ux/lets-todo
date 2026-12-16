@@ -198,7 +198,7 @@ app.whenReady().then(async () => {
       menu().querySelector('form').requestSubmit();
       $('#task-detail-schedule-toggle').click();
       assert(menu().matches(':popover-open') && menu().querySelectorAll('[data-date-value]').length === 42, 'Task date opens the shared calendar');
-      assert(menu().querySelector('input[type="date"]') && menu().querySelector('[data-date-offset="1"]'), 'Date offers manual entry and tomorrow preset');
+      assert(!menu().querySelector('input[type="date"]') && menu().querySelector('[data-date-offset="1"]') && menu().querySelector('[data-date-offset="7"]'), 'Date offers calendar selection and tomorrow/week presets');
       menu().querySelector('[data-date-offset="1"]').click();
       const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
       const key = tomorrow.getFullYear() + '-' + String(tomorrow.getMonth() + 1).padStart(2, '0') + '-' + String(tomorrow.getDate()).padStart(2, '0');
