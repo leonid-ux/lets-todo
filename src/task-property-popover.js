@@ -119,7 +119,7 @@
         const date = new Date(start); date.setDate(start.getDate() + index);
         const key = dateKey(date);
         return `<button type="button" data-date-value="${key}" tabindex="${key === focusDate ? 0 : -1}" class="${date.getMonth() !== month.getMonth() ? 'outside' : ''}" aria-label="${escape(dayFormat.format(date))}" aria-pressed="${key === selectedDate}" ${key === currentDay ? 'aria-current="date"' : ''}>${date.getDate()}</button>`;
-      }).join('')}</div>${manual ? t.html`<form class="task-property-date-form"><label>Ввести дату<input class="task-property-input" type="date" min="0001-01-01" max="9999-12-31" value="${escape(selectedDate || '')}" required></label><button class="task-property-option" type="submit">${icon('check')}<span>Готово</span></button></form>` : ''}
+      }).join('')}</div>
         <button type="button" class="task-property-option" data-date-today>${icon('calendar')}<span>Сегодня</span></button>
         <button type="button" class="task-property-option" data-date-offset="1">${icon('calendar')}<span>Завтра</span></button>
         <button type="button" class="task-property-option" data-date-offset="7">${icon('calendar')}<span>Через неделю</span></button>
@@ -307,7 +307,7 @@
       }
       const input = form.querySelector('input'); if (input?.validity.valid) commit(input.value || null);
     });
-    document.addEventListener('pointerdown', event => { if (active && !menu.contains(event.target) && !active.anchor.contains(event.target)) close(); }, true);
+    document.addEventListener('pointerdown', event => { if (active && !menu.contains(event.target) && !active.anchor.contains(event.target)) { const focusTarget = active.focusTarget; close(); if (focusTarget && !event.target.closest('button, input, textarea, select, [contenteditable="true"], a')) setTimeout(() => focusTarget()?.focus({ preventScroll: true }), 0); } }, true);
     document.addEventListener('click', event => { if (active && !menu.contains(event.target) && !active.anchor.contains(event.target)) close(); }, true);
     document.addEventListener('keydown', event => {
       if (!active) return;

@@ -1,15 +1,15 @@
-# Что нового в 0.4.4
+# Что нового в 0.4.5
 
-- Управление тегами открывается отдельным экраном. Теги можно создавать, переименовывать и удалять через меню действий; рядом показано количество доступных задач с этим тегом.
-- Переименование тега обновляет связанные задачи и фильтры. Удаление снимает тег с задач, сохраняя сами задачи.
-- Улучшен ввод ссылок при создании и редактировании задач: адрес остаётся обычным текстом во время набора и превращается в компактную ссылку после завершения ввода или вставки.
-- Сохранены полный адрес ссылки, положение курсора, отмена ввода и распознавание даты и времени рядом со ссылкой.
-- Обновлены оформление выбора тегов и адаптация экрана управления тегами для узких окон, светлой и тёмной тем.
+- Черновик задачи можно раскрыть на весь экран и вернуться обратно без потери текста, ссылки, подписи, тегов и вручную выбранных параметров.
+- Обновлены расположение кнопок разворачивания и добавления задачи и оформление полноэкранной формы на Desktop и Android.
+- В Windows сохраняются размер, положение и развёрнутое состояние главного окна между запусками.
+- В настройках Windows добавлен запуск приложения при входе в систему.
+- Добавлена навигация назад и вперёд дополнительными кнопками мыши. Улучшено закрытие всплывающих меню при переходах.
 
-## What’s new in 0.4.4
+## What’s new in 0.4.5
 
-- Tag management opens in a dedicated screen. Create, rename, and delete tags from their action menus; each row shows the number of accessible tasks using the tag.
-- Renaming a tag updates related tasks and filters. Deleting a tag removes it from tasks while keeping the tasks themselves.
-- Improved link entry when creating or editing tasks: URLs stay editable while typing and become compact links after completing the address or pasting it.
-- Full URLs, cursor position, undo, and date/time recognition alongside links are preserved.
-- Updated tag selection styling and tag management layouts for narrow windows and both light and dark themes.
+- Expand a task draft to full screen and return without losing its title, link, description, tags, or manually selected properties.
+- Updated the expand and add button layout and full-screen task form on Desktop and Android.
+- Windows remembers the main window size, position, and maximized state between launches.
+- Added a Windows setting to launch the app at login.
+- Added back and forward navigation using extra mouse buttons. Improved popover dismissal during navigation.

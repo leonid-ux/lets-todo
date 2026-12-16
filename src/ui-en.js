@@ -621,6 +621,7 @@ window.letsTodoUi.setMessages({
   "Выполнить подзадачу": "Complete subtask",
   "Выполнить подзадачу: {0}": "Complete subtask: {0}",
   "Открыть карточку задачи": "Open task details",
+  "Открыть на весь экран": "Open full screen",
   "Открыть карточку": "Open details",
   "Отменить выполнение": "Mark as incomplete",
   "Добавить отметку": "Add a check-in",

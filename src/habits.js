@@ -1166,6 +1166,7 @@
     const historyPanel = $('habit-statistics').querySelector('.habit-activity-history');
     if (historyPanel) historyPanel.open = false;
     detailId = id;
+    $('habit-detail-page').dataset.entryId = id;
     addingFirstHabitSubtask = false;
     habitChecklist.reset();
     setHabitSubtasksExpanded(true);
@@ -1183,6 +1184,7 @@
     calendarState.detail.anchor = dateFromKey(selectedDate);
     window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'habit-detail' }));
   }
+  window.letsTodoOpenHabitDetail = navigateDetail;
   function setHabitBreak(entry, current, today, tomorrow) {
     if (!current) entry.breaks = [...(entry.breaks || []), { from: today, until: tomorrow, kind: 'skip' }];
     else entry.breaks = entry.breaks.flatMap(period => period !== current ? [period] : period.from < today ? [{ ...period, until: today }] : []);
@@ -1554,6 +1556,7 @@
     editorType = entry?.type || 'habit';
     editorLevels = entry?.type === 'scale' ? entry.levels.map(level => ({ ...level })) : defaultLevels();
     modal.classList.add('is-open'); modal.setAttribute('aria-hidden', 'false');
+    window.letsTodoNavigation.revealScreen(modal);
     modal.scrollTop = 0;
     renderEditorForm(entry);
     window.dispatchEvent(new Event('lets-todo:chrome-changed'));
@@ -1562,7 +1565,7 @@
     window.letsTodoPropertyRows.closeWithin(modal);
     if (modal.contains(propertyAnchor)) closeHabitProperty(false);
     const wasEditing = Boolean(editingId);
-    modal.classList.remove('is-open'); modal.setAttribute('aria-hidden', 'true'); editingId = null;
+    modal.classList.remove('is-open', 'screen-entering'); modal.setAttribute('aria-hidden', 'true'); editingId = null;
     window.dispatchEvent(new Event('lets-todo:chrome-changed'));
     if (wasEditing && !$('habit-detail-page').hidden) $('habit-detail-menu-toggle').focus({ preventScroll: true });
   }

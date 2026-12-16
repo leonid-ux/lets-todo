@@ -114,6 +114,7 @@
         </div>
         <div class="quick-add-draft">
           <div id="task-title" class="quick-input task-composer" contenteditable="true" role="textbox" aria-label="Название новой задачи" aria-multiline="false" aria-expanded="false" aria-controls="task-draft-options" data-placeholder="Добавить задачу..."></div>
+          <button id="task-draft-expand" class="task-draft-expand" type="button" aria-label="Открыть на весь экран" title="Открыть на весь экран"><span data-icon="maximize"></span></button>
           <textarea id="task-draft-description" class="task-draft-description" rows="1" aria-label="Подпись задачи" placeholder="Подпись задачи…" hidden></textarea>
           <div id="task-draft-meta" class="task-draft-meta" hidden></div>
           <section id="task-draft-options" class="task-draft-options" aria-label="Параметры новой задачи" hidden>
@@ -137,7 +138,7 @@
             <div data-draft-editor-field="tags" hidden><input id="draft-tag-search" type="search" aria-label="Найти или создать тег" placeholder="Найти или создать тег" autocomplete="off"><div id="draft-editor-tag-choices" class="task-tag-choices" role="group" aria-label="Доступные теги"></div><input id="draft-tags" type="hidden"></div>
             <button class="ui-button ui-button--secondary" type="button" data-draft-editor-apply><span data-icon="check"></span><span>Готово</span></button>
           </section>
-        </div><button class="ui-button ui-button--primary" aria-label="Добавить задачу"><span class="quick-add-plus" data-icon="plus"></span><span class="quick-add-send" data-icon="arrow-up-right"></span></button>
+        </div><button class="ui-button ui-button--primary" aria-label="Добавить задачу"><span class="quick-add-plus" data-icon="plus"></span></button>
       </form>
       </div>
     </section>
@@ -246,6 +247,7 @@
         <section id="desktop-window-settings" class="settings-section">
           <h2>Окно приложения</h2>
           <label class="ui-setting-row settings-toggle-row"><span><strong>Сворачивать в трей</strong><small>Скрывать окно при нажатии на крестик</small></span><input id="tray-setting" type="checkbox" role="switch"><i></i></label>
+          <label id="windows-startup-row" class="ui-setting-row settings-toggle-row" hidden><span><strong>Автозапуск</strong><small>Запускать Lets Todo при входе в Windows</small></span><input id="windows-startup-setting" type="checkbox" role="switch"><i></i></label>
         </section>
         <section id="android-widget-settings" class="settings-section" hidden>
           <h2>Виджеты</h2>
@@ -372,7 +374,7 @@
         <div id="quick-task-title" class="quick-input task-composer" contenteditable="true" role="textbox" aria-multiline="false" data-placeholder="Что нужно сделать?"></div><textarea id="quick-task-description" class="task-draft-description" rows="2" aria-label="Подпись задачи" placeholder="Подпись задачи…" hidden></textarea>
         <details id="quick-task-tag-picker" class="task-property-tags-picker"><summary class="task-property"><span class="task-property-icon" data-icon="tag"></span><span class="task-property-label">Теги</span><span id="quick-task-tag-value" class="task-property-value">Добавить теги</span></summary><div class="task-tags-editor property-surface"><div id="quick-task-tags" class="task-tag-choices" role="group" aria-label="Доступные теги"></div><div class="task-tag-create"><input id="quick-task-new-tag" class="ui-input" aria-label="Новый тег" placeholder="Новый тег" maxlength="80"><button id="quick-task-add-tag" class="ui-button ui-button--secondary menu-option" type="button"><span data-icon="plus"></span><span>Добавить</span></button></div></div></details>
         <section class="full-add-properties"><label><span>Дата</span><input id="quick-add-date" class="task-property-input" type="date"></label><label><span>Время</span><input id="quick-add-time" class="task-property-input" type="time"></label><label><span>Напомнить</span><select id="quick-add-reminder" class="task-property-select"><option value="0">Не напоминать</option><option value="10">За 10 минут</option><option value="30">За 30 минут</option><option value="60">За 1 час</option></select></label><label><span>Приоритет</span><select id="quick-add-priority" class="task-property-select"><option value="">Без приоритета</option><option value="important">Важно</option><option value="urgent">Срочно</option><option value="not-urgent">Не срочно</option></select></label><label><span>Повтор</span><select id="quick-add-repeat" class="task-property-select"><option value="">Не повторяется</option><option value="каждый день">Каждый день</option><option value="по будням">По будням</option><option value="каждую неделю">Каждую неделю</option><option value="каждый месяц">Каждый месяц</option><option value="custom" hidden>Другой повтор</option></select></label></section>
-        <footer><button class="ui-button ui-button--primary" type="submit">Создать задачу</button></footer>
+        <footer class="task-detail-footer"><button class="ui-button ui-button--primary" type="submit">Создать задачу</button></footer>
       </form>
       <div class="quick-add-list-header"><span>Активные задачи</span><span id="quick-active-count"></span></div>
       <div id="quick-task-list" class="quick-task-list"></div>

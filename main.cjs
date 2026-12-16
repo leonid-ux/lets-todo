@@ -17,9 +17,27 @@ if (!app.isPackaged) {
   app.setPath('userData', path.join(app.getPath('appData'), profile));
 }
 const preferencesPath = path.join(app.getPath('userData'), 'preferences.json');
-const defaultPreferences = { notificationsEnabled: true, minimizeToTray: false };
+const windowStatePath = path.join(app.getPath('userData'), 'window-state.json');
+const readWindowState = () => {
+  try {
+    const state = JSON.parse(fs.readFileSync(windowStatePath, 'utf8'));
+    if (!Number.isFinite(state.width) || !Number.isFinite(state.height)) return {};
+    const bounds = { width: Math.max(320, Math.round(state.width)), height: Math.max(560, Math.round(state.height)) };
+    if (Number.isFinite(state.x) && Number.isFinite(state.y) && screen.getAllDisplays().some(display => {
+      const area = display.workArea;
+      return state.x < area.x + area.width - 100 && state.x + bounds.width > area.x + 100 && state.y < area.y + area.height - 100 && state.y + bounds.height > area.y + 100;
+    })) { bounds.x = Math.round(state.x); bounds.y = Math.round(state.y); }
+    return { ...bounds, maximized: Boolean(state.maximized) };
+  } catch (_) { return {}; }
+};
+const defaultPreferences = { notificationsEnabled: true, minimizeToTray: false, launchAtLogin: false };
 const readPreferences = () => { try { return { ...defaultPreferences, ...JSON.parse(fs.readFileSync(preferencesPath, 'utf8')) }; } catch (_) { return { ...defaultPreferences }; } };
 let preferences = readPreferences();
+const loginItemOptions = () => app.isPackaged ? {} : { path: process.execPath, args: [app.getAppPath()] };
+const applyLoginPreference = () => {
+  if (process.platform !== 'win32') return;
+  app.setLoginItemSettings({ openAtLogin: Boolean(preferences.launchAtLogin), ...loginItemOptions() });
+};
 const writePreferences = () => { fs.mkdirSync(path.dirname(preferencesPath), { recursive: true }); fs.writeFileSync(preferencesPath, JSON.stringify(preferences, null, 2)); };
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) app.quit();
@@ -67,9 +85,11 @@ async function checkForUpdates() {
 }
 
 function createWindow() {
+  const savedWindow = readWindowState();
   const window = new BrowserWindow({
-    width: 1180,
-    height: 820,
+    width: savedWindow.width || 1180,
+    height: savedWindow.height || 820,
+    ...(savedWindow.x === undefined ? {} : { x: savedWindow.x, y: savedWindow.y }),
     minWidth: 320,
     minHeight: 560,
     backgroundColor: '#111315',
@@ -83,12 +103,27 @@ function createWindow() {
     },
   });
   mainWindow = window;
+  if (savedWindow.maximized) window.maximize();
+  let saveWindowTimer;
+  const saveWindowState = () => {
+    clearTimeout(saveWindowTimer);
+    if (window.isDestroyed()) return;
+    const bounds = window.getNormalBounds();
+    fs.mkdirSync(path.dirname(windowStatePath), { recursive: true });
+    fs.writeFileSync(windowStatePath, JSON.stringify({ ...bounds, maximized: window.isMaximized() }));
+  };
+  const scheduleWindowState = () => { clearTimeout(saveWindowTimer); saveWindowTimer = setTimeout(saveWindowState, 250); };
+  for (const event of ['resize', 'move', 'maximize', 'unmaximize']) window.on(event, scheduleWindowState);
   window.on('close', event => {
+    saveWindowState();
     if (isQuitting || !preferences.minimizeToTray) return;
     event.preventDefault();
     window.hide();
   });
   window.on('closed', () => { if (mainWindow === window) mainWindow = null; });
+  window.on('app-command', (_event, command) => {
+    if (command === 'browser-backward' || command === 'browser-forward') window.webContents.send('navigation-command', command === 'browser-backward' ? 'back' : 'forward');
+  });
   window.loadFile(path.join(__dirname, 'src', 'index.html'));
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) shell.openExternal(url);
@@ -150,6 +185,7 @@ function showQuickAddWindow() {
 }
 
 app.whenReady().then(() => {
+  applyLoginPreference();
   if (!hasSingleInstanceLock) return;
   configureUpdater();
   createWindow();
@@ -192,8 +228,8 @@ ipcMain.handle('show-notification', (_event, payload) => {
   new Notification({ title: String(payload?.title || 'Lets Todo'), body: String(payload?.body || ''), icon: appIcon }).show();
   return true;
 });
-ipcMain.handle('preferences-get', () => ({ ...preferences }));
-ipcMain.handle('preferences-set', (_event, next) => { preferences = { ...preferences, notificationsEnabled: next?.notificationsEnabled ?? preferences.notificationsEnabled, minimizeToTray: next?.minimizeToTray ?? preferences.minimizeToTray, syncNotificationsEnabled: next?.syncNotificationsEnabled ?? preferences.syncNotificationsEnabled ?? true }; writePreferences(); applyTrayPreference(); return { ...preferences }; });
+ipcMain.handle('preferences-get', () => ({ ...preferences, platform: process.platform, launchAtLogin: process.platform === 'win32' && app.getLoginItemSettings(loginItemOptions()).openAtLogin }));
+ipcMain.handle('preferences-set', (_event, next) => { preferences = { ...preferences, notificationsEnabled: next?.notificationsEnabled ?? preferences.notificationsEnabled, minimizeToTray: next?.minimizeToTray ?? preferences.minimizeToTray, syncNotificationsEnabled: next?.syncNotificationsEnabled ?? preferences.syncNotificationsEnabled ?? true, launchAtLogin: process.platform === 'win32' ? next?.launchAtLogin ?? preferences.launchAtLogin : false }; writePreferences(); applyTrayPreference(); if (next?.launchAtLogin !== undefined) applyLoginPreference(); return { ...preferences, platform: process.platform, launchAtLogin: process.platform === 'win32' && app.getLoginItemSettings(loginItemOptions()).openAtLogin }; });
 const privacyStatus = () => ({ hasPin: Boolean(preferences.privacy?.hash && preferences.privacy?.salt), enabled: preferences.privacy?.enabled !== false });
 const validPin = pin => /^\d{4,6}$/.test(String(pin || ''));
 const pinHash = (pin, salt) => crypto.pbkdf2Sync(String(pin), salt, 120000, 32, 'sha256').toString('hex');

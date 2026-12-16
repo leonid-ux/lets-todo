@@ -2,6 +2,14 @@
 
 The complete release history of Lets Todo, kept independently of installers and build folders.
 
+## 0.4.5
+
+- Expand a task draft to full screen and return without losing its title, link, description, tags, or manually selected properties.
+- Updated the expand and add button layout and full-screen task form on Desktop and Android.
+- Windows remembers the main window size, position, and maximized state between launches.
+- Added a Windows setting to launch the app at login.
+- Added back and forward navigation using extra mouse buttons. Improved popover dismissal during navigation.
+
 ## 0.4.4
 
 - Tag management opens in a dedicated screen. Create, rename, and delete tags from their action menus; each row shows the number of accessible tasks using the tag.

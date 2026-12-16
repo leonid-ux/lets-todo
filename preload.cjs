@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('letsTodo', {
   getAppInfo: () => ipcRenderer.invoke('get-app-info'),
   onQuickAddOpen: callback => ipcRenderer.on('quick-add-open', callback),
+  onNavigationCommand: callback => ipcRenderer.on('navigation-command', (_event, direction) => callback(direction)),
   closeQuickAdd: () => ipcRenderer.send('quick-add-close'),
   openExternal: url => ipcRenderer.invoke('open-external', url),
   showNotification: payload => ipcRenderer.invoke('show-notification', payload),
