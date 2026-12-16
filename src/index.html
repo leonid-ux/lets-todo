@@ -42,8 +42,6 @@
             <button type="button" role="menuitem" tabindex="-1" data-profile-page="archive"><span data-icon="archive"></span><span>Архив</span></button>
           </div>
         </div>
-      </header>
-      <section id="task-calendar-panel" class="week-calendar task-week-calendar" aria-label="Выбор дня" hidden>
         <div class="task-header-controls">
           <div class="task-date-actions">
             <nav class="task-day-navigation" aria-label="Переключение дней">
@@ -51,9 +49,12 @@
               <button id="task-week-label" type="button" aria-expanded="false" aria-controls="task-calendar-panel"><span id="task-period-label"></span></button>
               <button type="button" data-task-period="1" aria-label="Следующий день" title="Следующий день"><span data-icon="chevron-right"></span></button>
             </nav>
-            <button id="task-go-today" type="button" title="Вернуться к сегодняшнему дню" hidden>Сегодня</button>
+            <button id="task-go-today" type="button" title="Вернуться к сегодняшнему дню">Сегодня</button>
           </div>
+          <button id="task-calendar-close" class="task-calendar-close" type="button" aria-label="Свернуть календарь" title="Свернуть календарь" aria-controls="task-calendar-panel"><span data-icon="chevron-up"></span></button>
         </div>
+      </header>
+      <section id="task-calendar-panel" class="week-calendar task-week-calendar" aria-label="Выбор дня" hidden>
         <div id="task-calendar-body" class="task-calendar-body">
           <div id="task-calendar-weekdays" class="calendar-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
           <div id="task-week-days" class="week-days"></div>
@@ -215,7 +216,7 @@
         <section class="settings-section">
           <h2>Оформление</h2>
           <div class="ui-setting-row settings-choice-row">
-            <span id="app-theme-label">Тема</span>
+            <span class="settings-row-copy"><strong id="app-theme-label">Тема</strong><small>Выбери светлую, тёмную или системную тему.</small></span>
             <div id="app-theme" class="task-view-switcher settings-segment" role="radiogroup" aria-labelledby="app-theme-label">
               <label><input type="radio" name="app-theme" value="system"><span>Системная</span></label>
               <label><input type="radio" name="app-theme" value="dark" checked><span>Тёмная</span></label>
@@ -223,7 +224,7 @@
             </div>
           </div>
           <div class="ui-setting-row settings-choice-row">
-            <span id="app-language-label">Язык</span>
+            <span class="settings-row-copy"><strong id="app-language-label">Язык</strong><small>Язык меню и подписей в приложении.</small></span>
             <div id="app-language" class="task-view-switcher settings-segment" role="radiogroup" aria-labelledby="app-language-label">
               <label><input type="radio" name="app-language" value="ru" checked><span lang="ru">Русский</span></label>
               <label><input type="radio" name="app-language" value="en"><span lang="en">English</span></label>
@@ -232,35 +233,38 @@
         </section>
         <section class="settings-section app-behavior-settings">
           <h2>Уведомления</h2>
-          <label class="ui-setting-row settings-toggle-row"><span><strong>Оповещения</strong><small>Системные уведомления о задачах</small></span><input id="notifications-setting" type="checkbox" role="switch"><i></i></label>
-          <label class="ui-setting-row settings-toggle-row"><span><strong>Изменения задач на других устройствах</strong><small>Добавление, редактирование, выполнение и удаление</small></span><input id="sync-notifications-setting" type="checkbox" role="switch" checked><i></i></label>
+          <label class="ui-setting-row settings-toggle-row"><span class="settings-row-copy"><strong>Оповещения</strong><small>Системные уведомления о задачах</small></span><input id="notifications-setting" type="checkbox" role="switch"><i></i></label>
+          <label class="ui-setting-row settings-toggle-row"><span class="settings-row-copy"><strong>Изменения задач на других устройствах</strong><small>Добавление, редактирование, выполнение и удаление</small></span><input id="sync-notifications-setting" type="checkbox" role="switch" checked><i></i></label>
           <div id="android-device-settings" hidden>
-            <label class="ui-setting-row settings-toggle-row"><span><strong>Просроченные задачи</strong><small>Закреплять сводку в шторке уведомлений</small></span><input id="overdue-summary-setting" type="checkbox" role="switch"><i></i></label>
-            <label class="ui-setting-row settings-toggle-row"><span><strong>Задача в работе</strong><small>Показывать текущую задачу с кнопкой выполнения</small></span><input id="in-progress-setting" type="checkbox" role="switch"><i></i></label>
-            <label class="ui-setting-row settings-toggle-row"><span><strong>Звук напоминаний</strong><small>Уведомления синхронизации и сводки приходят тихо</small></span><input id="reminder-sound-setting" type="checkbox" role="switch"><i></i></label>
-            <label class="ui-setting-row settings-toggle-row"><span><strong>Итог дня</strong><small>Сколько задач выполнено и сколько осталось</small></span><input id="daily-digest-setting" type="checkbox" role="switch"><i></i></label>
-            <label class="ui-setting-row settings-time-row" id="daily-digest-time-row"><span>Время итога дня</span><input id="daily-digest-time" class="ui-input" type="time" value="21:00"></label>
-            <div class="settings-actions"><button id="android-test-notification" class="ui-button ui-button--secondary" type="button">Проверить уведомления</button><button id="android-exact-alarms" class="ui-button ui-button--secondary" type="button">Точные напоминания</button></div>
+            <label class="ui-setting-row settings-toggle-row"><span class="settings-row-copy"><strong>Просроченные задачи</strong><small>Закреплять сводку в шторке уведомлений</small></span><input id="overdue-summary-setting" type="checkbox" role="switch"><i></i></label>
+            <label class="ui-setting-row settings-toggle-row"><span class="settings-row-copy"><strong>Задача в работе</strong><small>Показывать текущую задачу с кнопкой выполнения</small></span><input id="in-progress-setting" type="checkbox" role="switch"><i></i></label>
+            <label class="ui-setting-row settings-toggle-row"><span class="settings-row-copy"><strong>Звук напоминаний</strong><small>Уведомления синхронизации и сводки приходят тихо</small></span><input id="reminder-sound-setting" type="checkbox" role="switch"><i></i></label>
+            <label class="ui-setting-row settings-toggle-row"><span class="settings-row-copy"><strong>Итог дня</strong><small>Сколько задач выполнено и сколько осталось</small></span><input id="daily-digest-setting" type="checkbox" role="switch"><i></i></label>
+            <label class="ui-setting-row settings-time-row" id="daily-digest-time-row"><span class="settings-row-copy"><strong>Время итога дня</strong><small>Когда показывать ежедневную сводку.</small></span><input id="daily-digest-time" class="ui-input" type="time" value="21:00"></label>
+            <div class="ui-setting-row settings-action-row"><span class="settings-row-copy"><strong>Проверить уведомления</strong><small>Показать пробное уведомление.</small></span><button id="android-test-notification" class="ui-button ui-button--secondary" type="button">Проверить уведомления</button></div>
+          <div class="ui-setting-row settings-action-row"><span class="settings-row-copy"><strong>Точные напоминания</strong><small>Настроить доставку напоминаний в заданное время.</small></span><button id="android-exact-alarms" class="ui-button ui-button--secondary" type="button">Точные напоминания</button></div>
             <p id="android-notification-status" class="update-status" aria-live="polite"></p>
           </div>
         </section>
         <section id="desktop-window-settings" class="settings-section">
           <h2>Окно приложения</h2>
-          <label class="ui-setting-row settings-toggle-row"><span><strong>Сворачивать в трей</strong><small>Скрывать окно при нажатии на крестик</small></span><input id="tray-setting" type="checkbox" role="switch"><i></i></label>
-          <label id="windows-startup-row" class="ui-setting-row settings-toggle-row" hidden><span><strong>Автозапуск</strong><small>Запускать Lets Todo при входе в Windows</small></span><input id="windows-startup-setting" type="checkbox" role="switch"><i></i></label>
+          <label class="ui-setting-row settings-toggle-row"><span class="settings-row-copy"><strong>Сворачивать в трей</strong><small>Скрывать окно при нажатии на крестик</small></span><input id="tray-setting" type="checkbox" role="switch"><i></i></label>
+          <label id="windows-startup-row" class="ui-setting-row settings-toggle-row" hidden><span class="settings-row-copy"><strong>Автозапуск</strong><small>Запускать Lets Todo при входе в Windows</small></span><input id="windows-startup-setting" type="checkbox" role="switch"><i></i></label>
         </section>
         <section id="android-widget-settings" class="settings-section" hidden>
           <h2>Виджеты</h2>
-          <div class="settings-actions"><button id="android-add-widget" class="ui-button ui-button--secondary" type="button">Виджет задач</button><button id="android-add-habit-widget" class="ui-button ui-button--secondary" type="button">Виджет привычек</button></div>
+          <div class="ui-setting-row settings-action-row"><span class="settings-row-copy"><strong>Виджет задач</strong><small>Добавить список задач на главный экран Android.</small></span><button id="android-add-widget" class="ui-button ui-button--secondary" type="button">Виджет задач</button></div>
+          <div class="ui-setting-row settings-action-row"><span class="settings-row-copy"><strong>Виджет привычек</strong><small>Добавить привычки на главный экран Android.</small></span><button id="android-add-habit-widget" class="ui-button ui-button--secondary" type="button">Виджет привычек</button></div>
           <p id="android-widget-status" class="update-status" aria-live="polite"></p>
         </section>
         <section id="android-haptics-settings" class="settings-section" hidden>
           <h2>Взаимодействие</h2>
-          <label class="ui-setting-row settings-toggle-row"><span><strong>Виброотклик</strong><small>Добавление, выполнение, удаление и навигация</small></span><input id="haptics-setting" type="checkbox" role="switch"><i></i></label>
-          <div class="settings-actions"><button id="haptics-test" class="ui-button ui-button--secondary" data-haptic="success" type="button">Проверить виброотклик</button></div>
+          <label class="ui-setting-row settings-toggle-row"><span class="settings-row-copy"><strong>Виброотклик</strong><small>Добавление, выполнение, удаление и навигация</small></span><input id="haptics-setting" type="checkbox" role="switch"><i></i></label>
+          <div class="ui-setting-row settings-action-row"><span class="settings-row-copy"><strong>Проверить виброотклик</strong><small>Проверить, как ощущается вибрация.</small></span><button id="haptics-test" class="ui-button ui-button--secondary" data-haptic="success" type="button">Проверить виброотклик</button></div>
         </section>
         <section class="settings-section app-update-section">
-          <header><div><h2>Версия приложения</h2><p id="update-current-version">Текущая версия: —</p></div><button id="check-for-update" class="ui-button ui-button--secondary" type="button">Проверить обновления</button></header>
+          <h2>Версия приложения</h2>
+          <div class="ui-setting-row settings-action-row"><span class="settings-row-copy"><strong>Обновления</strong><small id="update-current-version">Текущая версия: —</small></span><button id="check-for-update" class="ui-button ui-button--secondary" type="button">Проверить обновления</button></div>
           <div id="update-status" class="update-status" aria-live="polite"></div>
         </section>
       </div>
@@ -349,12 +353,33 @@
       <header class="page-header page-header--back">
         <div>
           <h1 id="statistics-heading">Статистика</h1>
-          <nav class="period-switcher settings-tabs" aria-label="Период"><button type="button" data-period="week">Неделя</button><button type="button" class="active" data-period="month">Месяц</button><button type="button" data-period="all">Всё время</button></nav>
         </div>
       </header>
-      <section class="stat-section"><h2>Задачи</h2><div class="stat-total"><strong id="stats-tasks-total">0</strong><span>завершено за период</span></div></section>
-      <section class="stat-section"><h2>Привычки</h2><div class="stat-total"><strong id="stats-habit-goals">0</strong><span>дневных целей достигнуто</span></div><div class="regularity-row"><span>Регулярность</span><strong id="stats-regularity">—</strong></div><div class="progress-track"><span id="stats-regularity-progress"></span></div><div id="stats-habit-list" class="habit-stat-list"></div></section>
-      <section class="stat-section"><h2>События</h2><div class="stat-total"><strong id="stats-events-total">0</strong><span>зафиксировано за период</span></div></section>
+      <section id="stats-activity" class="habit-activity stats-activity" aria-label="Календарь выполнений">
+        <header class="habit-activity-header"><strong id="stats-activity-period"></strong>
+          <div class="habit-activity-year" id="stats-activity-navigation" role="group" aria-label="Переключение месяцев" hidden>
+            <button type="button" data-stats-month="-1" aria-label="Предыдущий месяц"><span data-icon="chevron-left"></span></button>
+            <button type="button" data-stats-month="1" aria-label="Следующий месяц"><span data-icon="chevron-right"></span></button>
+          </div>
+        </header>
+        <div class="habit-activity-scroll"><div id="stats-activity-grid" class="habit-activity-calendar habit-activity-calendar--months"></div></div>
+        <div id="stats-activity-legend" class="habit-activity-legend" role="img"></div>
+      </section>
+      <section class="stats-overview">
+        <dl class="habit-statistics-metrics">
+          <div><dt>Общее время</dt><dd id="stats-timer-duration"></dd></div>
+          <div><dt>Дней с активностью</dt><dd id="stats-active-days"></dd></div>
+          <div><dt>Сессий</dt><dd id="stats-session-count"></dd></div>
+          <div><dt>Закрытые задачи</dt><dd id="stats-tasks-total"></dd></div>
+          <div><dt>Дневные цели</dt><dd id="stats-habit-goals"></dd></div>
+          <div><dt>События</dt><dd id="stats-events-total"></dd></div>
+          <div><dt>Регулярность</dt><dd id="stats-regularity"></dd></div>
+        </dl>
+      </section>
+      <section class="timer-session-section stats-day-schedule" aria-labelledby="stats-day-heading">
+        <header class="habit-activity-header"><h2 id="stats-day-heading">Расписание</h2><p id="stats-activity-day" class="muted" aria-live="polite"></p></header>
+        <div id="stats-activity-records"></div>
+      </section>
     </section>
   </dialog>
   <section id="habit-editor-modal" class="quick-add-modal habit-editor-modal record-screen" aria-hidden="true"><div id="habit-editor-content"></div></section>

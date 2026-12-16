@@ -2,6 +2,67 @@
   const t = window.letsTodoUi.t;
   const $ = id => document.getElementById(id);
   const icon = window.letsTodoIcons.render;
+  const workspaceScroller = $("workspace-dialog");
+  if (workspaceScroller && typeof ResizeObserver === "function" && !document.documentElement.classList.contains("platform-android")) {
+    const track = document.createElement("div");
+    const thumb = document.createElement("span");
+    track.className = "workspace-overlay-scrollbar";
+    thumb.className = "workspace-overlay-thumb";
+    track.hidden = true;
+    track.tabIndex = 0;
+    track.setAttribute("role", "scrollbar");
+    track.setAttribute("aria-controls", workspaceScroller.id);
+    track.setAttribute("aria-label", window.letsTodoUi.locale?.startsWith("ru") ? "\u041f\u0440\u043e\u043a\u0440\u0443\u0442\u043a\u0430" : "Scroll");
+    track.setAttribute("aria-orientation", "vertical");
+    track.setAttribute("aria-valuemin", "0");
+    track.setAttribute("aria-valuemax", "100");
+    track.setAttribute("aria-valuenow", "0");
+    track.append(thumb);
+    workspaceScroller.append(track);
+    workspaceScroller.classList.add("has-overlay-scrollbar");
+    let max = 0, travel = 0, size = 0, drag = null, frame = 0;
+    const update = () => {
+      frame = 0;
+      max = Math.max(0, workspaceScroller.scrollHeight - workspaceScroller.clientHeight);
+      track.hidden = !workspaceScroller.open || max <= 1;
+      if (track.hidden || !track.clientHeight) return;
+      const length = track.clientHeight;
+      size = Math.min(length, Math.max(24, length * workspaceScroller.clientHeight / workspaceScroller.scrollHeight));
+      travel = length - size;
+      const ratio = Math.min(1, Math.max(0, workspaceScroller.scrollTop / max));
+      thumb.style.height = size + "px";
+      thumb.style.transform = "translateY(" + ratio * travel + "px)";
+      track.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
+    };
+    const queue = () => { if (!frame) frame = requestAnimationFrame(update); };
+    const move = event => {
+      if (drag === null || !travel) return;
+      workspaceScroller.scrollTop = Math.min(1, Math.max(0, (event.clientY - track.getBoundingClientRect().top - drag) / travel)) * max;
+    };
+    track.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || !travel) return;
+      drag = event.target === thumb ? event.clientY - thumb.getBoundingClientRect().top : size / 2;
+      track.focus({ preventScroll: true });
+      track.setPointerCapture(event.pointerId);
+      move(event);
+    });
+    track.addEventListener("pointermove", move);
+    track.addEventListener("lostpointercapture", () => { drag = null; });
+    track.addEventListener("keydown", event => {
+      const y = workspaceScroller.scrollTop, page = workspaceScroller.clientHeight;
+      const next = { ArrowUp: y - 40, ArrowDown: y + 40, PageUp: y - page, PageDown: y + page, Home: 0, End: max }[event.key];
+      if (typeof next !== "number") return;
+      event.preventDefault();
+      event.stopPropagation();
+      workspaceScroller.scrollTop = next;
+    });
+    const observer = new ResizeObserver(queue);
+    observer.observe(workspaceScroller);
+    workspaceScroller.querySelectorAll(".app-page").forEach(page => observer.observe(page));
+    workspaceScroller.addEventListener("scroll", queue, { passive: true });
+    workspaceScroller.addEventListener("close", queue);
+    window.addEventListener("lets-todo:page-shown", queue);
+  }
   const api = window.letsTodo?.sync;
   const isClient = Boolean(api?.isClient);
   let state = { available: false, devices: [], pending: [] };

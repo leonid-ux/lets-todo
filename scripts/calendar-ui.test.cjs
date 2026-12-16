@@ -82,7 +82,7 @@ app.whenReady().then(async () => {
       calendarAssert(background('#task-filter-button') !== 'rgba(0, 0, 0, 0)', 'Filter has its own filled surface');
       previous.click();
       calendarAssert(selectedDate() === '2026-12-15', 'Hidden calendar goes back one day');
-      calendarAssert(todayButton.hidden && document.getElementById('current-date-heading').textContent === 'Вторник', 'Today hides and the heading shows the selected weekday');
+      calendarAssert(!todayButton.hidden && document.getElementById('current-date-heading').textContent === 'Вторник', 'Today remains available and the heading shows the selected weekday');
       const filterButton = document.getElementById('task-filter-button');
       const priorityFilter = document.querySelector('[data-filter-priority="not-urgent"]');
       const firstSection = document.querySelector('.today-habits');

@@ -2,6 +2,15 @@
 
 The complete release history of Lets Todo, kept independently of installers and build folders.
 
+## 0.4.6
+
+- Moved day and period navigation into the task header. Collapse the calendar with a separate button; Today remains available on the current date.
+- Improved task title readability and task and habit checkmarks on the main screen. Mark subtasks complete in the list; edit or delete them inside the task details.
+- Unified the Windows title bar and spacing across internal screens. The scrollbar no longer shifts tabs, and long settings tab labels use an ellipsis.
+- Standardized app settings rows: name and description on the left, control on the right.
+- Redesigned Statistics with a shared activity calendar, month navigation, all-time totals, and records for the selected day. Statistics and habits reuse calendar components.
+- Improved touch targets and button alignment for habits on Android.
+
 ## 0.4.5
 
 - Expand a task draft to full screen and return without losing its title, link, description, tags, or manually selected properties.

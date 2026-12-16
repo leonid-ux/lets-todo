@@ -182,7 +182,7 @@
         <input class="subtask-check" type="checkbox" ${subtask.completed ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="Выполнить подзадачу: ${title}">
         <span class="subtask-text" ${readOnly || inline ? '' : `data-subtask-edit tabindex="0" aria-label="Редактировать подзадачу: ${title}"`}>${window.letsTodoRenderLinks?.(subtask.title) ?? title}</span>
       </div>
-      ${readOnly ? '' : t.html`<button class="subtask-delete" type="button" data-subtask-action="delete" aria-label="Удалить подзадачу: ${title}" title="Удалить подзадачу">${icon('x')}</button>`}
+      ${readOnly || inline ? '' : t.html`<button class="subtask-delete" type="button" data-subtask-action="delete" aria-label="Удалить подзадачу: ${title}" title="Удалить подзадачу">${icon('x')}</button>`}
     </div>`;
   }
 

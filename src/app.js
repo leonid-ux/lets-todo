@@ -15,7 +15,6 @@
   let openCreatedTask = false;
   let detailTaskId = null;
   let currentPage = 'tasks';
-  let statsPeriod = 'month';
   const selectedTaskTags = new Set();
   let managedTagFilter = null;
   let selectedTaskPriority = null;
@@ -69,15 +68,29 @@
   setInterval(renderHomeAtmosphere, 60_000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) renderHomeAtmosphere(); });
   const chromeScrollers = [$('habit-editor-modal'), $('task-detail-modal'), $('quick-add-modal'), $('workspace-dialog'), $('habit-detail-page'), document.querySelector('.app-shell')];
+  const desktopTitlebar = document.querySelector('.window-titlebar');
+  const desktopTitlebarAnchor = desktopTitlebar?.nextElementSibling;
+  const tagManagerWindow = $('task-tag-manager');
+  const hasDesktopTitlebar = () => Boolean(desktopTitlebar && !document.documentElement.classList.contains('platform-android') && !document.body.classList.contains('quick-window'));
+  function syncDesktopTitlebar(surface) {
+    if (!hasDesktopTitlebar()) return;
+    const target = surface?.open ? surface : null;
+    for (const dialog of [chromeScrollers[3], tagManagerWindow]) dialog.classList.toggle('has-window-titlebar', dialog === target);
+    if (target && desktopTitlebar.parentElement !== target) target.prepend(desktopTitlebar);
+    else if (!target && desktopTitlebar.parentElement !== document.body) desktopTitlebarAnchor.before(desktopTitlebar);
+  }
   function updateChromeScroll() {
     const [editor, task, quickAdd, workspace, habit, home] = chromeScrollers;
-    const active = [editor, task, quickAdd].find(screen => screen.classList.contains('is-open')) || (workspace.open ? workspace : habit.hidden ? home : habit);
+    const modal = tagManagerWindow.open ? tagManagerWindow : workspace.open ? workspace : null;
+    syncDesktopTitlebar(modal);
+    const active = modal || [editor, task, quickAdd].find(screen => screen.classList.contains('is-open')) || (habit.hidden ? home : habit);
     home.inert = [editor, task, quickAdd].some(screen => screen.classList.contains('is-open'));
     document.body.classList.toggle('has-chrome-scroll', active.scrollTop > 0);
   }
   window.addEventListener('lets-todo:page-shown', updateChromeScroll);
   window.addEventListener('lets-todo:chrome-changed', updateChromeScroll);
-  for (const id of ['habit-editor-modal', 'quick-add-modal', 'workspace-dialog']) $(id).addEventListener('scroll', updateChromeScroll, { passive: true });
+  for (const id of ['habit-editor-modal', 'quick-add-modal', 'workspace-dialog', 'task-tag-manager']) $(id).addEventListener('scroll', updateChromeScroll, { passive: true });
+  for (const dialog of [chromeScrollers[3], tagManagerWindow]) dialog.addEventListener('close', updateChromeScroll);
   for (const [scroller, layer] of [
     [document.querySelector('.app-shell'), $('home-light')],
     [$('habit-detail-page'), $('habit-detail-light')],
@@ -322,20 +335,150 @@
     event.preventDefault();
     document.execCommand('insertText', false, text);
   });
-  const { periodBounds, habitStatistics, eventCount, completedTaskCount } = window.letsTodoStatistics.create({
+  const { periodBounds, habitStatistics, eventCount, completedTaskCount, taskCompletions, eventActivity } = window.letsTodoStatistics.create({
     storage: localStorage,
     schedule: window.letsTodoHabitSchedule,
     toIsoDate,
   });
+  let statsActivityMonth = null;
+  let statsActivityDay = null;
+  let statsActivityData = new Map();
+  const statsMonthFormat = window.letsTodoUi.calendarFormat({ month: 'long', year: 'numeric' });
+  const statsWeekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(day => t(day));
+  const statsShiftDay = (date, offset) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset, 12);
+  const statsDate = key => new Date(key + 'T12:00:00');
+  const statsDuration = value => {
+    const seconds = Math.floor(value / 1000);
+    return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(pad).join(':');
+  };
+  const statsNumber = new Intl.NumberFormat(window.letsTodoUi.locale);
+  const statsLabels = { tasks: t('Задачи'), habits: t('Привычки'), events: t('События'), timers: t('Таймеры') };
+  function selectStatsActivityDay(key) {
+    statsActivityDay = key;
+    $('stats-activity-grid').querySelectorAll('[data-stats-day]').forEach(button => {
+      const active = button.dataset.statsDay === key;
+      button.tabIndex = active ? 0 : -1;
+      button.setAttribute('aria-pressed', String(active));
+    });
+    $('stats-activity-day').textContent = key ? fullDateFormat.format(statsDate(key)) : '';
+    const data = statsActivityData.get(key);
+    $('stats-activity-records').innerHTML = data?.items.size ? '<table aria-labelledby="stats-day-heading"><thead><tr><th scope="col">' + escape(t('Запись')) + '</th><th scope="col">' + escape(t('Тип')) + '</th><th scope="col">' + escape(t('Итог')) + '</th></tr></thead><tbody>' +
+      Array.from(data.items.values(), ({ type, name, value }) =>
+        '<tr><td>' + escape(name) + '</td><td>' + escape(statsLabels[type]) + '</td><td>' +
+        (type === 'timers' ? statsDuration(value) : statsNumber.format(value)) + '</td></tr>').join('') + '</tbody></table>' :
+      '<p class="muted">' + escape(t('Нет отметок')) + '</p>';
+  }
+  function renderStatsActivity(bounds, habits) {
+    const today = toIsoDate(new Date());
+    const liveMonth = today.slice(0, 7);
+    statsActivityData = new Map();
+    const dayData = day => {
+      if (!statsActivityData.has(day)) statsActivityData.set(day, { total: 0, items: new Map() });
+      return statsActivityData.get(day);
+    };
+    const add = (day, type, name, value) => {
+      if (!Number.isFinite(value) || value <= 0) return;
+      const data = dayData(day);
+      if (type !== 'timers') data.total += value;
+      const key = type + ':' + name;
+      const row = data.items.get(key) || { type, name, value: 0 };
+      row.value += value;
+      data.items.set(key, row);
+    };
+    const unnamed = t('Без названия');
+    for (const [day, title] of taskCompletions(tasks, bounds)) add(day, 'tasks', title || unnamed, 1);
+    for (const row of habits.rows) for (const day of row.reachedDates) add(day, 'habits', row.name, 1);
+    for (const [day, title, count] of eventActivity(bounds)) add(day, 'events', title || unnamed, count);
+    const from = toIsoDate(bounds.start), to = toIsoDate(bounds.end);
+    let timerDuration = 0, sessionCount = 0;
+    for (const timer of (window.letsTodoTimerActivity?.() || [])) {
+      for (const [day, duration] of timer.records) {
+        if (day < from || day >= to) continue;
+        add(day, 'timers', timer.name, duration);
+        timerDuration += duration;
+      }
+      for (const [first, last] of timer.sessionRanges) {
+        if (last < from || first >= to) continue;
+        sessionCount++;
+        for (let cursor = statsDate(first < from ? from : first), day = toIsoDate(cursor);
+          day <= last && day < to; cursor = statsShiftDay(cursor, 1), day = toIsoDate(cursor)) {
+          dayData(day).total++;
+        }
+      }
+    }
+    $('stats-timer-duration').textContent = statsDuration(timerDuration);
+    $('stats-active-days').textContent = statsNumber.format(statsActivityData.size);
+    $('stats-session-count').textContent = statsNumber.format(sessionCount);
+    const earliestMonth = [...statsActivityData.keys()].sort()[0]?.slice(0, 7) || liveMonth;
+    if (!statsActivityMonth || statsActivityMonth > liveMonth) statsActivityMonth = liveMonth;
+    if (statsActivityMonth < earliestMonth) statsActivityMonth = earliestMonth;
+    $('stats-activity-navigation').hidden = false;
+    $('stats-activity-navigation').querySelector('[data-stats-month="-1"]').disabled = statsActivityMonth <= earliestMonth;
+    $('stats-activity-navigation').querySelector('[data-stats-month="1"]').disabled = statsActivityMonth >= liveMonth;
+    const monthStart = statsDate(statsActivityMonth + '-01');
+    const start = monthStart;
+    const offset = (start.getDay() + 6) % 7;
+    const title = statsMonthFormat.format(monthStart);
+    $('stats-activity-period').textContent = title;
+    const length = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0).getDate();
+    const keys = Array.from({ length }, (_, index) => toIsoDate(statsShiftDay(start, index)));
+    const maximum = Math.max(0, ...keys.map(key => statsActivityData.get(key)?.total || 0));
+    const weekdays = statsWeekdays;
+    const focused = document.activeElement?.dataset.statsDay;
+    $('stats-activity-grid').innerHTML = window.letsTodoStatistics.activityMonthGrid({
+      weekday: weekdays, first: -offset, length: length + offset, label: escape(title),
+      cell: index => {
+        if (index < 0) return '<span class="habit-activity-padding" aria-hidden="true"></span>';
+        const key = keys[index];
+        const value = statsActivityData.get(key)?.total || 0;
+        const level = maximum ? Math.ceil(value / maximum * 4) : 0;
+        const future = key > today;
+        const label = fullDateFormat.format(statsDate(key)) + (future ? '' : ' · ' + statsNumber.format(value));
+        return window.letsTodoStatistics.activityCell({
+          date: key, label, level, future, today: key === today, surface: 'statistics', text: Number(key.slice(8)),
+        });
+      },
+    });
+    const legend = $('stats-activity-legend');
+    legend.hidden = !maximum;
+    legend.setAttribute('aria-label', t('Яркость клетки отражает число записей за день'));
+    legend.innerHTML = maximum ? '<span>0</span>' +
+      [0, 1, 2, 3, 4].map(level => '<span class="habit-activity-cell" data-level="' + level + '" aria-hidden="true"></span>').join('') +
+      '<span>' + statsNumber.format(maximum) + '</span>' : '';
+    const selected = keys.includes(statsActivityDay) && statsActivityDay <= today ? statsActivityDay :
+      keys.includes(today) ? today : keys.find(key => statsActivityData.has(key)) || keys[0];
+    selectStatsActivityDay(selected);
+    if (focused && keys.includes(focused)) $('stats-activity-grid').querySelector('[data-stats-day="' + focused + '"]')?.focus({ preventScroll: true });
+  }
+  $('stats-activity').addEventListener('click', event => {
+    const day = event.target.closest('[data-stats-day]');
+    if (day) return selectStatsActivityDay(day.dataset.statsDay);
+    const navigation = event.target.closest('[data-stats-month]');
+    if (!navigation || !statsActivityMonth) return;
+    const current = statsDate(statsActivityMonth + '-01');
+    current.setMonth(current.getMonth() + Number(navigation.dataset.statsMonth));
+    statsActivityMonth = toIsoDate(current).slice(0, 7);
+    renderStatistics();
+    if (navigation?.disabled) $('stats-activity-grid').querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+  });
+  $('stats-activity-grid').addEventListener('keydown', event => {
+    const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+    if (!delta || !event.target.matches('[data-stats-day]')) return;
+    event.preventDefault();
+    const key = toIsoDate(statsShiftDay(statsDate(event.target.dataset.statsDay), delta));
+    const button = $('stats-activity-grid').querySelector('[data-stats-day="' + key + '"]:not(:disabled)');
+    if (!button) return;
+    selectStatsActivityDay(key);
+    button.focus({ preventScroll: true });
+  });
   function renderStatistics() {
-    const bounds = periodBounds(statsPeriod);
+    const bounds = periodBounds('all');
     const habits = habitStatistics(bounds);
     $('stats-tasks-total').textContent = completedTaskCount(tasks, bounds);
     $('stats-habit-goals').textContent = habits.reached;
     $('stats-regularity').textContent = habits.percent === null ? '—' : `${habits.percent}%`;
-    $('stats-regularity-progress').style.width = `${habits.percent || 0}%`;
     $('stats-events-total').textContent = eventCount(bounds);
-    $('stats-habit-list').innerHTML = habits.rows.length ? habits.rows.map(row => `<div class="habit-stat-row"><div class="habit-stat-heading"><span class="habit-dot" style="--habit-color:${escape(row.color)}"></span><span>${escape(row.name)}</span><strong>${row.percent}%</strong></div><div class="habit-progress"><span style="width:${row.percent}%;--habit-color:${escape(row.color)}"></span></div></div>`).join('') : t.markup('<div class="stats-empty">Нет данных о привычках за выбранный период</div>');
+    renderStatsActivity(bounds, habits);
   }
   function renderProfileBadge() {
     const name = typeof profile.name === 'string' ? profile.name.trim() : '';
@@ -442,7 +585,7 @@
       if (previousPage === $('tasks-page')) homeScrollTop = shell.scrollTop;
       document.querySelector('.screen-entering')?.classList.remove('screen-entering');
       // Preserve the home's layout before any scroll reads can force a repaint.
-      revealScreen(isModal && !workspaceWasOpen ? workspaceDialog : nextPage);
+      revealScreen(isModal && !workspaceWasOpen && !hasDesktopTitlebar() ? workspaceDialog : nextPage);
     }
     if (isModal) window.dispatchEvent(new CustomEvent('lets-todo:privacy-lock'));
     if (isModal) {
@@ -515,6 +658,7 @@
     $('task-tag-manager-status').textContent = '';
     renderTagManager();
     dialog.showModal();
+    updateChromeScroll();
     $('task-tag-manager-back').focus({ preventScroll: true });
   }
   function renderTaskFilters(sourceTasks, visibleCount) {
@@ -623,7 +767,6 @@
     });
     $('task-week-days').closest('.task-week-calendar').classList.toggle('task-calendar-month', taskCalendarMonth);
     const todayKey = today();
-    $('task-go-today').hidden = selectedTaskDate === todayKey;
     fitTaskPeriodLabel();
     const countsByDate = new Map();
     for (const task of availableTasks) {
@@ -1041,6 +1184,10 @@
   new ResizeObserver(fitTaskPeriodLabel).observe($('task-week-label'));
   $('task-week-label').addEventListener('click', () => setTaskCalendarVisible(!taskCalendarVisible));
   $('task-date-toggle').addEventListener('click', () => setTaskCalendarVisible(!taskCalendarVisible));
+  $('task-calendar-close').addEventListener('click', () => {
+    setTaskCalendarVisible(false);
+    $('task-date-toggle').focus({ preventScroll: true });
+  });
   let runningEditorWidth = 0;
   new ResizeObserver(([entry]) => {
     if (Math.abs(entry.contentRect.width - runningEditorWidth) < .5) return;
@@ -1434,7 +1581,6 @@
     else showPage(button.dataset.page);
   }));
   window.addEventListener('lets-todo:navigate', event => showPage(event.detail));
-  document.querySelectorAll('[data-period]').forEach(button => button.addEventListener('click', () => { statsPeriod = button.dataset.period; document.querySelectorAll('[data-period]').forEach(item => item.classList.toggle('active', item === button)); renderStatistics(); }));
   function openSettings(section, returnPage) {
     showPage('settings', returnPage);
     window.dispatchEvent(new CustomEvent('lets-todo:settings-section', { detail: section }));

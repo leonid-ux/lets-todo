@@ -722,6 +722,18 @@
     });
     return { records: [...daily.values()].sort((a, b) => a.day - b.day), sessionRanges };
   }
+  window.letsTodoTimerActivity = () => {
+    const now = Date.now();
+    return timers.filter(timer => !timer.private).map(timer => {
+      const { records, sessionRanges } = timerStatistics(timer.id, now);
+      return {
+        name: timer.name || t('Таймер'),
+        records: records.map(record => [statisticsDate(record.day), record.count]),
+        sessionRanges: sessionRanges.filter(([from, to]) => from !== null && to !== null)
+          .map(([from, to]) => [statisticsDate(from), statisticsDate(to)]),
+      };
+    });
+  };
   const countTimerSessions = (timer, start, end) => timer.sessionRanges.filter(([from, to]) => from <= end && to >= start).length;
   const timerActivityDescription = (day, count) => `${formatDate(day)}: ${formatClock(count)} · ${count ? t('Время за день') : t('Нет сессий')}`;
   const activityMonthsPerPage = entry => entry.type !== 'timer' && activityNarrowLayout.matches ? 2 : 3;
@@ -770,14 +782,22 @@
       const level = future ? 0 : Math.ceil(Math.min(1, count / scale) * 4);
       const state = !future && states.get(day);
       const onBreak = entry.type === 'habit' && !future && !count && habitSchedule.breakOn(entry, date);
-      return `<button type="button" class="habit-activity-cell ${future ? 'is-future' : ''} ${day === today ? 'is-today' : ''} ${onBreak ? 'is-break' : ''}" data-activity-date="${date}" data-level="${level}" ${isState && state ? `data-state-color="${escape(state.color)}" style="background:${escape(state.color)}"` : ''} aria-label="${escape(label)}" title="${escape(label)}" aria-pressed="${date === selectedDate}" ${day === today ? 'aria-current="date"' : ''} tabindex="${day === focusDay ? 0 : -1}" ${future ? 'disabled' : ''}></button>`;
+      return window.letsTodoStatistics.activityCell({
+        date, label, level, future, today: day === today, onBreak,
+        picked: date === selectedDate, focusable: day === focusDay, color: isState && state ? state.color : null,
+      });
     };
+    const activityWeekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(day => t(day));
     const calendar = compact ? `<div class="habit-activity-calendar habit-activity-calendar--months" style="--visible-months:${monthsPerPage}">${monthNames.slice(firstMonth, endMonth).map((name, index) => {
       const month = firstMonth + index;
       const start = monthStart(month);
       const end = monthStart(month + 1);
       const padding = (new Date(start * 86400000).getUTCDay() + 6) % 7;
-      return `<section class="habit-activity-month" aria-label="${name} ${activityYear}"><h4>${name}</h4><div class="habit-activity-month-weekdays" aria-hidden="true">${[t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб'), t('Вс')].map(day => `<span>${day}</span>`).join('')}</div><div class="habit-activity-month-days">${Array.from({ length: end - start + padding }, (_, index) => index < padding ? '<span aria-hidden="true"></span>' : cell(start + index - padding)).join('')}</div></section>`;
+      return window.letsTodoStatistics.activityMonthGrid({
+        weekday: activityWeekdays, first: start - padding, length: end - start + padding,
+        title: escape(name), label: escape(name + ' ' + activityYear),
+        cell: day => day < start ? '<span aria-hidden="true"></span>' : cell(day),
+      });
     }).join('')}</div>` : t.html`<div class="habit-activity-calendar"><div class="habit-activity-months" aria-hidden="true">${months}</div><div class="habit-activity-weekdays" aria-hidden="true">${[t('Пн'), '', t('Ср'), '', t('Пт'), '', ''].map(day => `<span>${day}</span>`).join('')}</div><div class="habit-activity-days" role="group" aria-label="Активность по дням за ${activityYear} год">${Array.from({ length: weeks * 7 }, (_, index) => cell(first - offset + index)).join('')}</div></div>`;
     const now = new Date();
     const currentPeriod = compact ? activityYear * 12 + firstMonth : activityYear;

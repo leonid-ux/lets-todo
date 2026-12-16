@@ -416,11 +416,17 @@ body:not(.quick-window) #quick-add-modal .quick-task-list { display: none; }
 .habit-current-week { margin: 0 0 var(--space-4); color: var(--color-text); font-size: var(--font-xs); }
 .habit-recent { max-width: 430px; margin-block: var(--space-4) var(--space-6); }
 .habit-recent h3 { margin: 0 0 var(--space-3); font-size: var(--font-md); font-weight: 600; }
-.habit-recent-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); text-align: center; }
-.habit-recent-grid > span { color: var(--color-text-muted); font-size: var(--font-xs); }
+:is(.habit-recent-grid, .stats-activity) {
+  --calendar-date-height: 36px;
+  --calendar-date-radius: var(--radius-md);
+  --calendar-date-gap: var(--space-1);
+  --calendar-date-font-size: var(--font-xs);
+}
+.habit-recent-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--calendar-date-gap); text-align: center; }
+.habit-recent-grid > span { color: var(--color-text-muted); font-size: var(--calendar-date-font-size); }
 .habit-recent-grid button {
-  min-width: 0; min-height: 36px; border: 1px solid transparent; border-radius: var(--radius-md);
-  padding: 0; background: var(--glass-fill); color: var(--color-text-muted); font: inherit; font-size: var(--font-xs); cursor: pointer;
+  min-width: 0; min-height: var(--calendar-date-height); border: 1px solid transparent; border-radius: var(--calendar-date-radius);
+  padding: 0; background: var(--glass-fill); color: var(--color-text-muted); font: inherit; font-size: var(--calendar-date-font-size); cursor: pointer;
 }
 .habit-recent-grid button[data-day-state="reached"] { background: color-mix(in srgb, var(--day-accent, var(--entry-color)) 26%, var(--glass-fill)); color: var(--color-text); }
 .habit-recent-grid button[data-day-state="partial"] { background: color-mix(in srgb, var(--entry-color) 12%, var(--glass-fill)); color: var(--color-text); }
@@ -510,6 +516,34 @@ button.habit-activity-cell:hover:not(:disabled) { outline: 1px solid var(--color
 .habit-activity-month-days, .habit-activity-month-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--activity-gap); width: 100%; max-width: 144px; margin: 0 auto; }
 .habit-activity-month-weekdays { margin-bottom: 5px; color: var(--color-text-muted); font-size: 10px; text-align: center; }
 .habit-activity-month-days .habit-activity-cell { width: 100%; height: auto; aspect-ratio: 1; }
+.stats-activity { --entry-color: var(--color-accent); --activity-gap: var(--calendar-date-gap); margin-block: 0; padding-block-end: var(--space-5); }
+.stats-activity .habit-activity-header { min-height: 28px; }
+.stats-activity #stats-activity-period { font-size: var(--font-md); font-weight: 600; }
+.stats-activity .habit-activity-calendar--months { --visible-months: 1; }
+.stats-activity .habit-activity-month :is(.habit-activity-month-days, .habit-activity-month-weekdays) { max-width: none; }
+.stats-activity .habit-activity-scroll { padding-inline: 0; }
+.stats-activity .habit-activity-month-weekdays { font-size: var(--calendar-date-font-size); }
+.stats-activity .habit-activity-month-days .habit-activity-cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: auto;
+  min-height: var(--calendar-date-height);
+  border-radius: var(--calendar-date-radius);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--calendar-date-font-size);
+  font-variant-numeric: tabular-nums;
+}
+.stats-activity .habit-activity-legend { --activity-cell: 10px; justify-content: flex-end; margin-top: var(--space-3); }
+.stats-overview { --entry-color: var(--color-accent); padding-block: var(--space-5); border-bottom: 1px solid var(--color-border); }
+.stats-overview .habit-statistics-metrics { grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr)); margin: 0; }
+.stats-overview .habit-statistics-metrics dd { color: var(--color-text); }
+.stats-day-schedule { padding-block: var(--space-5); min-width: 0; }
+.stats-day-schedule h2, .stats-day-schedule header p { margin: 0; font-size: var(--font-sm); }
+.stats-day-schedule table { table-layout: fixed; }
+.stats-day-schedule :is(th, td) { overflow-wrap: anywhere; }
+.stats-day-schedule th:first-child { width: 48%; }
+.stats-day-schedule :is(th, td):not(:last-child) { padding-inline-end: var(--space-2); }
 @media (max-width: 480px) { .habit-activity-calendar--months { gap: 18px 14px; } }
 .habit-created-at { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-6) 0 0; font-size: var(--font-xs); }
 @media (max-width: 480px) {
@@ -558,7 +592,7 @@ html, body { --row-control-size: 24px; --row-gap: var(--space-2); --row-hover-ba
 }
 .window-titlebar::before { background: color-mix(in srgb, var(--color-bg) 22%, transparent); }
 body:has(.record-screen.is-open) .app-shell { overflow: hidden; visibility: hidden; }
-body:has(.record-screen.is-open, #habit-detail-page:not([hidden])) :is(.window-titlebar, .android-status-glass)::before { background: transparent; backdrop-filter: none; }
+body:has(.record-screen.is-open, #habit-detail-page:not([hidden])) .android-status-glass::before { background: transparent; backdrop-filter: none; }
 body.has-chrome-scroll :is(.window-titlebar, .android-status-glass)::before { background: color-mix(in srgb, var(--color-bg) 72%, transparent); backdrop-filter: var(--glass-filter); }
 .window-brand { font-size: var(--font-xs); font-weight: 400; }
 .app-shell { --page-top-gap: 28px; --composer-inset: calc(var(--page-gutter) + env(safe-area-inset-bottom)); width: 100%; max-width: none; margin: 0; padding: var(--page-top-gap) 0 var(--composer-inset); overflow-y: auto; scrollbar-gutter: stable both-edges; }
@@ -685,7 +719,7 @@ html:not(.platform-android) .app-shell { height: 100dvh; padding-top: calc(var(-
 .task-status-indicator .icon { width: 16px; height: 16px; }
 .task-private-status { color: var(--color-text-muted); cursor: default; }
 .task-title, .habit-card .habit-name { font-size: var(--font-md); font-weight: 400; line-height: 24px; }
-.task-title { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.task-title { max-width: 100%; overflow-wrap: anywhere; white-space: normal; line-height: 20px; }
 .inline-subtasks { gap: var(--space-1); padding-left: 0; }
 .inline-subtask { display: grid; grid-template-columns: var(--row-control-size) minmax(0, 1fr); align-items: start; gap: var(--row-gap); min-width: 0; line-height: 20px; }
 .inline-subtask input { justify-self: center; margin-top: 2px; }
@@ -1023,16 +1057,19 @@ html:not(.platform-android) .app-shell { height: 100dvh; padding-top: calc(var(-
 #tasks-page .task-date-header { align-items: center; row-gap: var(--space-4); margin-bottom: var(--space-3); }
 #tasks-page .task-date-header .page-header-actions { gap: 6px; }
 .task-header-controls { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.task-date-actions { --date-control-height: 36px; display: flex; flex: 0 1 420px; align-items: center; gap: var(--space-2); width: 100%; min-width: 0; }
+.task-date-actions { --date-control-height: 38px; display: flex; flex: 0 1 420px; align-items: center; gap: var(--space-2); width: 100%; min-width: 0; }
 .task-icon-button { display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: var(--radius-pill); padding: 0; background: var(--button-sheen), var(--button-fill); box-shadow: var(--button-rim), inset 0 0 0 1px var(--button-edge); color: var(--color-text-muted); cursor: pointer; }
 .task-icon-button:hover { background-color: var(--button-fill-hover); color: var(--color-text); }
 .task-icon-button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 #task-list .task, #task-list .today-empty { border-bottom: 0; }
-#task-list .task { padding-inline: var(--space-3); }
+#task-list .task { --task-check-label-gap: var(--space-2); padding-inline: var(--space-3); column-gap: calc(var(--task-check-label-gap) - (var(--row-control-size) - var(--task-check-mark-size)) / 2); }
+#task-list .task-title { position: relative; inset-block-start: -1px; }
+#task-list .inline-subtask { --inline-subtask-check-size: 16px; grid-template-columns: calc((var(--row-control-size) + var(--inline-subtask-check-size)) / 2) minmax(0, 1fr); column-gap: var(--task-check-label-gap); }
+#task-list .inline-subtask .subtask-check { width: var(--inline-subtask-check-size); height: var(--inline-subtask-check-size); justify-self: end; }
 @media (max-width: 680px), (pointer: coarse) {
   #task-list .task {
     grid-template-columns: calc((var(--list-row-min-size) + var(--list-icon-size)) / 2) minmax(0, 1fr);
-    column-gap: var(--list-label-gap);
+    column-gap: var(--task-check-label-gap);
     padding-inline-start: 0;
   }
   #task-list .task > .task-check {
@@ -1050,7 +1087,7 @@ html:not(.platform-android) .app-shell { height: 100dvh; padding-top: calc(var(-
 .task-date-chevron .icon { width: 12px; height: 12px; }
 #task-week-label[aria-expanded="true"] .task-date-chevron { transform: rotate(180deg); }
 .task-day-navigation button, #task-go-today { display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: var(--radius-pill); padding: 0; background: transparent; color: var(--color-text-muted); font: inherit; cursor: pointer; transition: background var(--transition-fast), color var(--transition-fast); }
-#task-go-today { flex: 0 0 auto; width: auto; height: var(--date-control-height); border: 1px solid transparent; padding: 0 16px; background: var(--color-surface-raised); font-size: var(--font-xs); font-weight: 500; }
+#task-go-today { flex: 0 0 auto; width: auto; height: var(--date-control-height); border: 1px solid var(--button-edge); padding: 0 16px; background: var(--button-sheen), var(--button-fill); box-shadow: var(--button-rim); color: var(--color-text); font-size: var(--font-xs); font-weight: 400; }
 .task-day-navigation button:hover:not(:disabled), #task-go-today:hover { background: var(--surface-hover-fill); color: var(--color-text); }
 .task-day-navigation button:disabled { color: var(--color-text-subtle); cursor: default; }
 .task-day-navigation button:focus-visible, #task-go-today:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
@@ -1237,6 +1274,8 @@ input[type="checkbox"] { accent-color: var(--color-checkbox-accent); }
 }
 
 #tasks-page :is(.task-filter-button, .habit-add-button, .habit-card-actions :is(.habit-check, .habit-minus)) {
+  appearance: none;
+  -webkit-appearance: none;
   position: relative;
   display: grid;
   place-items: center;
@@ -1248,6 +1287,7 @@ input[type="checkbox"] { accent-color: var(--color-checkbox-accent); }
   border-radius: var(--radius-pill);
   background: transparent;
   box-shadow: none;
+  overflow: visible;
 }
 #tasks-page :is(.habit-add-button, .habit-card-actions :is(.habit-check, .habit-minus))::before {
   content: '';
@@ -1281,7 +1321,11 @@ input[type="checkbox"] { accent-color: var(--color-checkbox-accent); }
 .habit-card:is(.completed, .marked) .habit-check::before,
 .habit-card .timer-control.is-running::before { background-color: color-mix(in srgb, var(--entry-color) 26%, transparent); }
 .habit-card .habit-card-actions :is(.habit-check, .habit-minus) .icon { width: 16px; height: 16px; }
-.habit-card .habit-minus:disabled { opacity: .45; }
+#tasks-page .task-check::after { mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%206%209%2017l-5-5%22%2F%3E%3C%2Fsvg%3E"); }
+#tasks-page .habit-card .habit-card-actions .habit-check .icon--check { stroke-width: 2.75; }
+.habit-card .habit-minus:disabled { opacity: 1; }
+.habit-card .habit-minus:disabled::before,
+.habit-card .habit-minus:disabled .icon { opacity: .45; }
 .habit-card .habit-check.is-running {
   --timer-ring-offset: calc((100% - var(--task-action-size)) / 2);
   color: var(--entry-color);
@@ -1464,7 +1508,7 @@ body #task-detail-modal.record-screen .task-detail-sheet.record-panel { padding-
 :is(.subtask-add-row:focus-within textarea, .inline-record-editor:focus) { border-bottom-color: var(--subtask-underline-color, var(--color-danger)); outline: none; box-shadow: none; }
 
 /* Shared full-window layout for task and habit screens. */
-body { --record-gutter: var(--page-gutter); --record-width: var(--page-content-width); --record-top: 38px; --record-padding-top: 24px; --record-padding-bottom: 32px; --record-action-height: 38px; --screen-reveal-duration: 120ms; }
+body { --record-gutter: var(--page-gutter); --record-width: var(--page-content-width); --record-top: 38px; --record-padding-top: 24px; --record-content-start: calc(var(--record-top) + var(--record-padding-top)); --record-padding-bottom: 32px; --record-action-height: 38px; --screen-reveal-duration: 120ms; }
 body.quick-window { --record-top: 0px; }
 body:not(.quick-window) :is(.record-screen, .record-page) { scrollbar-gutter: stable both-edges; }
 body :is(#quick-add-modal, #task-detail-modal, #habit-editor-modal).record-screen {
@@ -1647,7 +1691,7 @@ body:not(.quick-window) .record-screen .record-panel { opacity: 1; transition: n
 .platform-android .window-titlebar { display: none !important; }
 body:not(.quick-window) :is(#task-detail-modal.record-screen, #habit-detail-page) { inset-block-start: 0; }
 body:not(.quick-window) #habit-detail-page,
-body:not(.quick-window) #task-detail-modal.record-screen .record-panel { padding-block-start: calc(var(--record-top) + var(--record-padding-top)); }
+body:not(.quick-window) #task-detail-modal.record-screen .record-panel { padding-block-start: var(--record-content-start); }
 body:not(.quick-window) #task-detail-modal.record-screen .record-panel { min-height: 100dvh; }
 .workspace-dialog.record-workspace {
   --workspace-gutter: max(var(--record-gutter), calc((100vw - var(--record-width)) / 2));
@@ -1676,8 +1720,22 @@ body:not(.quick-window) #task-detail-modal.record-screen .record-panel { min-hei
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg);
 }
-.workspace-dialog.record-workspace #statistics-page > .page-header { padding-bottom: 0; }
-#statistics-page .period-switcher { width: 100%; margin-top: var(--space-3); }
+.workspace-dialog.record-workspace #statistics-page > .page-header {
+  position: static;
+  margin-inline: 0;
+  padding-inline: 0;
+  padding-bottom: var(--space-5);
+  border-bottom: 0;
+  background: transparent;
+}
+.workspace-dialog.record-workspace #statistics-heading {
+  margin: 0;
+  font-size: clamp(32px, 4vw, 40px);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -.035em;
+}
+#statistics-heading::after { content: none; }
 .period-switcher { gap: var(--space-1); border-bottom: 0; }
 #statistics-page .page-header > div { flex: 1; min-width: 0; }
 .period-switcher button { min-height: 38px; }
@@ -1690,6 +1748,17 @@ body:not(.quick-window) #task-detail-modal.record-screen .record-panel { min-hei
 .settings-tabs { grid-column: 1 / -1; grid-row: 3; }
 .settings-tabs > button { flex: 1 1 0; min-width: 0; padding: 0 var(--space-1) var(--space-2); font-size: var(--font-sm); overflow-wrap: anywhere; }
 .settings-tabs > button.active::after { bottom: 0; }
+#settings-page .settings-tabs > [role="tab"] { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#settings-panel-app .settings-row-copy { display: grid; position: relative; inset-block-start: -2px; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+#settings-panel-app .settings-row-copy > strong { color: var(--color-text); font-size: var(--font-md); font-weight: 600; line-height: 1.25; }
+:root[data-theme="light"] #settings-panel-app .settings-row-copy > strong { color: #141820; }
+#settings-panel-app .settings-row-copy > small { line-height: 1.35; }
+#settings-panel-app > .settings-section { border-block-start: 0; }
+#settings-panel-app :is(.settings-choice-row, .settings-time-row, .settings-action-row) { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(59%); align-items: center; gap: var(--space-3); }
+#settings-panel-app :is(.settings-segment, .settings-time-row > input, .settings-action-row > button) { justify-self: end; min-width: 0; max-width: 100%; }
+#settings-panel-app .settings-segment { width: max-content; }
+#settings-panel-app :is(.settings-segment label > span, .settings-action-row > button) { white-space: normal; overflow-wrap: anywhere; }
+#settings-panel-app .settings-action-row > button { padding-inline: var(--space-2); }
 .task-date-actions { flex: 1 1 420px; }
 .task-filter-panel .settings-segment { width: 100%; }
 .task-filter-panel .settings-segment button { justify-content: center; min-height: var(--segment-option-height); padding: var(--segment-option-padding); text-align: center; }
@@ -1697,7 +1766,18 @@ body:not(.quick-window) #task-detail-modal.record-screen .record-panel { min-hei
 #task-date-toggle { display: flex; flex-direction: column; align-items: flex-start; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: start; cursor: pointer; }
 .task-date-caption { display: flex; align-items: center; gap: var(--space-2); margin-top: 2px; color: var(--color-text-muted); font-size: var(--font-sm); font-weight: 400; line-height: 1.5; letter-spacing: normal; }
 #task-date-toggle[aria-expanded="true"] .task-date-chevron { transform: rotate(180deg); }
-.task-week-calendar .task-header-controls { margin-bottom: var(--space-3); }
+#tasks-page .task-date-header:has(#task-date-toggle[aria-expanded="true"]) .task-date-caption { display: none; }
+#tasks-page .task-date-header:has(#task-date-toggle[aria-expanded="true"]) .task-header-controls { display: flex; }
+#tasks-page .task-date-header:has(#task-date-toggle[aria-expanded="true"]) .page-header-actions { grid-column: 2; }
+#tasks-page .task-date-header .task-header-controls { display: none; grid-column: 1 / -1; flex-wrap: nowrap; }
+#tasks-page .task-date-header .task-date-actions { flex: 1 1 auto; }
+#tasks-page .task-date-header .task-day-navigation { max-width: none; margin-inline-end: 0; }
+#tasks-page .task-date-header #task-week-label { border: 0; background: transparent; box-shadow: none; color: var(--color-text); }
+#tasks-page .task-date-header .task-day-navigation > [data-task-period] { border: 0; background: transparent; box-shadow: none; }
+#tasks-page .task-date-header .task-day-navigation > [data-task-period]:hover { background: var(--surface-hover-fill); }
+.task-calendar-close { display: grid; flex: 0 0 36px; place-items: center; width: 36px; height: 36px; border: 1px solid var(--button-edge); border-radius: var(--radius-pill); padding: 0; background: var(--button-sheen), var(--button-fill); box-shadow: var(--button-rim); color: var(--color-text-muted); cursor: pointer; }
+.task-calendar-close:hover { background-color: var(--button-fill-hover); color: var(--color-text); }
+.task-calendar-close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .task-started-state { color: var(--color-success); font-size: var(--font-xs); }
 .settings-toggle-row[hidden] { display: none; }
 .settings-time-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--setting-row-min-height); border-bottom: 1px solid var(--setting-row-divider); }
@@ -2130,8 +2210,7 @@ body #habit-editor-modal.record-screen .habit-editor-sheet { background: transpa
   background-image: var(--glass-sheen);
   box-shadow: var(--glass-rim);
 }
-#task-go-today,
-:is(.running-list-tools button, .week-actions button, .week-arrow, .task-calendar-mode, .timer-week-nav button, .dialog-close:not(.record-back)) {
+:is(.running-list-tools button, .week-actions button, .week-arrow, .timer-week-nav button, .dialog-close:not(.record-back)) {
   border-radius: var(--radius-pill);
   background: var(--button-sheen), var(--button-fill);
   box-shadow: var(--button-rim), inset 0 0 0 1px var(--button-edge);
@@ -2166,7 +2245,7 @@ body #habit-editor-modal.record-screen .habit-editor-sheet { background: transpa
 }
 @media (hover: hover) {
   #task-go-today:hover:not(:disabled),
-  :is(.running-list-tools button, .week-actions button, .week-arrow, .task-calendar-mode, .timer-week-nav button, .dialog-close:not(.record-back)):hover:not(:disabled) {
+  :is(.running-list-tools button, .week-actions button, .week-arrow, .timer-week-nav button, .dialog-close:not(.record-back)):hover:not(:disabled) {
     background-color: var(--button-fill-hover);
   }
   #tasks-page .task-private-indicator:hover:not(:disabled),
@@ -2178,7 +2257,6 @@ body #habit-editor-modal.record-screen .habit-editor-sheet { background: transpa
   }
   :is(.task-link-tag, .due-badge):hover { filter: none; }
 }
-#tasks-page #task-week-label[aria-expanded="true"],
 .settings-toggle-row > input:checked + i,
 :is(.task-view-switcher, .habit-chart-periods) button[aria-pressed="true"],
 .settings-segment input:checked + span {
@@ -2522,6 +2600,25 @@ body :is(#habit-editor-modal.record-screen, #quick-add-modal.record-screen, #tas
 body :is(#habit-editor-modal.record-screen, #quick-add-modal.record-screen, #task-detail-modal.record-screen, #habit-detail-page)::before { content: ''; position: fixed; z-index: -2; inset: 0; background: var(--color-bg); pointer-events: none; }
 body #habit-editor-modal.record-screen::before { background: radial-gradient(ellipse min(730px, 95vw) 545px at 50% 0%, color-mix(in srgb, var(--entry-color) 15%, transparent), transparent 100%), var(--color-bg); }
 .window-titlebar { z-index: 80; }
+.workspace-overlay-scrollbar { display: none; }
+@media (forced-colors: none) {
+  #workspace-dialog.has-window-titlebar.has-overlay-scrollbar { scrollbar-width: none; scrollbar-gutter: auto; }
+  #workspace-dialog.has-window-titlebar > .workspace-overlay-scrollbar:not([hidden]) { display: block; position: fixed; z-index: 70; inset: var(--record-top) 0 4px auto; width: 10px; touch-action: none; }
+  .workspace-overlay-thumb { position: absolute; inset: 0 2px auto 2px; border-radius: var(--radius-pill); background: var(--color-text-subtle); opacity: .58; }
+  .workspace-overlay-scrollbar:is(:hover, :focus-visible) .workspace-overlay-thumb { opacity: 1; }
+}
+#workspace-dialog.has-window-titlebar, #task-tag-manager.has-window-titlebar { inset-block-start: 0; height: 100dvh; }
+#workspace-dialog.has-window-titlebar, #task-tag-manager.has-window-titlebar { padding-block-start: var(--record-content-start); }
+#workspace-dialog.has-window-titlebar > .workspace-dialog-toolbar:not(:has(> .record-back)) { display: none; }
+#workspace-dialog.has-window-titlebar > .app-page { margin-block: 0; padding-block-start: 0; }
+#workspace-dialog.has-window-titlebar > .app-page > .record-header {
+  position: relative;
+  inset-block-start: auto;
+  margin-block-start: 0;
+  padding-block-start: 0;
+  align-content: start;
+}
+body:not(.has-chrome-scroll) .has-window-titlebar > .window-titlebar::before { background: linear-gradient(var(--color-surface-raised), var(--color-bg)); }
 .platform-android .android-status-glass { z-index: 79; }
 body :is(#habit-editor-modal, #quick-add-modal, #task-detail-modal).record-screen .record-panel { background: transparent; }
 .record-panel .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

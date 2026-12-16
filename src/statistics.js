@@ -1,4 +1,18 @@
 (() => {
+  const escapeActivity = value => String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
+  const activityCell = ({ date, label, level, future, today, onBreak = false, picked = false, focusable = false, color, surface = 'habit', text = '' }) => {
+    const classes = ['habit-activity-cell', future && 'is-future', today && 'is-today', onBreak && 'is-break'].filter(Boolean).join(' ');
+    const dateAttribute = surface === 'statistics' ? 'data-stats-day' : 'data-activity-date';
+    const colorAttributes = color ? ' data-state-color="' + escapeActivity(color) + '" style="background:' + escapeActivity(color) + '"' : '';
+    const safeLabel = escapeActivity(label);
+    return '<button type="button" class="' + classes + '" ' + dateAttribute + '="' + escapeActivity(date) + '" data-level="' + escapeActivity(level) + '"' +
+      colorAttributes + ' aria-label="' + safeLabel + '" title="' + safeLabel + '" aria-pressed="' + Boolean(picked) + '" tabindex="' + (focusable ? 0 : -1) + '"' +
+      (today ? ' aria-current="date"' : '') + (future ? ' disabled' : '') + '>' + escapeActivity(text) + '</button>';
+  };
+  const activityMonthGrid = ({ weekday, first, length, cell, title = '', label = '' }) =>
+    '<section class="habit-activity-month" aria-label="' + label + '">' + (title ? '<h4>' + title + '</h4>' : '') +
+    '<div class="habit-activity-month-weekdays" aria-hidden="true">' + weekday.map(day => '<span>' + day + '</span>').join('') +
+    '</div><div class="habit-activity-month-days">' + Array.from({ length }, (_, index) => cell(first + index)).join('') + '</div></section>';
   function create({ storage, schedule, toIsoDate }) {
     const readStoredList = keys => {
       for (const key of keys) {
@@ -64,30 +78,41 @@
         const eligibleDays = scheduled?.eligible ?? Math.max(0, Math.ceil((eligibleEnd - eligibleStart) / 86400000));
         const reached = scheduled?.completed ?? Math.min(reachedDates.size, eligibleDays);
         const fallbackName = globalThis.letsTodoUi ? globalThis.letsTodoUi.t`Привычка ${index + 1}` : `Привычка ${index + 1}`;
-        return { name: habit.name || habit.title || fallbackName, color: habit.color || 'var(--color-accent)', reached, eligibleDays, percent: eligibleDays ? Math.round(reached / eligibleDays * 100) : 0 };
+        return { name: habit.name || habit.title || fallbackName, color: habit.color || 'var(--color-accent)', reachedDates, reached, eligibleDays, percent: eligibleDays ? Math.round(reached / eligibleDays * 100) : 0 };
       });
       const reached = rows.reduce((sum, row) => sum + row.reached, 0);
       const eligible = rows.reduce((sum, row) => sum + row.eligibleDays, 0);
       return { rows, reached, percent: eligible ? Math.round(reached / eligible * 100) : null };
     };
-    const eventCount = bounds => {
+    function* eventActivity(bounds) {
       const events = readStoredList(['lets-todo.events.v1', 'lets-todo.events', 'events']).filter(event => !event.private && event.type !== 'scale');
       let history = {};
       try { history = JSON.parse(storage.getItem('lets-todo.habit-history.v1') || '{}'); } catch (_) {}
-      return events.reduce((total, event) => total + Object.entries(history[event.id] || {}).filter(([date]) => inBounds(date, bounds)).reduce((sum, [, count]) => sum + Number(count || 0), 0), 0);
-    };
-    const completedTaskCount = (tasks, bounds) => {
-      let total = 0;
-      for (const task of tasks) {
-        if (task.private) continue;
-        if (inBounds(task.completedAt, bounds)) total++;
-        for (const value of task.completionHistory || []) if (inBounds(value, bounds)) total++;
+      for (const event of events) for (const [date, count] of Object.entries(history[event.id] || {})) {
+        if (inBounds(date, bounds)) yield [toIsoDate(asDate(date)), event.name || event.title, Number(count || 0)];
       }
+    }
+    const eventCount = bounds => {
+      let total = 0;
+      for (const [, , count] of eventActivity(bounds)) total += count;
       return total;
     };
-    return { periodBounds, habitStatistics, eventCount, completedTaskCount };
+    function* taskCompletions(tasks, bounds) {
+      for (const task of tasks) {
+        if (task.private) continue;
+        for (const value of [task.completedAt, ...(task.completionHistory || [])]) {
+          if (inBounds(value, bounds)) yield [toIsoDate(asDate(value)), task.title];
+        }
+      }
+    }
+    const completedTaskCount = (tasks, bounds) => {
+      let total = 0;
+      for (const completion of taskCompletions(tasks, bounds)) total++;
+      return total;
+    };
+    return { periodBounds, habitStatistics, eventCount, completedTaskCount, taskCompletions, eventActivity };
   }
 
   if (typeof module !== 'undefined') module.exports = { create };
-  if (typeof window !== 'undefined') window.letsTodoStatistics = { create };
+  if (typeof window !== 'undefined') window.letsTodoStatistics = { create, activityMonthGrid, activityCell };
 })();

@@ -35,7 +35,7 @@ app.whenReady().then(async () => {
     for (const width of [1000, 390, 320]) {
       win.setContentSize(width, 850);
       console.log(await run(`${helpers}
-        assert($('task-go-today').hidden, 'Today is hidden on the current date');
+        assert(!$('task-go-today').hidden, 'Today remains available on the current date');
         document.querySelector('[data-task-period="1"]').click();
         const calendar = document.querySelector('.task-day-navigation').getBoundingClientRect(), today = $('task-go-today').getBoundingClientRect(), filter = $('task-filter-button').getBoundingClientRect();
         const composer = $('quick-add').getBoundingClientRect();

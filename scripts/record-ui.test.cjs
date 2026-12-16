@@ -68,7 +68,7 @@ app.whenReady().then(async () => {
     for (const android of [false, true]) for (const theme of ['dark', 'light']) for (const width of [320, 390, 1180]) {
       win.setContentSize(width, 900); await settle();
       await run(`document.documentElement.dataset.theme = '${theme}'; document.documentElement.classList.toggle('platform-android', ${android}); if (${android}) document.body.style.setProperty('--record-top', '24px'); else document.body.style.removeProperty('--record-top');`);
-      await run(`assert($('#task-calendar-panel').hidden, 'Calendar starts collapsed'); assert(!$('.task-date-header .task-day-navigation'), 'Navigation is inside the calendar'); $('#task-date-toggle').click();`);
+      await run(`assert($('#task-calendar-panel').hidden, 'Calendar starts collapsed'); assert($('.task-date-header .task-day-navigation'), 'Navigation is in the header'); assert(!$('#task-go-today').hidden, 'Today remains available'); $('#task-date-toggle').click();`);
       await settle();
       await run(`assert(!$('#task-calendar-panel').hidden && $('#task-week-days').children.length === 7, 'Header opens week'); assert($('#task-date-toggle').getAttribute('aria-expanded') === 'true', 'Header announces expansion'); $('#task-calendar-mode').click();`);
       await settle();
