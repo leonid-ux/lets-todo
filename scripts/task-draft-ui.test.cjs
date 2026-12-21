@@ -68,12 +68,12 @@ app.whenReady().then(async () => {
       title('Обсудить макет завтра в 18:30 #проект важно');
       assert($('draft-time').value === '09:15', 'Manual values survive further title edits');
       document.querySelector('[data-draft-option="tags"]').click();
-      assert($('draft-property-editor').matches(':popover-open') && !$('draft-tags').closest('[data-draft-editor-field]').hidden, 'Tag chip opens only its editor');
+      assert($('draft-tag-picker').matches(':popover-open'), 'Tag chip opens only its editor');
       $('task-title').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
       await new Promise(resolve => setTimeout(resolve, 30));
       assert(!$('task-draft-options').hidden && $('task-title').textContent, 'Moving between controls preserves draft');
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      assert($('draft-property-editor').hidden && $('task-title').textContent, 'Escape closes editor and preserves draft');
+      assert(!$('draft-tag-picker').matches(':popover-open') && $('task-title').textContent, 'Escape closes editor and preserves draft');
       assert(document.querySelector('[data-draft-option="time"]').textContent.includes('09:15'), 'Chip shows current value');
       document.querySelector('#quick-add > .ui-button').click();
       const task = stored().at(-1);
@@ -106,7 +106,7 @@ app.whenReady().then(async () => {
       assert(!document.getElementById('draft-tag-list'), 'No duplicate checkbox list below expanded creation');
       document.querySelector('[data-draft-option="tags"]').click();
       const choices = document.getElementById('draft-editor-tag-choices');
-      assert(document.getElementById('draft-property-editor').matches(':popover-open') && [...choices.querySelectorAll('input')].some(input => input.dataset.pickTag === 'работа'), 'Existing tags available inside tag picker');
+      assert(document.getElementById('draft-tag-picker').matches(':popover-open') && [...choices.querySelectorAll('input')].some(input => input.dataset.pickTag === 'работа'), 'Existing tags available inside tag picker');
       assert(getComputedStyle(choices).display === 'grid' && getComputedStyle(choices).gridTemplateColumns.split(' ').length === 1, 'Tag choices form a single table column');
       const tags = document.getElementById('draft-tags');
       const label = choices.querySelector('label');
@@ -114,7 +114,7 @@ app.whenReady().then(async () => {
       tags.blur();
       tags.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
       await new Promise(resolve => setTimeout(resolve, 30));
-      assert(document.getElementById('draft-property-editor').matches(':popover-open'), 'A touch on the tag label keeps the picker open before the checkbox receives focus');
+      assert(document.getElementById('draft-tag-picker').matches(':popover-open'), 'A touch on the tag label keeps the picker open before the checkbox receives focus');
       const pick = [...choices.querySelectorAll('input')].find(input => input.dataset.pickTag === 'работа'); pick.click();
       await new Promise(resolve => setTimeout(resolve, 30));
       assert(!document.getElementById('task-draft-options').hidden && document.getElementById('draft-tags').value.includes('работа'), 'Selection updates draft without closing it');

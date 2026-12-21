@@ -88,14 +88,14 @@ app.whenReady().then(async () => {
       assert(planned('2027-05-12') && !planned('2027-05-13'), 'Birthday is planned only on its date');
       assert(JSON.parse(localStorage.getItem('lets-todo.habit-history.v1')).birthday['2025-05-12'] === 1, 'Existing event history is unchanged');
       $('#habit-detail-page .record-back').click();
-      assert($('#today-habit-off-list [data-entry-id="birthday"]'), 'Future event remains accessible outside the plan');
+      assert($('#upcoming-task-groups [data-entry-id="birthday"]'), 'Future event remains accessible outside the plan');
       $('#add-habit-entry').click();
       $('#habit-editor-type [data-entry-type="event"]').click();
       assert($('#habit-schedule-mode').value === 'once' && !$('#habit-schedule-date').value, 'New events start without forced daily repetition: ' + JSON.stringify({mode: $('#habit-schedule-mode').value, date: $('#habit-schedule-date').value, type: document.querySelector('[data-entry-type].active')?.dataset.entryType, popup: document.querySelector(':popover-open')?.id}));
       $('#habit-name').value = 'Годовщина'; $('#habit-schedule-mode').value = 'yearly'; $('#habit-schedule-mode').dispatchEvent(new Event('change', { bubbles: true }));
       $('#habit-schedule-day-of-month').value = '12'; $('#habit-schedule-month').value = '5'; $('#habit-editor-form').requestSubmit();
       assert(events().some(entry => entry.name === 'Годовщина' && entry.scheduleHistory.at(-1).mode === 'yearly'), 'Creation form saves dated annual events');
-      $('#today-habit-off-list [data-entry-id="properties"] [data-open-entry]').click();
+      $('#task-list [data-entry-id="properties"] [data-open-entry]').click();
       return 'PASS: monthly/yearly habits, dated annual events, creation, out-of-plan access and preserved history';
     })()`));
     for (const width of [1100, 390]) for (const theme of ['light', 'dark']) for (const part of ['schedule', 'time']) {
@@ -114,11 +114,54 @@ app.whenReady().then(async () => {
     }
     console.log('PASS: schedule and time fit desktop/mobile in light and dark themes');
     await load();
+    console.log(await run(`(() => {
+      const $ = selector => document.querySelector(selector);
+      const assert = (ok, message) => { if (!ok) throw new Error(message); };
+      const stored = () => JSON.parse(localStorage.getItem('lets-todo.timers.v1'));
+      const now = new Date();
+      const plusDays = n => { const date = new Date(now); date.setDate(date.getDate() + n); return [date.getFullYear(), String(date.getMonth()+1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-'); };
+      $('#add-habit-entry').click();
+      $('#habit-editor-type [data-entry-type="timer"]').click();
+      assert(!$('#habit-schedule-section').hidden && $('#habit-schedule-mode').value === 'daily', 'Timer defaults to every day');
+      const presets = (scope, key) => [...scope.querySelectorAll('[' + key + ']')].filter(el => !el.hidden).map(el => el.getAttribute(key)).join(',');
+      assert(presets($('#habit-schedule-section'), 'data-editor-schedule-preset') === 'daily,weekdays,days' && $('#habit-schedule-date-field').hidden, 'Timer has no one-off, monthly, yearly or date controls');
+      $('#habit-name').value = 'Тест повторов';
+      $('#habit-editor-form').requestSubmit();
+      const id = stored().at(-1).id;
+      const timerRow = '#today-habit-list [data-entry-id="' + id + '"]';
+      assert($(timerRow) && window.letsTodoHabitSchedule.scheduleOn(stored().at(-1), plusDays(0)).mode === 'daily', 'Default daily timer enters the day list');
+      $(timerRow + ' [data-open-entry]').click();
+      $('#habit-detail-properties [data-edit-habit-part="schedule"]').click();
+      const form = $('#habit-property-popover form');
+      assert(presets(form, 'data-habit-schedule-preset') === 'daily,weekdays,days' && form.querySelector('[data-habit-schedule-date]').hidden, 'Timer details use same options');
+      form.querySelector('[data-habit-schedule-preset="weekdays"]').click();
+      form.requestSubmit();
+      assert(stored().at(-1).scheduleHistory.at(-1).days.join(',') === '0,1,2,3,4', 'Timer weekdays save in details');
+      $('#habit-detail-page .record-back').click();
+      const weekday = plusDays((8 - now.getDay()) % 7);
+      const weekend = plusDays((6 - now.getDay() + 7) % 7 || 7);
+      const select = date => window.dispatchEvent(new CustomEvent('lets-todo:task-date-changed', { detail: date }));
+      select(weekday); assert($(timerRow), 'Timer is on plan on Monday');
+      select(weekend);
+      assert(!$(timerRow) && !$('#today-habits-off'), 'Timer is absent from Saturday and there is no Off plan section');
+      select(weekday); $(timerRow + ' [data-open-entry]').click();
+      $('#habit-detail-properties [data-edit-habit-part="schedule"]').click();
+      const custom = $('#habit-property-popover form');
+      custom.querySelector('[data-habit-schedule-preset="days"]').click();
+      custom.querySelectorAll('[name="day"]').forEach(input => { input.checked = ['1', '3'].includes(input.value); });
+      custom.querySelector('[name="day"]').dispatchEvent(new Event('change', { bubbles: true }));
+      custom.requestSubmit();
+      assert(stored().at(-1).scheduleHistory.at(-1).days.join(',') === '1,3', 'Custom weekdays save');
+      const legacy = { type: 'timer', scheduleHistory: [{ mode: 'once', from: plusDays(0), date: plusDays(4) }] };
+      assert(window.letsTodoHabitSchedule.scheduleOn(legacy, plusDays(0)).mode === 'daily' && legacy.scheduleHistory[0].mode === 'once', 'Legacy modes fall back without mutating stored schedules');
+      return 'PASS: timer daily default, weekdays, custom days and off-plan placement';
+    })()`));
+    await load();
     await run(`(() => {
       const event = JSON.parse(localStorage.getItem('lets-todo.events.v1')).find(entry => entry.id === 'birthday');
       if (event.scheduleHistory.at(-1).mode !== 'yearly' || !window.letsTodoHabitSchedule.isPlanned(event, '2027-05-12')) throw new Error('Annual event lost after reload');
       if (JSON.parse(localStorage.getItem('lets-todo.habit-history.v1')).birthday['2025-05-12'] !== 1) throw new Error('History lost after reload');
-      document.querySelector('#today-habit-off-list [data-entry-id="birthday"] [data-open-entry]').click();
+      document.querySelector('#upcoming-task-groups [data-entry-id="birthday"] [data-open-entry]').click();
       document.querySelector('#habit-detail-properties [data-edit-habit-part="date"]').click();
       const menu = document.querySelector('#habit-property-popover');
       if (menu.querySelector('[name="calendarDay"]').value !== '12' || menu.querySelector('[name="calendarMonth"]').value !== '5') throw new Error('Annual date chip does not restore day/month controls');
@@ -177,6 +220,53 @@ app.whenReady().then(async () => {
     }
     await run(`document.querySelector('#habit-editor-form').requestSubmit(); if (!JSON.parse(localStorage.getItem('lets-todo.events.v1')).some(entry => entry.name === 'Состояние напрямую' && entry.levels[0].name === 'Спокойно')) throw new Error('Standalone state levels did not save');`);
     console.log('PASS: standalone state list and timer duration remain visible and save');
+    await run(`localStorage.setItem('lets-todo.tasks.v1', JSON.stringify([{ id: 'monday-task', title: 'План на понедельник', dueDate: '2026-12-21', inputParsed: true }]));
+      localStorage.setItem('lets-todo.habits.v1', JSON.stringify([{ id: 'daily-habit', type: 'habit', name: 'Чтение', goal: 1 }, { id: 'weekday-habit', type: 'habit', name: 'Утренние страницы', goal: 1, scheduleHistory: [{ mode: 'days', days: [0,1,2,3,4], from: '2026-12-01' }] }]));
+      localStorage.setItem('lets-todo.timers.v1', JSON.stringify([{ id: 'weekday-timer', type: 'timer', name: 'Будни', scheduleHistory: [{ mode: 'days', days: [0,1,2,3,4], from: '2026-12-01' }] }, { id: 'daily-timer', type: 'timer', name: 'Ежедневный' }]));
+      localStorage.setItem('lets-todo.timer-sessions.v1', '[]');`);
+    await load();
+    console.log(await run(`(() => {
+      const NativeDate = Date, start = new NativeDate(2026, 11, 19, 12).getTime(), startTick = performance.now();
+      window.Date = class extends NativeDate { constructor(...args) { super(...(args.length ? args : [Date.now()])); } static now() { return start + performance.now() - startTick; } };
+      const $ = selector => document.querySelector(selector);
+      const assert = (ok, message) => { if (!ok) throw new Error(message); };
+      const monday = '[data-upcoming-date="2026-12-21"]';
+      $('#task-go-today').click();
+      assert($(monday + ' [data-id="monday-task"]') && $(monday + ' [data-upcoming-timer][data-entry-id="weekday-timer"]'), 'Saturday lists the weekday timer with Monday tasks');
+      assert(document.querySelectorAll('#task-list [data-entry-id="weekday-timer"]').length === 1 && !document.querySelector('[data-upcoming-date="2026-12-20"]'), 'One card with no empty Sunday section');
+      const plannedHabit = monday + ' [data-upcoming-habit][data-entry-id="weekday-habit"]';
+      assert($(plannedHabit) && !$('#today-habits-off'), 'Regular planned habit is under Monday, not Off plan');
+      const edge = selector => $(selector).getBoundingClientRect().left;
+      assert(Math.abs(edge(monday + ' .task-check') - edge(plannedHabit + ' .habit-entry-icon')) <= 1, 'Upcoming habit and task share the icon column');
+      assert(getComputedStyle($(plannedHabit + ' .habit-name')).lineHeight === getComputedStyle($(monday + ' .task-title')).lineHeight, 'Upcoming titles use the day list typography');
+      $(plannedHabit + ' [data-count-change]').click();
+      assert(JSON.parse(localStorage.getItem('lets-todo.habit-history.v1'))['weekday-habit']['2026-12-19'] === 1 && $(plannedHabit), 'Early habit completion writes Saturday and stays planned for Monday');
+      $(monday + ' [data-timer-toggle]').click();
+      assert($('#today-habit-list [data-entry-id="weekday-timer"] [data-timer-toggle].is-running'), 'Play from Monday makes the active timer available today');
+      assert(new Date(JSON.parse(localStorage.getItem('lets-todo.timer-sessions.v1')).at(-1).startedAt).getDay() === 6, 'Early play creates a Saturday session');
+      window.finishUpcomingTimerTest = () => {
+        $('#today-habit-list [data-entry-id="weekday-timer"] [data-timer-toggle]').click();
+        assert($(monday + ' [data-upcoming-timer]'), 'Stopping preserves Monday plan');
+        const skip = id => {
+          $('#today-habit-list [data-entry-id="' + id + '"] [data-open-entry]').click();
+          $('#habit-detail-menu-toggle').click(); $('[id="skip-habit-today"]').click();
+          $('#habit-detail-page .record-back').click();
+        };
+        skip('daily-timer');
+        assert(!$('#today-habit-list [data-entry-id="daily-timer"]') && $('[data-upcoming-date="2026-12-20"] [data-entry-id="daily-timer"]'), 'A skipped daily timer moves to tomorrow');
+        $('[data-upcoming-date="2026-12-20"] [data-entry-id="daily-timer"] [data-open-entry]').click();
+        $('#habit-detail-menu-toggle').click(); $('[id="resume-habit"]').click();
+        $('#habit-detail-page .record-back').click();
+        assert($('#today-habit-list [data-entry-id="daily-timer"]'), 'Undo restores skipped timer to today');
+        skip('daily-habit'); assert(!$('#today-habit-list [data-entry-id="daily-habit"]'), 'Skipping a regular habit removes it from the active day list');
+        const profileInset = getComputedStyle($('#profile-menu')).padding;
+        assert(profileInset === '6px' && getComputedStyle($('#task-property-popover')).padding === profileInset && getComputedStyle($('#habit-property-popover')).padding === profileInset, 'Chip popover outer padding matches profile');
+      };
+      return 'PASS: Saturday shows weekday timer with Monday tasks; early start records today';
+    })()`));
+    await new Promise(resolve => setTimeout(resolve, 400));
+    await run('window.finishUpcomingTimerTest()');
+    console.log('PASS: upcoming plan survives stop, skip/undo and popover outer padding');
     app.exit(0);
   } catch (error) { console.error(error); app.exit(1); }
 });

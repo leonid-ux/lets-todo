@@ -22,7 +22,7 @@ app.on('window-all-closed', () => {});
 function preload(isClient) {
   const { contextBridge } = require('electron');
   const peer = { id: 'peer', name: isClient ? 'Рабочий компьютер' : 'Рабочий телефон', platform: isClient ? 'Windows' : 'Android', status: 'online' };
-  const state = { available: true, deviceId: 'local', devices: [], pending: [] };
+  const state = { available: true, client: false, deviceId: 'local', devices: [], pending: [] };
   const remote = { id: 'remote-task', title: 'Полученная задача', completed: false, inputParsed: true };
   const remoteSnapshot = {
     version: 1, deviceId: 'peer', collections: {
@@ -32,7 +32,8 @@ function preload(isClient) {
   let onState, onMessage, reply, sent;
   contextBridge.exposeInMainWorld('letsTodo', {
     sync: {
-      isClient,
+      groupSync: true,
+      platform: isClient ? 'Android' : 'Windows',
       getState: async () => state,
       onStateChanged: callback => { onState = callback; },
       onPairingRequest: () => {},
@@ -46,8 +47,11 @@ function preload(isClient) {
         if (code !== '123456') throw new Error('Bad test code');
         return { name: peer.name, verificationCode: '987654' };
       },
-      confirmPairing: async (_id, accepted) => {
-        if (accepted) state.devices = [peer];
+      confirmPairing: async (id, accepted) => {
+        if (accepted) {
+          state.client = id === 'join';
+          state.devices = state.client ? [peer, { id: 'sibling', name: 'Планшет', platform: 'Android', canUnpair: false }] : [peer];
+        }
         delete state.offer;
         onState(state);
       },
@@ -102,8 +106,8 @@ app.whenReady().then(async () => {
       await click('open-sync-settings');
       assert.ok(await run(client => {
         const $ = id => document.getElementById(id);
-        const tabs = document.querySelector('.settings-tabs');
-        return !$('settings-panel-sync').hidden && $('sync-client').hidden !== client && $('sync-host').hidden === client
+        const tabs = $('sync-tabs');
+        return !$('sync-page').hidden && $('settings-page').hidden && !$('sync-panel-connections').hidden && $('sync-panel-devices').hidden && !$('sync-client').hidden && !$('sync-host').hidden
           && $('sync-now').hidden && tabs.scrollWidth <= tabs.clientWidth;
       }, isClient));
       if (isClient) {
@@ -116,6 +120,10 @@ app.whenReady().then(async () => {
         await waitFor(() => document.getElementById('pair-request-dialog').open, 'Phone shows verification');
         await click('pair-accept');
         await waitFor(() => !document.getElementById('sync-now').hidden, 'Paired phone can sync');
+        await click('sync-tab-devices');
+        assert.ok(await run(() => document.getElementById('sync-device-list').textContent.includes('Планшет') &&
+          !document.querySelector('[data-unpair="sibling"]') &&
+          document.getElementById('sync-device-capacity').textContent.includes('3 из 5')));
         await click('sync-now');
       } else {
         await click('sync-create-offer');
@@ -123,6 +131,7 @@ app.whenReady().then(async () => {
         await click('sync-cancel-offer');
         await waitFor(() => document.getElementById('sync-offer').hidden, 'Desktop hides a cancelled offer');
         await run(() => window.syncFixture.pairDesktop());
+        await click('sync-tab-devices');
         await click('sync-now');
         assert.match(await run(() => document.getElementById('sync-transfer-status').textContent), /Ждём обмена/);
         assert.equal(await run(() => document.getElementById('sync-notice').textContent), 'Синхронизация…');
@@ -161,6 +170,14 @@ app.whenReady().then(async () => {
       }
       await click('workspace-dialog-close');
       assert.ok(await run(() => !document.getElementById('profile-page').hidden));
+      await click('workspace-dialog-close');
+      await click('open-profile');
+      await run(() => document.querySelector('[data-profile-page=sync]').click());
+      assert.ok(await run(() => !document.getElementById('sync-page').hidden && document.getElementById('settings-page').hidden && !document.getElementById('sync-panel-connections').hidden));
+      await run(() => document.getElementById('sync-tab-connections').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true })));
+      assert.ok(await run(() => document.getElementById('sync-panel-connections').hidden && !document.getElementById('sync-panel-devices').hidden && document.activeElement.id === 'sync-tab-devices'));
+      await click('workspace-dialog-close');
+      assert.equal(await run(() => document.getElementById('workspace-dialog').open), false);
       console.log(`PASS: settings navigation, pairing controls and two-way exchange on ${isClient ? 'Android UI' : 'desktop UI'}`);
       win.destroy();
     }

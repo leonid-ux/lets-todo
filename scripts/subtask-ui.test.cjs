@@ -223,24 +223,19 @@ app.whenReady().then(async () => {
     await click('#task-detail-close');
     const finished = '#task-list [data-id="task"]';
     const repeat = '#task-list [data-id="repeat"]';
-    const isCollapsed = selector => run(s => document.querySelector(s + ' .inline-subtasks').hidden, selector);
-    assert.ok(await isCollapsed(finished), 'Completing the task collapses its subtasks');
-    await click(finished + ' [data-task-subtasks-toggle]');
-    assert.equal(await isCollapsed(finished), false, 'The completed subtask list can be expanded');
-    assert.equal(await count('#task-detail-modal.is-open'), 0, 'Expanding the checklist does not open the task');
-    await click(finished + ' [data-task-subtasks-toggle]');
-    assert.ok(await isCollapsed(finished));
+    assert.ok(await count(finished + ' .inline-subtasks .subtask-check:checked'), 'Finished tasks keep their checklist visible without a counter');
+    assert.equal(await count(finished + ' .subtask-status'), 0);
+    assert.equal(await count(repeat + ' .subtask-status'), 0);
     assert.ok(await run(selector => {
       const row = document.querySelector(selector);
       const bounds = name => row.querySelector(name).getBoundingClientRect();
       const heading = bounds('.task-heading');
       const meta = bounds('.task-heading-meta');
       const title = bounds('.task-title');
-      return Math.abs(heading.right - meta.right) < 1 && title.right < meta.left
-        && bounds('.task-repeat').left < bounds('.subtask-status').left;
-    }, repeat), 'Both icons align at the right without overlapping a long title');
+      return Math.abs(heading.right - meta.right) < 1 && title.right < meta.left && bounds('.task-repeat').left >= meta.left;
+    }, repeat), 'Repeat icon aligns at the right without overlapping a long title');
     await click(repeat + ' .task-check');
-    assert.ok(await isCollapsed(repeat), 'A completed recurring occurrence also collapses');
+    assert.equal(await count(repeat + ' .inline-subtasks .subtask-check:checked'), 0, 'Completed recurring subtasks are absent from the main list');
     console.log('PASS: touch swipe, cancellation, undo, checkbox alignment and parent completion');
 
     await click('[data-entry-id="old"] [data-open-entry]');
@@ -310,7 +305,8 @@ app.whenReady().then(async () => {
     assert.ok(await run(s => document.querySelector(s).hidden, completedGroup), 'Checking a step keeps it in the active list during this visit');
     assert.equal(await text('#habit-detail-checklist .subtask-summary strong'), '2');
     assert.equal(await text('#habit-stats-subtask-count'), '2');
-    assert.equal(await text(habitCard + ' .subtask-status'), '2');
+    assert.equal(await count(habitCard + ' .subtask-status'), 0);
+    assert.equal(await count(habitCard + ' .inline-subtasks .subtask-check'), 3);
     await run(() => {
       document.querySelector('.habit-activity-history').open = true;
       const today = document.querySelector('#habit-statistics [data-activity-date][aria-current="date"]');

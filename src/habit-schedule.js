@@ -6,8 +6,10 @@
   const weekStart = day => day - weekday(day);
 
   function scheduleOn(entry, key) {
-    return (entry.scheduleHistory || []).reduce((match, schedule) =>
+    const schedule = (entry.scheduleHistory || []).reduce((match, schedule) =>
       schedule.from <= key && (!match.from || schedule.from >= match.from) ? schedule : match, entry.type === 'event' ? { mode: 'none' } : daily);
+    // Unsupported draft timer modes fall back to daily without deleting stored schedules or sessions.
+    return entry.type === 'timer' && !['daily', 'days'].includes(schedule.mode) ? daily : schedule;
   }
 
   function breakOn(entry, key) {

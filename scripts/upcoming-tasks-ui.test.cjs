@@ -88,14 +88,21 @@ app.whenReady().then(async () => {
       assert(document.querySelectorAll('#task-list .task').length === 3, 'Selected date only shows that day');
       assert($('.section-label--today > span').textContent === 'Вторник, 29 Декабря', 'Selecting tomorrow uses the same weekday and date without a relative label');
       click('#task-go-today'); assert(rows().length === 5, 'Returning to today resets preview');
-      click('[data-filter-priority="urgent"]');
+      const choosePriority = value => {
+        if (!$('#task-filter-panel').matches(':popover-open')) click('#task-filter-button');
+        click('#task-filter-priority-trigger');
+        click('#task-property-popover [data-choice-value="' + value + '"]');
+      };
+      choosePriority('urgent');
       assert(rows().join('|') === 'Подготовить отчёт|Проверить план' && !$('#upcoming-tasks-more'), 'Priority filter applies before pagination');
       assert($('#task-filter-summary').textContent.startsWith('Показано 2 из'), 'Filter count includes visible upcoming tasks');
-      click('[data-filter-priority="urgent"]');
+      choosePriority('');
       click('[data-filter-tag="работа"]');
+      assert($('[data-filter-tag="работа"]').matches('[aria-pressed="true"]') &&
+        !$('[data-filter-tag="работа"] .icon--check'), 'Selected tags use color without checkmarks');
       assert(rows().join('|') === 'Подготовить отчёт|Позвонить клиенту', 'Tag filter applies to upcoming');
       click('[data-filter-tag="работа"]');
-      click('[data-filter-tag="дизайн"]'); click('[data-filter-priority="urgent"]');
+      click('[data-filter-tag="дизайн"]'); choosePriority('urgent');
       assert(!$('.upcoming-tasks'), 'Empty upcoming section is omitted');
       click('[data-filter-action="clear"]');
       click('[data-upcoming-more]'); assert(rows().length === 15, 'Keyboard-accessible more button also loads a page');

@@ -27,7 +27,7 @@
     if (!inGesture()) begin(event);
     const overlay = event.target.matches('dialog[open], .quick-add-modal.is-open') ? event.target : null;
     if (overlay) queueMicrotask(() => { if (overlay.tagName === 'DIALOG' ? !overlay.open : !overlay.classList.contains('is-open')) feedback('light'); });
-    const target = event.target.closest('button, a, summary, select, input[type="checkbox"], input[type="radio"], [role="button"], [data-running-date], [data-state-level]');
+    const target = event.target.closest('button, a, summary, select, input[type="checkbox"], input[type="radio"], [role="button"], [data-state-level]');
     if (!target || target.disabled || target.closest('[inert]')) return;
     if (event.target.closest('textarea, [contenteditable="true"], input:not([type="checkbox"]):not([type="radio"])')) return;
     feedback(target.dataset.haptic || 'light');

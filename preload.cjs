@@ -20,9 +20,13 @@ contextBridge.exposeInMainWorld('letsTodo', {
     onStateChanged: callback => ipcRenderer.on('update-state-changed', (_event, state) => callback(state)),
   },
   sync: {
+    groupSync: true,
+    platform: 'Windows',
     getState: () => ipcRenderer.invoke('sync-get-state'),
     createOffer: () => ipcRenderer.invoke('sync-create-offer'),
     cancelOffer: () => ipcRenderer.invoke('sync-cancel-offer'),
+    pair: options => ipcRenderer.invoke('sync-pair', options),
+    exchange: snapshot => ipcRenderer.invoke('sync-exchange', snapshot),
     confirmPairing: (requestId, accepted) => ipcRenderer.invoke('sync-confirm-pairing', requestId, accepted),
     unpairDevice: deviceId => ipcRenderer.invoke('sync-unpair-device', deviceId),
     respond: (requestId, response) => ipcRenderer.invoke('sync-message-response', requestId, response),

@@ -1,17 +1,19 @@
-# Что нового в 0.4.6
+# Что нового в 0.5.0
 
-- Переключение дней и периодов перенесено в заголовок экрана задач. Календарь можно свернуть отдельной кнопкой; «Сегодня» доступно и на текущей дате.
-- На главной улучшены читаемость названий и галочки задач и привычек. Подзадачи можно отмечать в списке, а редактировать и удалять — только внутри карточки задачи.
-- На Windows унифицированы верхняя панель и отступы внутренних экранов. Полоса прокрутки больше не сдвигает вкладки; длинные названия вкладок сокращаются с троеточием.
-- Настройки приложения приведены к единому формату: название и пояснение слева, управление справа.
-- Обновлена статистика: единый календарь активности с пролистыванием месяцев, сводка за всё время и записи выбранного дня. Календарь использует общие компоненты с привычками.
-- На Android улучшены размеры областей нажатия и выравнивание кнопок привычек.
+- Объединяйте до пяти устройств Windows и Android в локальную группу. Создать группу можно на любой из платформ. Обмен записями идёт, когда основное устройство в сети.
+- Задачи и привычки собраны в одном списке дня. Подзадачи привычек и таймеров можно отмечать прямо на главной.
+- Таймер можно запускать по расписанию каждый день, по будням или в выбранные дни. Привычку или таймер можно пропустить сегодня либо выполнить раньше, сохранив расписание. Ранее настроенные паузы продолжают действовать.
+- При создании записи можно переключаться между задачей и привычкой. Быстрый ввод и полная форма используют общий список тегов. После управления тегами сохраняются черновик и выбранные теги.
+- На вкладке «Данные» доступны экспорт, сведения о хранилище и удаление записей с подтверждением. При очистке сохраняются профиль и настройки.
+- Вид «План недели» убран. Календарь по-прежнему показывает неделю и месяц. Личные записи открываются через «Режим записей» в фильтрах.
+- В Windows задачи и привычки открываются с первого клика. Правый клик вызывает контекстное меню, Escape закрывает карточку.
 
-## What’s new in 0.4.6
+## What’s new in 0.5.0
 
-- Moved day and period navigation into the task header. Collapse the calendar with a separate button; Today remains available on the current date.
-- Improved task title readability and task and habit checkmarks on the main screen. Mark subtasks complete in the list; edit or delete them inside the task details.
-- Unified the Windows title bar and spacing across internal screens. The scrollbar no longer shifts tabs, and long settings tab labels use an ellipsis.
-- Standardized app settings rows: name and description on the left, control on the right.
-- Redesigned Statistics with a shared activity calendar, month navigation, all-time totals, and records for the selected day. Statistics and habits reuse calendar components.
-- Improved touch targets and button alignment for habits on Android.
+- Connect up to five Windows and Android devices in a local group. Either platform can host the group. Records sync while the host is online.
+- Tasks and habits now share one daily list. Check off habit and timer subtasks directly on the home screen.
+- Schedule timers daily, on weekdays, or on selected days. Skip a habit or timer for today or complete it early without changing its schedule. Existing pauses stay in effect.
+- Switch between a task and a habit while creating an entry. Quick add and the full form share a tag list. Your draft and selected tags are preserved when you return from managing tags.
+- The Data tab brings together exports, storage usage, and an option to delete records with confirmation. Clearing records preserves your profile and settings.
+- The Week Plan list view has been removed. The calendar still offers week and month views. Open private entries from the entry mode setting in Filters.
+- On Windows, tasks and habits open with a single click. Right-click for the context menu or press Escape to close an entry.

@@ -69,7 +69,7 @@
   }
 
   function snapshotFrom(meta) {
-    return { version: 1, deviceId, platform: api.isClient ? 'Android' : 'Windows', generatedAt: Date.now(), collections: meta.collections };
+    return { version: 1, deviceId, platform: api.platform || (api.isClient ? 'Android' : 'Windows'), generatedAt: Date.now(), collections: meta.collections };
   }
 
   async function captureSnapshotImpl() {
@@ -201,6 +201,11 @@
   const serialize = fn => { const result = operation.then(fn); operation = result.catch(() => {}); return result; };
   const captureSnapshot = () => serialize(captureSnapshotImpl);
   const mergeSnapshot = snapshot => serialize(() => mergeSnapshotImpl(snapshot));
+  // Record existing IDs before clearing so normal sync emits deletion revisions for known shared entries.
+  window.letsTodoClearSyncedEntries = commit => serialize(async () => {
+    await captureSnapshotImpl();
+    commit();
+  });
 
   function scheduleCapture() {
     if (applying) return; clearTimeout(captureTimer); captureTimer = setTimeout(() => captureSnapshot().catch(() => {}), 150);
@@ -214,8 +219,7 @@
         const { snapshot, changed } = await mergeSnapshot(message.snapshot);
         const changesSent = collectionNames.some(name => Object.entries(snapshot.collections[name]).some(([id, record]) => {
           const known = message.snapshot.collections[name]?.[id];
-          return record.revision?.deviceId === snapshot.deviceId &&
-            (!known || known.hash !== record.hash || Boolean(known.deleted) !== Boolean(record.deleted)) &&
+          return (!known || known.hash !== record.hash || Boolean(known.deleted) !== Boolean(record.deleted)) &&
             remoteWins(known, record);
         }));
         const replied = await api.respond(requestId, { type: 'sync.result', ok: true, snapshot: { ...snapshot, peerAppliedChanges: changed } });
@@ -225,14 +229,17 @@
       return api.respond(requestId, { type: 'sync.result', ok: false, error: t('Неизвестная команда синхронизации') });
     } catch (error) { api.respond(requestId, { type: 'sync.result', ok: false, error: error.message || t('Ошибка синхронизации') }); }
   });
-  api?.getState().then(state => { deviceId = state?.deviceId || deviceId; scheduleCapture(); }).catch(() => {});
+  const isMember = state => state?.client ?? Boolean(api.isClient);
+  const refreshIdentity = state => { deviceId = state?.deviceId || deviceId; };
+  api.onStateChanged?.(refreshIdentity);
+  api.getState().then(state => { refreshIdentity(state); scheduleCapture(); }).catch(() => {});
 
-  if (api && !api.isClient) {
+  if (!api.groupSync && !api.isClient) {
     window.addEventListener('lets-todo:sync-request', () => {
       captureSnapshot().catch(error => window.dispatchEvent(new CustomEvent('lets-todo:sync-error', { detail: error.message || t('Ошибка синхронизации') })));
     });
   }
-  if (api?.isClient) {
+  if (api.exchange) {
     let activeExchange;
     let lastSentRevision = 0;
     function latestLocalRevision(snapshot) {
@@ -244,10 +251,14 @@
       }
       return revision;
     }
-    async function exchange() {
+    async function exchange(manual) {
       try {
         const state = await api.getState();
-        deviceId = state?.deviceId || deviceId;
+        refreshIdentity(state);
+        if (!isMember(state)) {
+          if (manual) await captureSnapshot();
+          return;
+        }
         if (!state.devices?.length || state.pairing) return;
         const snapshot = await captureSnapshot();
         const response = await api.exchange(snapshot);
@@ -262,18 +273,18 @@
         return { error: message };
       }
     }
-    function synchronize() {
+    function synchronize(manual = false) {
       if (document.hidden) return;
       if (!activeExchange) {
-        activeExchange = exchange().finally(() => { activeExchange = null; });
+        activeExchange = exchange(manual).finally(() => { activeExchange = null; });
       }
       return activeExchange;
     }
     window.letsTodoDeviceSync = { synchronize };
     setInterval(synchronize, 5000);
-    window.addEventListener('lets-todo:sync-request', synchronize);
+    window.addEventListener('lets-todo:sync-request', () => synchronize(true));
     document.addEventListener('visibilitychange', () => { if (!document.hidden) synchronize(); });
-    window.addEventListener('online', synchronize);
+    window.addEventListener('online', () => synchronize());
     synchronize();
   }
 })();

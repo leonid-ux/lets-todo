@@ -79,6 +79,7 @@
         for (const entry of before[key]) {
           const next = after[key].find(item => item.id === entry.id);
           if (next && removed(entry.subtasks || [], next.subtasks || [])) return t('Подзадача удалена');
+          if (next?.breaks?.some(period => period.kind === 'skip' && !entry.breaks?.some(previous => same(previous, period)))) return t('Пропущено сегодня');
         }
       }
     }
@@ -123,6 +124,7 @@
     } else pending.after = after;
     baseline = after;
   });
+  window.addEventListener('lets-todo:entries-cleared', () => { entries = []; pending = null; baseline = read(); hide(); });
   // Synced or externally edited data is a new baseline, never a local undo action.
   window.addEventListener('storage', event => { if (!restoring && keys.includes(event.key)) baseline = read(); });
   window.addEventListener('DOMContentLoaded', () => { baseline = read(); ready = true; }, { once: true });

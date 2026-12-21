@@ -80,7 +80,7 @@ app.whenReady().then(async () => {
     }
     await win.loadFile(path.resolve(__dirname, '../src/index.html'), { hash: 'quick-add', query: { profileTest: 'standalone' } });
     await settle();
-    await run(`assert(document.body.classList.contains('quick-window'), 'Quick window mode'); assert($('#quick-add-modal-form').contains($('#quick-task-title')) && $('#quick-task-title').getBoundingClientRect().height > 0, 'Standalone title stays visible'); assert($('#quick-task-tag-picker').getBoundingClientRect().height > 0, 'Standalone tags are available'); const input = $('#quick-task-title'); input.textContent = 'Простой текст'; input.dispatchEvent(new InputEvent('input', { bubbles: true })); $('#quick-add-modal-form').requestSubmit(); assert(JSON.parse(localStorage.getItem('lets-todo.tasks.v1')).at(-1).title === 'Простой текст', 'Standalone task saves');`);
+    await run(`assert(document.body.classList.contains('quick-window'), 'Quick window mode'); assert($('#quick-add-modal-form').contains($('#quick-task-title')) && $('#quick-task-title').getBoundingClientRect().height > 0, 'Standalone title stays visible'); assert($('#quick-task-tag-toggle').getBoundingClientRect().height > 0, 'Standalone tags are available'); const input = $('#quick-task-title'); input.textContent = 'Простой текст'; input.dispatchEvent(new InputEvent('input', { bubbles: true })); $('#quick-add-modal-form').requestSubmit(); assert(JSON.parse(localStorage.getItem('lets-todo.tasks.v1')).at(-1).title === 'Простой текст', 'Standalone task saves');`);
     console.log('PASS task and habit rows, native date/time, counted and weekly habit saving');
     app.exit(0);
   } catch (error) { console.error(error); app.exit(1); }

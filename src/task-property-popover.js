@@ -79,7 +79,7 @@
       if (!state.task) return state.anchor.focus({ preventScroll: true });
       const row = state.list?.querySelector(`[data-id="${CSS.escape(state.task.id)}"]`);
       const trigger = row?.querySelector(`[data-action="${state.field}"]`);
-      (trigger || row?.querySelector('[data-running-open]') || row || state.list || state.anchor)?.focus({ preventScroll: true });
+      (trigger || row || state.list || state.anchor)?.focus({ preventScroll: true });
     };
     const close = (focus = false) => {
       const previous = active;
@@ -93,7 +93,7 @@
       if (!active) return;
       if (!active.anchor.isConnected) return close();
       const rect = active.anchor.getBoundingClientRect();
-      const left = active.point?.x ?? rect.left;
+      const left = active.point?.x ?? (active.alignToValue ? rect.right - menu.offsetWidth : rect.left);
       const below = (active.point?.y ?? rect.bottom) + 6;
       const above = (active.point?.y ?? rect.top) - menu.offsetHeight - 6;
       menu.style.left = `${Math.max(8, Math.min(left, innerWidth - menu.offsetWidth - 8))}px`;
@@ -143,14 +143,15 @@
       const { task, field, anchor } = state;
       if (active?.anchor === anchor && !state.actions && !active.actions) return close(true);
       close();
-      window.dispatchEvent(new CustomEvent('lets-todo:popover-open', { detail: menu }));
       // Keep focus and top-layer content within the screen that opened the picker.
-      (anchor.closest('dialog, #task-detail-modal, #quick-add-modal') || document.body).append(menu);
+      (anchor.closest('dialog, #task-detail-modal, #quick-add-modal, #task-filter-panel') || document.body).append(menu);
+      window.dispatchEvent(new CustomEvent('lets-todo:popover-open', { detail: menu }));
       active = state;
       const label = state.label || labels[field];
       menu.setAttribute('aria-label', label);
       menu.setAttribute('role', state.actions ? 'menu' : 'dialog');
       menu.classList.toggle('record-actions-menu', Boolean(state.actions));
+      menu.classList.toggle('settings-value-popover', Boolean(state.alignToValue));
       menu.innerHTML = '<div data-property-content></div>';
       const content = menu.querySelector('[data-property-content]');
       if (state.actions) {
@@ -186,20 +187,20 @@
       }
       anchor.setAttribute('aria-expanded', 'true');
       menu.hidden = false;
-      menu.showPopover();
+      menu.showPopover({ source: anchor });
       position();
       if (field === 'time') { focusTimePicker(menu); return; }
       (menu.querySelector('[data-date-value][tabindex="0"]') || menu.querySelector('input[type="time"], [aria-pressed="true"]') || menu.querySelector('input, button:not(:disabled)'))?.focus({ preventScroll: true });
     };
     const open = (task, field, anchor, focusTarget) => openMenu({
       task, field, anchor, focusTarget, date: task.dueDate,
-      list: anchor.closest('#task-list, #archive-list, #running-list'),
+      list: anchor.closest('#task-list, #archive-list'),
     });
     const openActions = (anchor, label, actions, point, focusTarget) => openMenu({ anchor, label, actions, point, focusTarget });
     const openDatePicker = (date, anchor, onSelect, options = {}) => openMenu({ field: 'date', date, anchor, onSelect, ...options });
     const openTimePicker = (time, anchor, onSelect, options = {}) => openMenu({ field: 'time', time, anchor, onSelect, ...options });
-    const openChoices = (select, anchor) => openMenu({
-      field: 'choice', label: select.getAttribute('aria-label'), select, anchor,
+    const openChoices = (select, anchor, { alignToValue = false } = {}) => openMenu({
+      field: 'choice', label: select.getAttribute('aria-label'), select, anchor, alignToValue,
       onSelect: value => {
         if (repeatSelectIds.has(select.id) && ![...select.options].some(option => option.value === value)) {
           select.add(new Option(value, value));

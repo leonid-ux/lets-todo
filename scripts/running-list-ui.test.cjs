@@ -125,7 +125,7 @@ app.whenReady().then(async () => {
       const target = runningCell('today', '2026-12-01'); target.focus(); target.click(); await runningWait(30);
       assertRunning(!runningStored('today').completed && runningStored('today').title === 'Согласовать интерфейс' && document.querySelector('[data-running-feedback]').textContent.includes('подзадачи'), 'Editing commits text but unfinished subtasks block completing on a day');
       assertRunning(document.activeElement === runningCell('today', '2026-12-01'), 'Inline rename preserves focused day');
-      assertRunning(runningRow('today').querySelector('.task-check').disabled, 'Unfinished subtasks disable the parent checkbox');
+      assertRunning(runningRow('today').querySelector('.task-check').getAttribute('aria-disabled') === 'true', 'Unfinished subtasks mark the parent checkbox unavailable');
       for (const id of ['step', 'step-2']) document.querySelector('.running-subtask[data-subtask-id="' + id + '"] [data-running-date="2026-12-01"]').click();
       runningCell('today', '2026-12-01').click();
       assertRunning(runningStored('today').completed, 'Parent can be completed after all subtasks');

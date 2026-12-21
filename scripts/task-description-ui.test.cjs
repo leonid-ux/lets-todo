@@ -20,10 +20,7 @@ app.whenReady().then(async () => {
     if (result?.uiTestError) throw new Error(result.uiTestError);
     return result;
   };
-  const load = async () => {
-    await win.loadFile(path.join(__dirname, '../src/index.html'));
-    await win.webContents.insertCSS('*, *::before, *::after { animation: none !important; transition: none !important; }');
-  };
+  const load = () => win.loadFile(path.join(__dirname, '../src/index.html'));
   try {
     await load();
     console.log(await run(`(() => {
@@ -111,8 +108,7 @@ app.whenReady().then(async () => {
       const schedule = document.getElementById('task-detail-schedule');
       assert(properties.contains(scheduleToggle), 'Schedule belongs to the property chips');
       scheduleToggle.click();
-      const calendar = document.getElementById('task-property-popover');
-      assert(!calendar.hidden && calendar.querySelector('[data-date-value]'), 'Date property opens the shared calendar');
+      assert(!schedule.hidden && schedule.contains(document.getElementById('task-detail-date')) && schedule.contains(document.getElementById('task-detail-time')), 'Date and time open together');
       const tags = document.getElementById('task-detail-tag-picker');
       const tagToggle = document.getElementById('task-detail-tag-toggle');
       assert(properties.contains(tagToggle) && tags.hidden, 'Tags picker starts closed');
@@ -176,9 +172,6 @@ app.whenReady().then(async () => {
       const preview = document.querySelector('#task-list [data-id="legacy"] .task-description');
       assert(preview.textContent === description && !preview.querySelector('img') && !window.descriptionInjected, 'Preview escapes markup and preserves newlines');
       assert(!document.querySelector('#task-list [data-id="other"] .task-description'), 'Other task unchanged');
-      document.querySelector('[data-task-view="running"]').click();
-      assert(document.querySelector('#running-list [data-id="legacy"] .task-description').textContent === description, 'Running list includes description');
-      document.querySelector('[data-task-view="list"]').click();
       return 'PASS: legacy tasks, autosave, focus, multiline text, safe rendering and both list views';
     })()`));
     await load();

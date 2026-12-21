@@ -68,7 +68,7 @@ app.whenReady().then(async () => {
     for (const android of [false, true]) for (const theme of ['dark', 'light']) for (const width of [320, 390, 1180]) {
       win.setContentSize(width, 900); await settle();
       await run(`document.documentElement.dataset.theme = '${theme}'; document.documentElement.classList.toggle('platform-android', ${android}); if (${android}) document.body.style.setProperty('--record-top', '24px'); else document.body.style.removeProperty('--record-top');`);
-      await run(`assert($('#task-calendar-panel').hidden, 'Calendar starts collapsed'); assert($('.task-date-header .task-day-navigation'), 'Navigation is in the header'); assert(!$('#task-go-today').hidden, 'Today remains available'); $('#task-date-toggle').click();`);
+      await run(`assert($('#task-calendar-panel').hidden, 'Calendar starts collapsed'); assert($('.task-date-header .task-day-navigation'), 'Navigation is in the header'); $('#task-date-toggle').click();`);
       await settle();
       await run(`assert(!$('#task-calendar-panel').hidden && $('#task-week-days').children.length === 7, 'Header opens week'); assert($('#task-date-toggle').getAttribute('aria-expanded') === 'true', 'Header announces expansion'); $('#task-calendar-mode').click();`);
       await settle();
@@ -90,9 +90,11 @@ app.whenReady().then(async () => {
         time.value = '09:30'; time.dispatchEvent(new Event('input', { bubbles: true }));
         assert(!$('[data-clear-habit-time]').hidden, 'Time can be cleared');
         $('[data-clear-habit-time]').click(); assert(!time.value, 'Time clears');
-        const goalOptions = $('#habit-editor-form .habit-goal-options');
-        assert(goalOptions.querySelectorAll('[name="habit-goal-mode"]').length === 2, 'Single and counted goals remain available');
-        assert($('#habit-editor-form [data-editor-schedule-preset="monthly"]') && $('#habit-editor-form [data-editor-schedule-preset="yearly"]'), 'Monthly and yearly presets are available in the shared editor');
+        const segments = [...$('#habit-editor-form').querySelectorAll('.settings-segment')];
+        const fills = segments.map(segment => getComputedStyle(segment).backgroundColor);
+        assert(new Set(fills).size === 1, 'Segment tracks are identical');
+        assert(segments.every(segment => getComputedStyle(segment).backgroundImage === 'none'), 'Segment tracks have no gradients');
+        assert(new Set(segments.map(segment => getComputedStyle(segment.querySelector('label > span, button')).minHeight)).size === 1, 'Segment minimum heights match');
         assert($('#habit-editor-form').scrollWidth <= $('#habit-editor-form').clientWidth, 'No editor overflow');
         const reference = getComputedStyle($('.settings-toggle-row strong'));
         const heading = getComputedStyle($('#habit-goal-mode-label'));
@@ -100,7 +102,7 @@ app.whenReady().then(async () => {
         $('#habit-schedule-mode').value = 'days'; $('#habit-schedule-mode').dispatchEvent(new Event('change', { bubbles: true }));
         const weekdays = $('#habit-schedule-days');
         assert(weekdays.querySelectorAll('input').length === 7 && weekdays.scrollWidth <= weekdays.clientWidth, 'Seven weekdays fit');
-        assert(!weekdays.hidden, 'Selected weekdays are displayed');
+        assert(getComputedStyle(weekdays).backgroundColor === fills[0], 'Weekdays use the shared control');
         $('#habit-schedule-mode').value = 'daily'; $('#habit-schedule-mode').dispatchEvent(new Event('change', { bubbles: true }));
         for (const button of $('#habit-editor-form').querySelectorAll('[data-entry-type]')) {
           button.click(); assert(!$('#habit-editor-details').hidden, 'Description for '+button.dataset.entryType);
@@ -123,9 +125,9 @@ app.whenReady().then(async () => {
     await run(`$('#habit-detail-page [data-page="tasks"]').click(); $('#task-list .task').click(); $('#task-detail-schedule-toggle').click();`);
     for (const width of [320, 390, 1180]) {
       win.setContentSize(width, 900); await settle();
-      await run(`const panel = $('#task-property-popover'), bounds = panel.getBoundingClientRect(); assert(!panel.hidden && bounds.left >= 0 && bounds.right <= innerWidth && panel.scrollWidth <= panel.clientWidth, 'Task calendar fits the viewport'); assert(panel.querySelectorAll('[data-date-value]').length >= 28, 'Task calendar shows month days');`);
+      await run(`const panel = $('#task-detail-schedule'); assert(!panel.hidden && panel.scrollWidth <= panel.clientWidth, 'Task date and time still fit'); assert([...panel.querySelectorAll('input')].every(input => input.getBoundingClientRect().width > 0), 'Task fields visible');`);
     }
-    await run(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); window.letsTodoNavigation.back(); window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'settings' }));`);
+    await run(`window.letsTodoNavigation.back(); window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'settings' }));`);
     win.setContentSize(320, 900); await settle();
     await run(`assert($('#workspace-dialog').open, 'Settings open'); const settings = $('#settings-page'); assert(settings.scrollWidth <= settings.clientWidth, 'Settings fit narrow screen'); assert([...settings.querySelectorAll('.settings-segment')].every(segment => segment.scrollWidth <= segment.clientWidth), 'Settings segments fit');`);
     console.log('PASS shared rows in task editing and settings');

@@ -5,8 +5,72 @@ import org.junit.Test;
 import org.json.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class SyncTransportTest {
+    @Test public void androidHostsWindowsAndAndroidMembers() throws Exception {
+        File root = new File(System.getProperty("user.dir"));
+        while (root != null && !new File(root, "sync-service.cjs").isFile()) root = root.getParentFile();
+        assertNotNull("Repository root", root);
+        AtomicReference<SyncHost> running = new AtomicReference<>();
+        AtomicReference<String> verification = new AtomicReference<>();
+        AtomicReference<JSONArray> saved = new AtomicReference<>();
+        List<SyncTransport> connections = new ArrayList<>();
+        try (SyncHost host = new SyncHost("android-host", "Main phone", SyncCrypto.random(32), new JSONArray(), new SyncHost.Listener() {
+            @Override public void save(JSONArray devices) { saved.set(devices); }
+            @Override public void changed() {
+                try {
+                    JSONArray requests = running.get().requests();
+                    for (int i = 0; i < requests.length(); i++) {
+                        JSONObject request = requests.getJSONObject(i);
+                        verification.set(request.getString("verificationCode"));
+                        running.get().confirm(request.getString("requestId"), true);
+                    }
+                } catch (JSONException failure) { throw new AssertionError(failure); }
+            }
+            @Override public JSONObject exchange(String deviceId, JSONObject message) throws Exception {
+                return new JSONObject().put("type", "sync.result").put("ok", true).put("snapshot",
+                    new JSONObject().put("version", 1).put("deviceId", "android-host").put("collections",
+                        new JSONObject().put("tasks", new JSONObject().put("host-task", new JSONObject().put("title", "Задача с Android")))));
+            }
+        })) {
+            running.set(host);
+            JSONObject first = host.createOffer();
+            Process windows = new ProcessBuilder("node", new File(root, "scripts/sync-native-fixture.cjs").getPath(), "--join", first.getString("code"))
+                .directory(root).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+            try (BufferedReader output = new BufferedReader(new InputStreamReader(windows.getInputStream(), StandardCharsets.UTF_8))) {
+                assertTrue("Windows joins the Android host", windows.waitFor(25, TimeUnit.SECONDS));
+                assertEquals(0, windows.exitValue());
+                JSONObject result = new JSONObject(output.readLine());
+                assertEquals(verification.get(), result.getJSONObject("request").getString("verificationCode"));
+                assertEquals("Android", result.getJSONArray("devices").getJSONObject(0).getString("platform"));
+                assertEquals("Задача с Android", result.getJSONObject("response").getJSONObject("snapshot")
+                    .getJSONObject("collections").getJSONObject("tasks").getJSONObject("host-task").getString("title"));
+            } finally { windows.destroyForcibly(); }
+
+            for (int i = 0; i < 3; i++) {
+                SyncTransport mobile = new SyncTransport("mobile-" + i, SyncCrypto.random(32));
+                connections.add(mobile);
+                JSONObject offer = host.createOffer().put("host", "127.0.0.1");
+                assertEquals(6, mobile.beginPair(offer, offer.getString("code"), "Phone " + i).length());
+                mobile.finishPair();
+                assertEquals(i + 3, mobile.groupDevices.length());
+            }
+            assertEquals(4, saved.get().length());
+            assertEquals("Windows", host.devices().getJSONObject(0).getString("platform"));
+            try { host.createOffer(); fail("A sixth device must not be offered a slot"); }
+            catch (IOException expected) { assertTrue(expected.getMessage().contains("пять устройств")); }
+            connections.get(0).unpair();
+            assertEquals(3, saved.get().length());
+            assertNotNull(host.createOffer());
+        } finally {
+            for (SyncTransport connection : connections) connection.close();
+        }
+    }
+
     @Test public void desktopPairExchangeAndReconnect() throws Exception {
         File root = new File(System.getProperty("user.dir"));
         while (root != null && !new File(root, "sync-service.cjs").isFile()) root = root.getParentFile();

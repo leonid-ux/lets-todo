@@ -31,6 +31,16 @@ const service = new SyncService({
   },
 });
 (async () => {
+  if (process.argv[2] === '--join') {
+    try {
+      const request = await service.pair({ host: '127.0.0.1', code: process.argv[3] });
+      await service.confirmPairing('join', true);
+      const snapshot = { version: 1, deviceId: service.state.deviceId, collections: { tasks: {} } };
+      const response = await service.exchange(snapshot);
+      process.stdout.write(JSON.stringify({ request, response, devices: service.publicState().devices }) + '\n');
+    } finally { service.stop(); fs.rmSync(profile, { recursive: true, force: true }); }
+    return;
+  }
   await service.start(); await service.createOffer();
   process.stdout.write(JSON.stringify({ host: '127.0.0.1', port: service.port, offerId: service.offer.id, publicKey: service.offer.publicKey, deviceId: service.state.deviceId, name: service.deviceName, code: service.offer.code }) + '\n');
 })().catch(error => { console.error(error); process.exit(1); });

@@ -84,16 +84,20 @@ app.whenReady().then(async () => {
       calendarAssert(selectedDate() === '2026-12-15', 'Hidden calendar goes back one day');
       calendarAssert(!todayButton.hidden && document.getElementById('current-date-heading').textContent === 'Вторник', 'Today remains available and the heading shows the selected weekday');
       const filterButton = document.getElementById('task-filter-button');
-      const priorityFilter = document.querySelector('[data-filter-priority="not-urgent"]');
+      const priorityFilter = document.getElementById('task-filter-priority-trigger');
+      const choosePriority = value => {
+        priorityFilter.click();
+        document.querySelector('#task-property-popover [data-choice-value="' + value + '"]').click();
+      };
       const firstSection = document.querySelector('.today-habits');
       const previousTop = firstSection.getBoundingClientRect().top;
       filterButton.click();
       await new Promise(requestAnimationFrame);
       const filterPanel = document.getElementById('task-filter-panel');
       calendarAssert(filterPanel.matches(':popover-open') && Math.abs(firstSection.getBoundingClientRect().top - previousTop) < .5, 'Opening the filters does not move the page below');
-      priorityFilter.click();
-      calendarAssert(priorityFilter.classList.contains('active'), 'The priority filter can be selected');
-      priorityFilter.click();
+      choosePriority('not-urgent');
+      calendarAssert(document.getElementById('task-filter-priority').value === 'not-urgent', 'The priority filter can be selected');
+      choosePriority('');
       document.getElementById('open-private-entries').click();
       await new Promise(requestAnimationFrame);
       const privateIndicator = document.getElementById('task-private-indicator');
@@ -113,16 +117,7 @@ app.whenReady().then(async () => {
       showTasks.click();
       calendarAssert(!filterPanel.matches(':popover-open') && document.activeElement === filterButton, 'Show tasks closes filters and restores focus');
       filterButton.click();
-      const selectedBackground = background('[data-task-view][aria-pressed="true"]');
-      const pixel = document.createElement('canvas').getContext('2d');
-      const overBackground = color => {
-        pixel.fillStyle = background('body');
-        pixel.fillRect(0, 0, 1, 1);
-        pixel.fillStyle = color;
-        pixel.fillRect(0, 0, 1, 1);
-        return pixel.getImageData(0, 0, 1, 1).data[0];
-      };
-      calendarAssert(overBackground(selectedBackground) > overBackground(buttonBackground), 'Selected view has a lighter background');
+      calendarAssert(!document.getElementById('running-list'), 'The day list no longer has a separate view');
       const dateSlider = document.getElementById('task-week-label');
       const panel = document.getElementById('task-calendar-panel');
       dateSlider.click();
@@ -130,15 +125,19 @@ app.whenReady().then(async () => {
       dateSlider.click();
       await Promise.all(panel.getAnimations().map(animation => animation.finished));
       calendarAssert(!panel.hidden && panel.querySelectorAll('[data-task-date]').length === 7 && dateSlider.getAttribute('aria-expanded') === 'true', 'The date opens the inline week');
+      dateSlider.click();
+      calendarAssert(!panel.hidden && !panel.inert, 'Week heading does not collapse the calendar');
       document.getElementById('task-calendar-mode').click();
       await calendarSettle();
+      dateSlider.click();
+      calendarAssert(!panel.hidden && !panel.inert, 'Month heading does not collapse the calendar');
       next.click();
       panel.querySelector('[data-task-date="2027-01-03"]').click();
       calendarAssert(!panel.hidden && selectedDate() === '2027-01-03' && document.getElementById('current-date-heading').textContent === 'Воскресенье', 'Choosing a day in the next month updates the heading and selected date');
       calendarAssert(panel.querySelectorAll('[data-task-date][tabindex="0"]').length === 1, 'The calendar has a single date in the Tab order');
       panel.querySelector('[data-task-date="2027-01-03"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
       calendarAssert(selectedDate() === '2027-01-10' && document.activeElement.dataset.taskDate === '2027-01-10', 'Down arrow moves focus to the next week in month view');
-      calendarAssert(window.letsTodoNavigation.back() && panel.inert && document.activeElement === dateSlider, 'System back closes the calendar and restores focus');
+      calendarAssert(window.letsTodoNavigation.back() && panel.inert && document.activeElement === document.getElementById('task-date-toggle'), 'System back closes the calendar and restores focus');
       await Promise.all(panel.getAnimations().map(animation => animation.finished));
       todayButton.click();
       dateSlider.click();
@@ -148,7 +147,7 @@ app.whenReady().then(async () => {
       calendarAssert(selectedDate() === '2026-12-22' && next.title === 'Следующая неделя', 'Visible week advances seven days');
       previous.click();
       document.getElementById('task-calendar-mode').click(); await calendarSettle();
-      dateSlider.click();
+      document.getElementById('task-date-toggle').click();
       next.click();
       calendarAssert(selectedDate() === '2026-12-16' && next.title === 'Следующий день', 'Hiding a month immediately restores day navigation');
       for (let day = 0; day < 16; day++) next.click();
@@ -217,10 +216,10 @@ app.whenReady().then(async () => {
         calendarAssert(grid.children.length === 7 && grid.querySelector('.selected').dataset.taskDate === '2026-12-15', 'Today and selection survive toggles');
         return 'PASS: calendar ' + innerWidth + 'px, stable labels and date sizes, expand/collapse, interrupted animation, navigation';
       })()`));
-      fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
-      fs.writeFileSync(path.join(__dirname, `../build/calendar-stable-week-${width}.png`), (await win.webContents.capturePage()).toPNG());
+      if (process.argv.includes('--capture')) fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
+      if (process.argv.includes('--capture')) fs.writeFileSync(path.join(__dirname, `../build/calendar-stable-week-${width}.png`), (await win.webContents.capturePage()).toPNG());
       await run(`(async () => { document.getElementById('task-calendar-mode').click(); await calendarSettle(); })()`);
-      fs.writeFileSync(path.join(__dirname, `../build/calendar-stable-month-${width}.png`), (await win.webContents.capturePage()).toPNG());
+      if (process.argv.includes('--capture')) fs.writeFileSync(path.join(__dirname, `../build/calendar-stable-month-${width}.png`), (await win.webContents.capturePage()).toPNG());
       await run(`(async () => { document.getElementById('task-calendar-mode').click(); await calendarSettle(); })()`);
     }
     console.log(await run(`(async () => {

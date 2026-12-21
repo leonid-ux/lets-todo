@@ -19,6 +19,7 @@ final class SyncTransport implements AutoCloseable {
     final byte[] privateKey;
     final String deviceId;
     JSONObject peer;
+    JSONArray groupDevices;
 
     SyncTransport(String deviceId, byte[] privateKey) { this.deviceId = deviceId; this.privateKey = privateKey; }
     static List<JSONObject> discover(String host) throws Exception {
@@ -55,11 +56,17 @@ final class SyncTransport implements AutoCloseable {
         input = new BufferedInputStream(socket.getInputStream());
     }
     void send(JSONObject value) throws Exception {
+        writeFrame(socket, value);
+    }
+    static void writeFrame(Socket socket, JSONObject value) throws Exception {
         byte[] bytes = SyncCrypto.utf8(value.toString() + "\n");
         if (bytes.length > MAX_FRAME) throw new IOException("Слишком много данных для одного сеанса синхронизации");
         socket.getOutputStream().write(bytes); socket.getOutputStream().flush();
     }
     JSONObject receive() throws Exception {
+        return readFrame(input);
+    }
+    static JSONObject readFrame(BufferedInputStream input) throws Exception {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         int next;
         while ((next = input.read()) != -1) {
@@ -68,10 +75,10 @@ final class SyncTransport implements AutoCloseable {
                 if ("error".equals(message.optString("type"))) throw new IOException(message.optString("message", "Подключение отклонено"));
                 return message;
             }
-            if (bytes.size() >= MAX_FRAME) throw new IOException("Ответ компьютера слишком большой");
+            if (bytes.size() >= MAX_FRAME) throw new IOException("Ответ устройства слишком большой");
             bytes.write(next);
         }
-        throw new IOException("Соединение с компьютером закрыто");
+        throw new IOException("Соединение с устройством закрыто");
     }
     JSONObject secureReceive() throws Exception {
         JSONObject frame = receive();
@@ -89,17 +96,26 @@ final class SyncTransport implements AutoCloseable {
         send(new JSONObject().put("type", "pair.request").put("version", 1).put("offerId", offerId).put("code", code).put("device", device).put("publicKey", publicKey));
         JSONObject challenge = receive();
         // The transcript order is part of protocol v1. JSON.stringify on Windows preserves this order.
-        String transcript = "{\"version\":1,\"offerId\":" + JSONObject.quote(offerId) + ",\"server\":" + JSONObject.quote(offer.getString("deviceId")) + ",\"client\":" + JSONObject.quote(deviceId) + ",\"serverPublicKey\":" + JSONObject.quote(serverKey) + ",\"clientPublicKey\":" + JSONObject.quote(publicKey) + "}";
-        if (!"pair.challenge".equals(challenge.optString("type")) || !serverKey.equals(challenge.optString("serverPublicKey")) || !MessageDigest.isEqual(SyncCrypto.hmac(sessionKey, SyncCrypto.utf8("server:" + transcript)), SyncCrypto.decode(challenge.optString("proof")))) throw new IOException("Не удалось подтвердить подлинность компьютера");
+        String transcript = pairTranscript(offerId, offer.getString("deviceId"), deviceId, serverKey, publicKey);
+        if (!"pair.challenge".equals(challenge.optString("type")) || !serverKey.equals(challenge.optString("serverPublicKey")) || !MessageDigest.isEqual(SyncCrypto.hmac(sessionKey, SyncCrypto.utf8("server:" + transcript)), SyncCrypto.decode(challenge.optString("proof")))) throw new IOException("Не удалось подтвердить подлинность устройства");
         peer = new JSONObject(offer.toString());
-        byte[] verification = SyncCrypto.hmac(sessionKey, SyncCrypto.utf8("verify:" + transcript));
+        return verificationCode(sessionKey, transcript);
+    }
+    static String pairTranscript(String offerId, String server, String client, String serverKey, String clientKey) {
+        return "{\"version\":1,\"offerId\":" + quote(offerId) + ",\"server\":" + quote(server) + ",\"client\":" + quote(client) + ",\"serverPublicKey\":" + quote(serverKey) + ",\"clientPublicKey\":" + quote(clientKey) + "}";
+    }
+    // Android JSONObject escapes solidus while JSON.stringify leaves it literal.
+    private static String quote(String value) { return JSONObject.quote(value).replace("\\/", "/"); }
+    static String verificationCode(byte[] key, String transcript) throws Exception {
+        byte[] verification = SyncCrypto.hmac(key, SyncCrypto.utf8("verify:" + transcript));
         long number = ((verification[0] & 255L) << 24) | ((verification[1] & 255L) << 16) | ((verification[2] & 255L) << 8) | (verification[3] & 255L);
         return String.format(Locale.US, "%06d", number % 1000000);
     }
     void finishPair() throws Exception {
         socket.setSoTimeout(120000);
         JSONObject response = secureReceive();
-        if (!"pair.accepted".equals(response.optString("type")) || !peer.getString("deviceId").equals(response.optString("deviceId"))) throw new IOException("Компьютер не подтвердил подключение");
+        if (!"pair.accepted".equals(response.optString("type")) || !peer.getString("deviceId").equals(response.optString("deviceId"))) throw new IOException("Устройство не подтвердило подключение");
+        groupDevices = response.optJSONArray("groupDevices");
         socket.setSoTimeout(15000);
     }
     void reconnect(JSONObject saved) throws Exception {
@@ -119,6 +135,7 @@ final class SyncTransport implements AutoCloseable {
         send(SyncCrypto.encrypt(sessionKey, new JSONObject().put("type", "sync.push").put("snapshot", snapshot)));
         JSONObject response = secureReceive();
         if (!"sync.result".equals(response.optString("type")) || !response.optBoolean("ok")) throw new IOException(response.optString("error", "Ошибка синхронизации"));
+        groupDevices = response.optJSONArray("groupDevices");
         return response.getJSONObject("snapshot");
     }
     void unpair() throws Exception {

@@ -84,26 +84,8 @@ app.whenReady().then(async () => {
       effectAssert(!document.querySelector('.habit-goal-effect'), 'Undo goal cancels particles immediately');
       return 'PASS: progressive strike, rerender continuation, undo, goal threshold, color, stable layout and cleanup';
     })()`));
-    win.setSize(390, 1000); await new Promise(resolve => setTimeout(resolve, 100));
-    console.log(await run(`(async () => {
-      document.querySelector('[data-task-view="running"]').click();
-      const row = () => document.querySelector('.running-task[data-id="wrapped"]');
-      row().querySelector('[data-running-date="' + effectToday + '"]').click(); await effectWait(70);
-      const lines = [...row().querySelectorAll('.completion-strike-line')];
-      effectAssert(lines.length > 1, 'Wrapped running-list title strikes each line');
-      const editor = row().querySelector('textarea').getBoundingClientRect();
-      effectAssert(lines.every(line => line.getBoundingClientRect().left >= editor.left - 1 && Number.parseFloat(line.style.width) <= editor.width + 1), 'Strike stays inside editable title');
-      const cell = () => document.querySelector('[data-running-habit="single"] [data-running-habit-date="' + effectToday + '"]');
-      cell().click(); await effectWait(60);
-      effectAssert(cell().querySelector('.habit-goal-effect') && getComputedStyle(cell().querySelector('.habit-goal-effect')).color === 'rgb(127, 214, 161)', 'Running-list cell celebrates in habit color');
-      cell().click(); effectAssert(!document.querySelector('.habit-goal-effect'), 'Running-list undo cancels effect');
-      await effectWait(400);
-      effectAssert(!document.querySelector('.completion-effect-layer'), 'All layers cleaned up');
-      return 'PASS: wrapped running-list strikes and colored habit-cell effects';
-    })()`));
     win.setSize(1100, 1000); await new Promise(resolve => setTimeout(resolve, 100));
     await run(`(async () => {
-      document.querySelector('[data-task-view="list"]').click();
       document.querySelector('.app-shell').scrollTop = 0;
       taskEffectRow('plain').querySelector('.task-check').click();
       habitEffectRow('count').querySelector('.habit-check').click();
@@ -123,17 +105,16 @@ app.whenReady().then(async () => {
       document.getElementById('habit-detail-minus').click();
       effectAssert(!document.querySelector('.habit-goal-effect'), 'Detail undo cancels effect');
       document.querySelector('#habit-detail-page .back-link').click();
-      document.querySelector('[data-task-view="running"]').click();
       return 'PASS: detail goal effects, rerender continuation and undo';
     })()`));
     win.webContents.debugger.attach('1.3');
     await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     console.log(await run(`(async () => {
-      document.querySelector('.running-task[data-id="plain"] [data-running-date="' + effectToday + '"]').click();
-      document.querySelector('[data-running-habit="count"] [data-running-habit-date="' + effectToday + '"]').click();
+      taskEffectRow('plain').querySelector('.task-check').click();
+      habitEffectRow('count').querySelector('.habit-check').click();
       await effectWait(40);
       effectAssert(!document.querySelector('.completion-effect-layer'), 'Reduced motion skips effects');
-      effectAssert(getComputedStyle(document.querySelector('.running-task[data-id="plain"] textarea')).textDecorationLine.includes('line-through'), 'Reduced motion keeps completion feedback');
+      effectAssert(getComputedStyle(taskEffectRow('plain').querySelector('.task-title')).textDecorationLine.includes('line-through'), 'Reduced motion keeps completion feedback');
       return 'PASS: reduced motion preserves static completion';
     })()`));
     win.webContents.debugger.detach();

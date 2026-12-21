@@ -17,10 +17,7 @@ app.disableHardwareAcceleration();
 app.whenReady().then(async () => {
   const window = new BrowserWindow({ show: false, width: 1180, height: 900, webPreferences: { partition: 'archive-tests', contextIsolation: true, offscreen: true, backgroundThrottling: false } });
   const run = code => window.webContents.executeJavaScript(code, true);
-  const load = async () => {
-    await window.loadFile(path.join(__dirname, '..', 'src', 'index.html'));
-    await window.webContents.insertCSS('*, *::before, *::after { animation: none !important; transition: none !important; }');
-  };
+  const load = () => window.loadFile(path.join(__dirname, '..', 'src', 'index.html'));
   const errors = [];
   window.webContents.on('console-message', event => { if (event.level === 'error') errors.push(event.message); });
   try {
@@ -48,7 +45,9 @@ app.whenReady().then(async () => {
       const assert = (value, message) => { if (!value) throw new Error(message); };
       const rows = () => $('#archive-list').querySelectorAll('.task');
       assert(!$('#tasks-page [data-view="archive"]') && !$('#tasks-page #clear-completed'), 'Archive controls must be absent from home');
-      click('[data-filter-priority="important"]');
+      click('#task-filter-button');
+      click('#task-filter-priority-trigger');
+      click('#task-property-popover [data-choice-value="important"]');
       click('#open-profile');
       click('[data-profile-page="profile"]');
       assert($('#workspace-dialog').open && !$('#profile-page').hidden, 'Profile must open in dialog');

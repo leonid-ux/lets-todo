@@ -24,7 +24,6 @@
   function hideEditNotice() {
     clearTimeout(noticeTimer);
     notice.hidden = true;
-    notice.textContent = '';
   }
   window.addEventListener('lets-todo:page-shown', hideEditNotice);
   window.letsTodoNotices.enableSwipe(notice, hideEditNotice);
@@ -177,15 +176,20 @@
     const title = escape(subtask.title);
     const style = inline ? 'inline-subtask' : 'subtask-row';
     const disabled = readOnly || checksDisabled;
+    const text = window.letsTodoRenderLinks?.(subtask.title) ?? title;
+    const body = inline ? `<span class="list-strike-text">${text}</span>` : text;
     return t.html`<div class="swipe-subtask" data-subtask-id="${escape(subtask.id)}">
       <div class="${style} subtask-content${subtask.completed ? ' is-completed' : ''}">
         <input class="subtask-check" type="checkbox" ${subtask.completed ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="Выполнить подзадачу: ${title}">
-        <span class="subtask-text" ${readOnly || inline ? '' : `data-subtask-edit tabindex="0" aria-label="Редактировать подзадачу: ${title}"`}>${window.letsTodoRenderLinks?.(subtask.title) ?? title}</span>
+        <span class="subtask-text" ${readOnly || inline ? '' : `data-subtask-edit tabindex="0" aria-label="Редактировать подзадачу: ${title}"`}>${body}</span>
       </div>
       ${readOnly || inline ? '' : t.html`<button class="subtask-delete" type="button" data-subtask-action="delete" aria-label="Удалить подзадачу: ${title}" title="Удалить подзадачу">${icon('x')}</button>`}
     </div>`;
   }
 
+  function inlineList(items, { expanded = true, readOnly = false } = {}) {
+    return items.length ? `<div class="inline-subtasks" ${expanded ? '' : 'hidden'}>${items.map(item => row(item, { inline: true, readOnly })).join('')}</div>` : '';
+  }
   const pendingRows = new WeakMap();
   function renderRows(lists, animate = false) {
     const root = lists[0][0];
@@ -324,5 +328,5 @@
     event.stopImmediatePropagation();
   }, true);
 
-  window.letsTodoSubtasks = { row, renderRows, composer, status, completedCount, editRows, enableRowCopy, editText, watchEdit, backFromEdit, positionNotice, hideEditNotice, announce };
+  window.letsTodoSubtasks = { row, inlineList, renderRows, composer, status, completedCount, editRows, enableRowCopy, editText, watchEdit, backFromEdit, positionNotice, hideEditNotice, announce };
 })();

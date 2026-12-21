@@ -63,7 +63,7 @@
     row.classList.add('record-property-row');
     return row;
   }
-  function inline(field, { label, symbol, value, extra = [], dropdown = false, filled = () => true }) {
+  function inline(field, { label, symbol, value, extra = [], dropdown = false, filled = () => true, tooltip = null }) {
     const details = document.createElement('details');
     details.className = `record-property-field${dropdown ? ' has-dropdown' : ''}`;
     details.dataset.propertyType = symbol;
@@ -79,10 +79,39 @@
       const text = value();
       details.querySelector('summary').classList.toggle('has-value', Boolean(filled()));
       details.querySelector('.record-property-value').textContent = text;
-      details.querySelector('.record-property-value').title = text;
+      if (tooltip) details.querySelector('summary').title = tooltip;
+      else details.querySelector('.record-property-value').title = text;
     };
     details.refreshPropertyRow();
     popover(details);
+    return details;
+  }
+  function creationType(kind, onSelect) {
+    const details = document.createElement('details');
+    details.className = 'record-property-field has-dropdown creation-kind';
+    details.dataset.kind = kind;
+    const label = t("Тип записи");
+    const summary = document.createElement("summary");
+    summary.className = "record-property-row";
+    summary.setAttribute("aria-haspopup", "dialog");
+    summary.setAttribute("aria-expanded", "false");
+    summary.title = label;
+    summary.innerHTML = `${icon(kind === "task" ? "list-checks" : "repeat")}<span class="record-property-label">${escape(label)}</span><span class="record-property-value">${escape(t(kind === "task" ? "Задача" : "Привычка"))}</span><span class="record-property-arrow" aria-hidden="true">${icon("chevron-down")}</span>`;
+    const select = document.createElement("select");
+    select.hidden = true;
+    select.setAttribute("aria-label", label);
+    for (const [value, name, symbol] of [["task", "Задача", "list-checks"], ["habit", "Привычка", "repeat"]]) {
+      const option = new Option(t(name), value, false, value === kind);
+      option.dataset.choiceIcon = symbol;
+      select.add(option);
+    }
+    details.append(summary, select);
+    select.addEventListener("change", () => { if (select.value !== kind) onSelect(select.value); });
+    summary.addEventListener("click", event => {
+      event.preventDefault();
+      select.value = kind;
+      window.letsTodoTaskProperties.picker.openChoices(select, summary);
+    });
     return details;
   }
   function refresh(root) {
@@ -94,5 +123,5 @@
   document.addEventListener('scroll', event => { if (active && !active.editor.contains(event.target)) closeWithin(active.details); }, true);
   window.addEventListener('resize', position);
   window.addEventListener('lets-todo:popover-open', event => { if (active && event.detail !== active.editor) closeWithin(active.details); });
-  window.letsTodoPropertyRows = { decorate, inline, refresh, popover, closeWithin };
+  window.letsTodoPropertyRows = { decorate, inline, refresh, popover, closeWithin, creationType };
 })();

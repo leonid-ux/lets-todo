@@ -117,11 +117,11 @@
   }
   window.letsTodoCompletionEffects = Object.freeze({
     task: id => start(`task:${id}`, 'task', 360, () => [...document.querySelectorAll(
-      `.task.completed[data-id="${CSS.escape(id)}"] .task-title, .running-task[data-id="${CSS.escape(id)}"]:has(.task-check:checked) [data-running-edit="task"], .quick-task-row[data-quick-task-id="${CSS.escape(id)}"]:has(.quick-task-check:checked) .quick-task-title`
+      `.task.completed[data-id="${CSS.escape(id)}"] .task-title, .quick-task-row[data-quick-task-id="${CSS.escape(id)}"]:has(.quick-task-check:checked) .quick-task-title`
     )]),
     cancelTask: id => cancel(`task:${id}`),
     habit: (id, date, color) => start(`habit:${id}:${date}`, 'habit', 620, () => [...document.querySelectorAll(
-      `.habit-card[data-entry-id="${CSS.escape(id)}"][data-entry-date="${date}"], .running-habit[data-running-habit="${CSS.escape(id)}"] [data-running-habit-date="${date}"], #habit-detail-page[data-goal-entry="${CSS.escape(id)}"][data-goal-date="${date}"] .habit-detail-completion`
+      `.habit-card[data-entry-id="${CSS.escape(id)}"][data-entry-date="${date}"], #habit-detail-page[data-goal-entry="${CSS.escape(id)}"][data-goal-date="${date}"] .habit-detail-completion`
     )], color || 'var(--color-success)'),
     cancelHabit: (id, date) => cancel(`habit:${id}:${date}`),
     refresh,

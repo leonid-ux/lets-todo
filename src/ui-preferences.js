@@ -68,9 +68,16 @@
   }
   applyTheme();
   systemTheme.addEventListener('change', () => { if (theme === 'system') applyTheme(); });
-  function selectPreference(name, value) {
-    const option = document.querySelector(`input[name="${name}"][value="${value}"]`);
-    if (option) option.checked = true;
+  function selectPreference(id, value) {
+    const field = document.getElementById(id);
+    if (!field) return;
+    field.value = value;
+    document.getElementById(id + "-value").textContent = field.selectedOptions[0]?.textContent || "";
+  }
+  function openPreference(id) {
+    const trigger = document.getElementById(id + "-trigger");
+    const field = document.getElementById(id);
+    trigger.addEventListener("click", () => window.letsTodoTaskProperties.picker.openChoices(field, trigger, { alignToValue: true }));
   }
   window.addEventListener('storage', event => {
     if (event.key !== themeKey) return;
@@ -90,16 +97,19 @@
     bindSettings() {
       selectPreference('app-theme', theme);
       selectPreference('app-language', language);
+      openPreference('app-theme');
+      openPreference('app-language');
       document.getElementById('app-theme').addEventListener('change', event => {
-        const { checked, value } = event.target;
-        if (!checked || !themes.includes(value)) return;
+        const { value } = event.target;
+        if (!themes.includes(value)) return;
         theme = value;
+        selectPreference('app-theme', theme);
         localStorage.setItem(themeKey, theme);
         applyTheme();
       });
       document.getElementById('app-language').addEventListener('change', event => {
-        const { checked, value } = event.target;
-        if (!checked || !languages.includes(value) || value === language) return;
+        const { value } = event.target;
+        if (!languages.includes(value) || value === language) return;
         window.dispatchEvent(new Event('lets-todo:language-changing'));
         localStorage.setItem(languageKey, value);
         sessionStorage.setItem('lets-todo.ui.restore-settings', '1');

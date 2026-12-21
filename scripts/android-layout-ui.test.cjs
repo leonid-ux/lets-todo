@@ -73,29 +73,31 @@ app.whenReady().then(async () => {
         assert(avatarControl.width > avatarControl.height && avatarControl.height === 38 && parseFloat(avatarStyle.borderRadius) >= avatarControl.height / 2, 'The profile button is a compact pill');
         assert(!document.querySelector('.day-overview'), 'The day summary is absent');
         assert(getComputedStyle($('home-light')).top === '0px', 'Gradient reaches the top of the viewport');
-        assert($('task-filter-panel').contains(document.querySelector('[data-task-view]')), 'View selector must live in filters');
+        assert(!$('running-list') && !document.querySelector('[data-task-view]'), 'Only the day list remains');
         $('task-filter-button').click(); await frame();
         const filters = $('task-filter-panel'), filterBounds = filters.getBoundingClientRect();
         assert(filterBounds.left >= 0 && filterBounds.right <= innerWidth && filterBounds.bottom <= innerHeight
           && filters.scrollWidth <= filters.clientWidth + 1, 'Filters fit the viewport without horizontal scrolling');
-        const regular = $('close-private-entries').getBoundingClientRect(), privateEntries = $('open-private-entries').getBoundingClientRect();
-        assert(regular.top === privateEntries.top && Math.abs(regular.width - privateEntries.width) < 1, 'Entry modes are equal segments on one line');
-        const priorities = [...filters.querySelectorAll('[data-filter-priority]')];
-        const priorityBounds = priorities.map(button => button.getBoundingClientRect());
-        assert(priorityBounds.every(bounds => bounds.top === priorityBounds[0].top
-          && Math.abs(bounds.width - priorityBounds[0].width) < 1), 'Priorities are equal segments on one line');
-        priorities[0].click(); priorities[1].click();
-        assert(priorities[0].getAttribute('aria-pressed') === 'false' && priorities[1].getAttribute('aria-pressed') === 'true',
-          'Selecting a priority moves selection to that segment');
+        const entryMode = $('open-private-entries');
+        assert(!entryMode.hidden && $('close-private-entries').hidden && entryMode.querySelector('.icon--chevron-right'), 'Entry mode is one chevron row');
+        const priority = $('task-filter-priority');
+        const priorityTrigger = $('task-filter-priority-trigger');
+        const choices = $('task-property-popover');
+        priorityTrigger.click();
+        const choiceBounds = choices.getBoundingClientRect();
+        assert(filters.matches(':popover-open') && choices.matches(':popover-open') && choiceBounds.left >= 0 &&
+          choiceBounds.right <= innerWidth, 'Priority dropdown fits the viewport and leaves filters open');
+        choices.querySelector('[data-choice-value="urgent"]').click();
+        priorityTrigger.click();
+        choices.querySelector('[data-choice-value="important"]').click();
+        assert(priority.value === 'important' && !$('task-property-popover').matches(':popover-open'),
+          'Selecting another priority updates the dropdown value');
         const reset = filters.querySelector('[data-filter-action="clear"]'), resetStyle = getComputedStyle(reset);
         assert(resetStyle.borderTopWidth === '0px' && resetStyle.backgroundColor === 'rgba(0, 0, 0, 0)' && resetStyle.backgroundImage === 'none',
           'Reset is a text action without a border or fill');
-        document.querySelector('[data-task-view="running"]').click();
-        assert(!$('running-list').hidden && $('task-list').hidden, 'Running mode cannot be selected through filters');
-        reset.click(); assert(!$('running-list').hidden && priorities.every(button => button.getAttribute('aria-pressed') === 'false'),
-          'Reset clears priority and preserves the selected view');
-        document.querySelector('[data-task-view="list"]').click(); assert(!$('task-list').hidden, 'Cannot restore ordinary list');
-        $('task-filter-button').click(); navigate('profile'); await frame();
+        reset.click();
+        assert(!$('task-list').hidden && priority.value === '', 'Reset clears priority without changing the day view');
+        navigate('profile'); await frame();
         const bounds = $('workspace-dialog').getBoundingClientRect();
         assert(bounds.left === 0 && Math.abs(bounds.width - innerWidth) < 1, 'Profile must fill the app width at ${width}px');
         assert($('workspace-dialog').scrollWidth <= $('workspace-dialog').clientWidth + 1, 'Profile overflows');

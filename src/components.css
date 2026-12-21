@@ -8,8 +8,9 @@
   padding: 0 var(--space-4);
   border: 1px solid var(--action-edge, var(--button-edge));
   border-radius: var(--radius-pill);
-  background-color: var(--action-fill, var(--button-fill));
-  background-image: var(--action-sheen, var(--button-sheen));
+  background-color: color-mix(in srgb, var(--action-fill, var(--button-fill)) var(--button-glass-opacity, var(--command-opacity, 91%)), transparent);
+  background-image: var(--command-highlight, var(--button-glass-highlight));
+  backdrop-filter: var(--button-glass-filter);
   box-shadow: var(--action-shadow, var(--button-rim));
   color: var(--action-text, var(--color-text));
   font: inherit;
@@ -19,27 +20,34 @@
   cursor: pointer;
 }
 .ui-button--primary {
-  --action-fill: var(--button-primary-base);
-  --action-sheen: linear-gradient(180deg, var(--action-highlight, var(--button-primary-top)), transparent);
-  --action-edge: var(--button-primary-edge);
-  --action-shadow: var(--button-primary-shadow);
-  --action-text: #fff;
+  --action-fill: var(--button-main-fill);
+  --action-fill-hover: var(--button-main-hover);
+  --action-fill-active: var(--button-main-active);
+  --action-edge: transparent;
+  --action-text: var(--button-main-text);
+  --command-opacity: 90%;
+  --command-highlight: var(--button-glass-main-highlight);
   font-size: var(--font-md);
   font-weight: 600;
 }
-@media (hover: hover) {
-  button:hover:not(:disabled) { --button-sheen: none; --action-sheen: none; --glass-sheen: none; }
-  .ui-button:hover:not(:disabled) { background-color: var(--action-fill-hover, var(--button-fill-hover)); }
-  .ui-button--primary:hover:not(:disabled) {
-    --action-fill-hover: var(--button-primary-base);
-    --action-highlight: var(--button-primary-top-hover);
-  }
+/* The bottom add button is the only brand-colored command. */
+.ui-button--quick-add-accent {
+  --action-fill: var(--quick-add-accent-fill);
+  --action-fill-hover: var(--quick-add-accent-hover);
+  --action-fill-active: var(--quick-add-accent-active);
+  --action-text: #fff;
+  --command-opacity: 91%;
+  --command-highlight: var(--button-glass-accent-highlight);
 }
-.ui-button:active:not(:disabled) { box-shadow: inset 0 1px 4px rgb(0 0 0 / .2); }
-.ui-button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+@media (hover: hover) {
+  .ui-button:hover:not(:disabled) { background-color: color-mix(in srgb, var(--action-fill-hover, var(--button-glass-hover)) var(--button-glass-opacity, var(--command-opacity, 91%)), transparent); }
+}
+.ui-button:active:not(:disabled) { background-color: color-mix(in srgb, var(--action-fill-active, var(--color-surface-hover)) var(--button-glass-opacity, var(--command-opacity, 91%)), transparent); box-shadow: none; }
+.ui-button:focus-visible { outline: var(--control-focus-outline); outline-offset: 3px; }
 .ui-button:disabled {
   border-color: var(--button-disabled-edge);
   background: var(--button-disabled-fill);
+  backdrop-filter: none;
   box-shadow: none;
   color: var(--button-disabled-text);
   cursor: default;
