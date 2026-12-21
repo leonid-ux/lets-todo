@@ -151,7 +151,7 @@ class ClientConnection {
 function readRoster(roster, hostId, localId) {
   if (!Array.isArray(roster) || roster.length > MAX_TOTAL_DEVICES) return [];
   return roster.filter(device => typeof device?.id === 'string' && device.id !== localId && device.id !== hostId)
-    .map(({ id, name, platform, status, lastConnectedAt }) => ({ id, name, platform, status, lastConnectedAt, canUnpair: false }));
+    .map(({ id, name, platform, status, pairedAt, lastConnectedAt }) => ({ id, name, platform, status, pairedAt, lastConnectedAt, canUnpair: false }));
 }
 
 class SyncService {
@@ -297,7 +297,7 @@ class SyncService {
     const peer = this.state.peer;
     const online = Boolean(this.client && !this.client.socket.destroyed);
     const devices = peer ? [
-      { id: peer.deviceId, name: peer.name, platform: peer.platform, status: online ? 'online' : 'offline', lastConnectedAt: peer.lastConnectedAt },
+      { id: peer.deviceId, name: peer.name, platform: peer.platform, status: online ? 'online' : 'offline', pairedAt: peer.pairedAt, lastConnectedAt: peer.lastConnectedAt },
       ...(peer.roster || []).map(device => online ? device : { ...device, status: 'offline' }),
     ] : this.hostedDevices();
     return { available: this.available, deviceId: this.state.deviceId, deviceName: this.deviceName, client: Boolean(peer), pairing: Boolean(this.clientPairing), addresses: localAddresses(), port: this.port, discoveryPort: DISCOVERY_PORT, offer, devices, pending: [...this.pending.values()].map(item => ({ requestId: item.requestId, device: item.device, verificationCode: item.verificationCode, expiresAt: item.expiresAt })) };
@@ -362,7 +362,7 @@ class SyncService {
       const host = response.groupDevices?.find?.(device => device.id === offer.deviceId);
       this.state.peer = {
         deviceId: offer.deviceId, name: host?.name || offer.name, platform: host?.platform || 'Windows',
-        host: offer.host, port: offer.port, publicKey: offer.publicKey, lastConnectedAt: Date.now(),
+        host: offer.host, port: offer.port, publicKey: offer.publicKey, pairedAt: Date.now(), lastConnectedAt: Date.now(),
         roster: readRoster(response.groupDevices, offer.deviceId, this.state.deviceId),
       };
       try { this.writeState(); }

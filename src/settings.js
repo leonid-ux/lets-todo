@@ -72,6 +72,7 @@
   let scanning = false;
   let pairingIssue = null;
   let pairingMethod = '';
+  let showMemberInvite = false;
   let offerDeadline = 0;
   let transferTimer = null;
   let transferError = '';
@@ -98,6 +99,9 @@
   function renderPairingFeedback() {
     const feedback = $('sync-pair-feedback');
     feedback.hidden = !pairingIssue;
+    const manual = $('sync-pair-manual');
+    manual.hidden = !(pairingIssue && pairingMethod === 'scan');
+    manual.disabled = !state.available || pairingBusy || scanning || Boolean(state.pairing);
     if (!pairingIssue) return;
     const { kind } = pairingIssue;
     const messages = {
@@ -173,7 +177,7 @@
       ? t('Не удалось запустить локальную синхронизацию. Повторите проверку или перезапустите Lets Todo на этом устройстве.')
       : t('Для синхронизации откройте приложение Lets Todo на компьютере или Android.');
     const serviceMessage = available ? (pairingIssue ? '' : state.error) : [state.error, unavailableMessage].filter(Boolean).join(' ');
-    const message = actionError || (pairingBusy && pairingMethod ? t('Ищем устройство…') : serviceMessage || '');
+    const message = actionError || serviceMessage || '';
     if (status.textContent !== message) status.textContent = message;
     status.classList.toggle('is-error', !available || Boolean(actionError || state.error));
     $('sync-retry').hidden = !api || available;
@@ -183,11 +187,23 @@
       offerDeadline = 0;
       pairingIssue ||= { kind: 'expired' };
     }
-    $('sync-create-offer').hidden = Boolean(offer);
     const devices = state.devices || [];
+    const full = devices.length >= 4;
+    const invite = $('sync-create-offer');
+    const hintVisible = Boolean(api?.groupSync && isMember() && showMemberInvite && !full);
+    invite.hidden = !(api?.createOffer || (api?.groupSync && isMember())) || full;
+    invite.setAttribute('aria-expanded', String(Boolean(offer) || hintVisible));
+    $('sync-group-full').hidden = !api?.groupSync || !full;
+    $('sync-member-invite').hidden = !hintVisible;
     $('sync-host').hidden = !api?.createOffer || isMember();
     $('sync-client').hidden = !api?.pair || (api.groupSync && (isMember() || devices.length > 0));
-    $('sync-create-offer').disabled = !available || pairingBusy || Boolean(state.pairing) || devices.length >= 4;
+    const progress = $('sync-pair-progress-text');
+    const progressMessage = pairingBusy && pairingMethod
+      ? (pairingMethod === 'scan' ? t('QR-код считан. Подключаемся…') : t('Ищем устройство…'))
+      : scanning ? t('Открываем камеру…') : '';
+    progress.previousElementSibling.hidden = !progressMessage;
+    if (progress.textContent !== progressMessage) progress.textContent = progressMessage;
+    invite.disabled = pairingBusy || Boolean(state.pairing) || (!available && !isMember());
     $('sync-connect').disabled = !available || pairingBusy || scanning || Boolean(state.pairing);
     $('sync-scan').disabled = !available || pairingBusy || scanning || Boolean(state.pairing);
     $('sync-offer').hidden = !offer;
@@ -209,9 +225,11 @@
       const status = device.status === 'online'
         ? (lastConnectedAt ? t`В сети · подключено ${dateTime(lastConnectedAt)}` : t('В сети'))
         : (lastConnectedAt ? t`Не в сети · последнее подключение ${dateTime(lastConnectedAt)}` : t('Не подключалось'));
+      const pairedAt = Number(device.pairedAt) || 0;
+      const paired = pairedAt ? '<small>' + escape(t`В группе с ${dateTime(pairedAt)}`) + '</small>' : '';
       const main = api?.groupSync && isMember() && device.canUnpair !== false;
       const action = device.canUnpair === false ? '' : t.html`<button class="ui-button ui-button--secondary" type="button" data-unpair="${escape(device.id)}" aria-label="Отвязать ${escape(device.name)}" ${unpairingDevices.has(device.id) ? 'disabled' : ''}>${main ? t('Выйти из группы') : t('Отвязать')}</button>`;
-      return t.html`<article class="sync-device"><span class="sync-device-icon">${icon(/android|ios|iphone|ipad/i.test(device.platform) ? 'smartphone' : 'monitor')}</span><div><strong>${escape(device.name)}</strong><small>${escape(deviceType(device.platform))}${main ? t(' · основное устройство') : ''}</small><small>${escape(status)}</small></div>${action}</article>`;
+      return t.html`<article class="sync-device"><span class="sync-device-icon">${icon(/android|ios|iphone|ipad/i.test(device.platform) ? 'smartphone' : 'monitor')}</span><div><strong>${escape(device.name)}</strong><small>${escape(deviceType(device.platform))}${main ? t(' · основное устройство') : ''}</small><small>${escape(status)}</small>${paired}</div>${action}</article>`;
     }).join('') : t.markup('<p class="settings-empty">Подключённых устройств пока нет.</p>');
     if (markup !== devicesMarkup) {
       const focusedDevice = document.activeElement?.dataset.unpair;
@@ -271,7 +289,11 @@
     finally { pairingBusy = false; render(); }
     if (!pairingIssue) $('sync-cancel-offer').focus({ preventScroll: true });
   }
-  $('sync-create-offer').addEventListener('click', createPairOffer);
+  $('sync-create-offer').addEventListener('click', () => {
+    if (isMember()) { showMemberInvite = !showMemberInvite; render(); return; }
+    if (state.offer?.expiresAt > Date.now()) $('sync-cancel-offer').focus({ preventScroll: true });
+    else createPairOffer();
+  });
   $('sync-cancel-offer').addEventListener('click', async () => {
     try { offerDeadline = 0; pairingIssue = null; await api.cancelOffer(); await refresh(); $('sync-create-offer').focus({ preventScroll: true }); }
     catch (error) { actionError = error.message || t('Не удалось отменить подключение'); render(); }
@@ -344,20 +366,28 @@
     async function scan() {
       if (scanning || pairingBusy || state.pairing) return;
       pairingMethod = 'scan';
-      scanning = true; render();
-      try { const result = await api.scan(); if (!result.cancelled) await connect({ qr: result.value }); }
+      scanning = true; pairingIssue = null; render();
+      try {
+        const result = await api.scan();
+        scanning = false;
+        if (!result.cancelled) await connect({ qr: result.value });
+      }
       catch { pairingIssue = { kind: 'camera' }; }
       finally { scanning = false; render(); }
     }
     if (api.scan) $('sync-scan').addEventListener('click', scan);
+    const showManualCode = () => {
+      $('sync-code-options').open = true;
+      $('sync-connect-code').focus();
+      $('sync-connect-code').select();
+    };
+    $('sync-pair-manual').addEventListener('click', showManualCode);
     $('sync-pair-retry').addEventListener('click', () => {
       if (!pairingIssue) return;
       if (!pairingMethod) return createPairOffer();
       if (pairingIssue.kind === 'network' && pairingIssue.options) return connect(pairingIssue.options);
       if (api.scan && pairingIssue.kind !== 'camera' && pairingMethod === 'scan') return scan();
-      $('sync-code-options').open = true;
-      $('sync-connect-code').focus();
-      $('sync-connect-code').select();
+      showManualCode();
     });
   } else $('sync-pair-retry').addEventListener('click', createPairOffer);
   let syncNoticeTimer;

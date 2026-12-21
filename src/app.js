@@ -624,7 +624,7 @@
     }
   });
   window.letsTodoExports = {
-    tasks: () => ({ exportedAt: new Date().toISOString(), profile: { name: profile.name, emoji: profile.emoji }, tasks, tags: readTagCatalog() }),
+    tasks: () => ({ exportedAt: new Date().toISOString(), profile: { name: profile.name, emoji: profile.emoji }, tasks: tasks.filter(taskIsVisible), tags: readTagCatalog() }),
     statistics: () => ({ exportedAt: new Date().toISOString(), periods: Object.fromEntries(['week', 'month', 'all'].map(period => { const bounds = periodBounds(period); const habits = habitStatistics(bounds); return [period, { completedTasks: completedTaskCount(tasks, bounds), achievedHabitGoals: habits.reached, habitRegularityPercent: habits.percent, habits: habits.rows.map(row => ({ name: row.name, achievedDays: row.reached, eligibleDays: row.eligibleDays, percent: row.percent })), eventsTotal: eventCount(bounds) }]; })) }),
   };
   const tagUses = id => tasks.filter(task => !task.archiveClearedAt && (task.tags || []).some(tag => tagId(tag) === id));
@@ -1634,6 +1634,7 @@
   quickTagToggle.title = t('Теги');
   if (window.location.hash !== '#quick-add') {
     quickProperties.replaceChildren($('quick-add-date').closest('details'), $('quick-add-time').closest('details'), $('quick-add-priority').closest('details'), quickTagToggle, $('quick-add-repeat').closest('details'), $('quick-add-reminder').closest('details'));
+    quickProperties.append($('quick-task-privacy-row'));
     $('quick-add-title').classList.add('visually-hidden');
     $('quick-add-title').parentElement.querySelector('.eyebrow').hidden = true;
     $('quick-add-title').after(quickComposer, $('quick-task-description'));
@@ -1644,7 +1645,7 @@
     const quickTagSlot = document.createElement('div');
     quickTagSlot.className = 'record-properties';
     quickTagToggle.before(quickTagSlot);
-    quickTagSlot.append(quickTagToggle);
+    quickTagSlot.append(quickTagToggle, $('quick-task-privacy-row'));
   }
   if (window.location.hash !== '#quick-add') {
     const habitEditor = $('habit-editor-modal');
@@ -1849,7 +1850,9 @@
     composer.setAttribute('aria-expanded', 'false');
     openCreatedTask = false;
   };
+  let draftPrivateOverride = null;
   const resetQuickAdd = () => {
+    draftPrivateOverride = null;
     editedDraftFields.clear();
     mainInput.clear();
     clearDraftDescription('task-draft-description');
@@ -1975,6 +1978,7 @@
     const reminder = $('draft-reminder').value;
     const options = {
       reminderMinutes: values.dueTime ? reminder === 'auto' ? 10 : Number(reminder) : 0,
+      private: draftPrivateOverride ?? Boolean(window.letsTodoPrivateEntries?.canShow()),
     };
     const shouldOpen = openCreatedTask;
     openCreatedTask = false;
@@ -2002,6 +2006,7 @@
       priority: $('quick-add-priority').value || null,
       recurrence: $('quick-add-repeat').value === 'custom' ? parsed.recurrence : $('quick-add-repeat').value ? window.letsTodoTaskLanguage.parse($('quick-add-repeat').value, { fallbackDate: explicitDate || today() }).recurrence : null,
       reminderMinutes: explicitTime ? reminderMinutes : 0,
+      private: $('quick-task-private').checked,
     };
     createTask(rawTitle, parsed, () => {
       if (quickAddFromDraft) resetQuickAdd();
@@ -2209,8 +2214,6 @@
   const detailReminderRow = $('task-reminder').closest('.task-detail-select-chip');
   taskPropertyRows.decorate(detailRepeatRow, t('Повтор'), detailRepeatRow.querySelector('.task-detail-chip-label'));
   taskPropertyRows.decorate(detailReminderRow, t('Напоминание'), detailReminderRow.querySelector('.task-detail-chip-label'));
-  taskPropertyRows.decorate($('task-detail-access'), t('Доступ'));
-  $('task-detail-access').classList.add('record-property-static');
   $('task-detail-schedule').classList.add('record-property-editor');
   taskProperties.append(detailScheduleToggle, $('task-detail-schedule'), $('task-detail-time-toggle'), detailPriority, detailTagToggle, detailReminderRow, detailRepeatRow, $('task-detail-access'));
   const detailTagMenu = bindTaskTagMenu(detailTagToggle, detailTagPicker, detailModal);
@@ -2285,7 +2288,7 @@
     const task = tasks.find(item => item.id === detailTaskId);
     if (!task || !taskIsVisible(task)) return closeTaskDetail();
     updateTaskCompletion(task);
-    $('task-detail-access').hidden = !task.private;
+    $('task-detail-private').checked = Boolean(task.private);
     $('task-detail-private-action').textContent = task.private ? t('Вернуть в обычные задачи') : t('Перенести задачу в личные');
     const title = $('task-detail-name');
     if (!fromDeviceSync || document.activeElement !== title) title.innerHTML = renderTaskEditor(task.title);
@@ -2382,15 +2385,20 @@
     detailMenu.querySelector('summary').focus({ preventScroll: true });
     task.startedAt = null; save(); renderTaskDetail();
   });
-  $('task-detail-toggle-private').addEventListener('click', () => {
+  function changeDetailPrivacy(value, returnFocus) {
     const task = tasks.find(item => item.id === detailTaskId);
-    if (!task) return;
+    if (!task || !taskIsVisible(task)) return;
     detailMenu.open = false;
-    task.private = !task.private;
+    task.private = value;
     save();
     renderTaskDetail();
-    if (detailTaskId) detailMenu.querySelector('summary').focus({ preventScroll: true });
+    if (detailTaskId) returnFocus?.focus({ preventScroll: true });
+  }
+  $('task-detail-toggle-private').addEventListener('click', () => {
+    const task = tasks.find(item => item.id === detailTaskId);
+    if (task) changeDetailPrivacy(!task.private, detailMenu.querySelector('summary'));
   });
+  $('task-detail-private').addEventListener('change', event => changeDetailPrivacy(event.target.checked, event.target));
   const recordDeleteDialog = $('record-delete-dialog');
   let pendingConfirmation;
   window.letsTodoConfirmDestructiveAction = ({ title, description, confirmLabel = t('Удалить'), onConfirm, returnFocus }) => {
@@ -2615,6 +2623,8 @@
   let quickAddFromDraft = false;
   let quickAddSourceReminder = '0';
   let quickAddReminderEdited = false;
+  let quickPrivacyEdited = false;
+  $('quick-task-private').addEventListener('change', () => { quickPrivacyEdited = true; });
   $('quick-add-reminder').addEventListener('change', () => { quickAddReminderEdited = true; });
   const openQuickAdd = (date = document.body.classList.contains('quick-window') ? '' : today(), { fromDraft = false } = {}) => {
     quickAddModal.classList.remove('creation-kind-habit');
@@ -2627,6 +2637,8 @@
     quickAddFromDraft = fromDraft;
     quickAddSourceReminder = draftReminderValue;
     quickAddReminderEdited = false;
+    quickPrivacyEdited = fromDraft && draftPrivateOverride !== null;
+    $('quick-task-private').checked = (fromDraft ? draftPrivateOverride : null) ?? Boolean(window.letsTodoPrivateEntries?.canShow());
     quickDefaultDate = date || '';
     quickEditedFields.clear();
     quickTagMenu.close();
@@ -2673,6 +2685,7 @@
       }
       if (quickTagsEdited) { editedDraftFields.add('tags'); draftFields.tags.value = tags; }
       $('task-draft-description').value = $('quick-task-description').value;
+      if (quickPrivacyEdited) draftPrivateOverride = $('quick-task-private').checked;
       $('draft-reminder').value = quickAddReminderEdited ? $('quick-add-reminder').value : quickAddSourceReminder;
       refreshDraftOptionLabels();
       quickInput.clear();

@@ -1103,8 +1103,8 @@ html:not(.platform-android) .app-shell { height: 100dvh; padding-top: calc(var(-
 .task-icon-button:hover { background-color: var(--button-fill-hover); color: var(--color-text); }
 .task-icon-button:focus-visible { outline: var(--control-focus-outline); outline-offset: 3px; }
 #task-list .task, #task-list .today-empty { border-bottom: 0; }
-#task-list { --task-check-label-gap: var(--space-2); --day-entry-gap: calc(var(--task-check-label-gap) - (var(--row-control-size) - var(--task-check-mark-size)) / 2); }
-#task-list .task { padding-inline: var(--space-3); column-gap: var(--day-entry-gap); }
+#task-list { --day-entry-icon-slot: 24px; --task-check-label-gap: var(--space-2); --day-entry-gap: calc(var(--task-check-label-gap) - (var(--day-entry-icon-slot) - var(--task-check-mark-size)) / 2); }
+#task-list .task { --row-control-size: var(--day-entry-icon-slot); padding-inline: var(--space-3); column-gap: var(--day-entry-gap); }
 #task-list :is(.task-title, .day-habit-rows .habit-card .habit-name) { line-height: 20px; }
 #task-list .task-title { position: relative; inset-block-start: -1px; }
 #task-list .inline-subtasks { position: relative; inset-block-start: -4px; }
@@ -1945,7 +1945,7 @@ body #task-detail-modal.record-screen { isolation: isolate; }
   flex: 0 0 var(--quick-add-control-size);
   border: 1px solid var(--button-edge);
   background: var(--floating-glass-control);
-  box-shadow: var(--quick-add-control-shadow);
+  box-shadow: none;
   backdrop-filter: var(--floating-glass-filter);
 }
 #tasks-page .quick-add-bar > #quick-add {
@@ -1978,7 +1978,7 @@ body #task-detail-modal.record-screen { isolation: isolate; }
 }
 #tasks-page .quick-add-bar > #task-filter-button:is(:hover, [aria-expanded="true"]) { background-color: color-mix(in srgb, var(--color-text) 12%, var(--floating-glass-control)); }
 #task-filter-controls:not([hidden]) { display: grid; gap: var(--space-3); }
-#task-filter-panel { width: min(368px, calc(100vw - 16px)); padding: var(--space-4); overflow: auto; overscroll-behavior: contain; }
+#task-filter-panel { width: min(368px, calc(100vw - 16px)); padding: var(--space-4); overflow: auto; overscroll-behavior: contain; box-shadow: 0 12px 32px rgb(0 0 0 / .26); }
 #task-filter-controls h2 { margin: 0; font-size: var(--font-lg); font-weight: 650; }
 #open-tag-manager {
   display: grid;
@@ -2255,7 +2255,7 @@ body #habit-editor-modal.record-screen .habit-editor-sheet { background: transpa
   background: none;
   box-shadow: none;
 }
-#task-list .task-meta.task-schedule { position: relative; inset-block-start: -2px; }
+#task-list .task-meta.task-schedule { position: relative; inset-block-start: -4px; }
 #task-list .task-meta, #task-list .task-meta :is(.due-badge, .priority-badge, .task-tag, .task-started-state) { cursor: pointer; }
 #task-list .due-badge { text-transform: none; }
 #task-list .task-link-tag { filter: none; }
@@ -2303,6 +2303,7 @@ body #habit-editor-modal.record-screen .habit-editor-sheet { background: transpa
   border-color: var(--color-text-muted);
   color: var(--color-text);
 }
+#tasks-page .quick-add-bar > #task-filter-button:focus-visible { border-color: transparent; outline-offset: -1px; }
 #task-filter-count {
   position: absolute;
   inset: -2px -3px auto auto;
@@ -2328,6 +2329,8 @@ body #habit-editor-modal.record-screen .habit-editor-sheet { background: transpa
   .timer-views-controls .timer-week-nav button { width: 44px; height: 44px; }
   .task { --row-control-size: 44px; }
   .task > .task-check { margin-block-start: -10px; }
+  /* Keep the tap target large without moving the shared text and icon columns. */
+  #task-list .task > .task-check { width: 44px; height: 44px; padding: 0; justify-self: center; }
 }
 :is(.habit-property-palette button, .habit-property-icons button):is(:hover, [aria-pressed="true"]) {
   background-image: var(--glass-sheen);
@@ -2469,11 +2472,16 @@ body :is(.settings-segment, .task-view-switcher, .habit-chart-periods) {
 @media (pointer: coarse) {
   .settings-segment label > span { min-height: var(--segment-option-height); }
   .habit-property-form .settings-toggle-row,
-  #task-filter-panel :is(.task-filter-options button, #open-tag-manager, [data-filter-action="clear"]) { min-height: 44px; }
+  #task-filter-panel :is(#open-tag-manager, [data-filter-action="clear"]) { min-height: 44px; }
+  #task-filter-panel .task-filter-options .task-tag { min-height: 32px; }
   #open-tag-manager { inline-size: 44px; }
 }
 .sync-pair-steps { display: grid; gap: var(--space-1); margin: var(--space-3) 0; padding-inline-start: var(--space-5); color: var(--color-text-muted); }
 .sync-pair-feedback { margin-block-start: var(--space-3); }
+.sync-pair-progress:has(.sync-progress-spinner:not([hidden])) { display: flex; align-items: center; gap: var(--space-2); margin-block-start: var(--space-3); color: var(--color-text-muted); font-size: var(--font-sm); }
+.sync-progress-spinner:not([hidden]) { flex: 0 0 16px; height: 16px; border: 2px solid var(--color-border); border-block-start-color: var(--color-text-muted); border-radius: 50%; animation: task-refresh-spin 800ms linear infinite; }
+@media (prefers-reduced-motion: reduce) { .sync-progress-spinner:not([hidden]) { animation: none; } }
+.sync-pair-section > :is(#sync-group-full, #sync-member-invite) { margin-block-start: var(--space-2); }
 .sync-pair-feedback .update-status { margin-block: 0 var(--space-2); }
 :root[data-theme="light"] body {
   --floating-glass-panel: rgb(250 251 253 / .78);
@@ -2681,7 +2689,8 @@ body:not(.quick-window) #quick-add-modal .quick-add-modal-form .record-name-inpu
   line-height: 1.25;
 }
 body:not(.quick-window) #quick-add-modal .quick-add-modal-form { display: contents; }
-body:not(.quick-window) #quick-add-modal .quick-add-modal-form > .record-properties { margin-block: var(--space-6) var(--space-4); border-bottom: 1px solid var(--color-border); padding-bottom: var(--space-4); }
+body:not(.quick-window) #quick-add-modal .quick-add-modal-form > .record-properties { margin-block: var(--space-6) var(--space-4); border-block: 0; padding-bottom: var(--space-4); }
+body:not(.quick-window) #quick-add-modal #quick-task-privacy-row { border-block: 0; }
 body:not(.quick-window) #quick-add-modal :is(.quick-add-modal-form > footer.task-detail-footer, #habit-editor-form > footer) {
   position: sticky;
   z-index: 1;
@@ -2708,7 +2717,7 @@ body:not(.quick-window) #quick-add-modal :is(.quick-add-modal-form > footer.task
 #tasks-page #task-list > .day-habit-rows #today-habit-list { gap: 0; }
 #tasks-page .day-habit-rows :is(#today-habit-list, .today-habits-completed > .habit-list) > .habit-card,
 #tasks-page .upcoming-timers > .habit-card {
-  --habit-icon-size: var(--row-control-size);
+  --habit-icon-size: var(--day-entry-icon-slot);
   --habit-label-gap: var(--day-entry-gap);
   --habit-card-padding: var(--space-2);
   padding-inline: var(--space-3);
@@ -2716,8 +2725,8 @@ body:not(.quick-window) #quick-add-modal :is(.quick-add-modal-form > footer.task
 }
 #tasks-page .day-habit-rows .habit-card > .inline-subtasks { grid-column: 2 / -1; margin-block-start: 0; }
 #tasks-page .day-habit-rows #today-habit-list > .habit-card::before { content: none; }
-#tasks-page .day-habit-rows .habit-card > .habit-entry-icon { width: 24px; height: 24px; }
-#tasks-page .day-habit-rows .habit-card > .habit-entry-icon .icon { width: 15px; height: 15px; }
+#task-list :is(.day-habit-rows, .upcoming-timers) .habit-card > .habit-entry-icon { width: var(--day-entry-icon-slot); height: var(--day-entry-icon-slot); }
+#task-list :is(.day-habit-rows, .upcoming-timers) .habit-card > .habit-entry-icon .icon { width: 15px; height: 15px; }
 #tasks-page .habit-card-actions :is(.habit-minus, .habit-check[data-count-change], .timer-play)::before {
   width: calc(var(--task-action-size) + 4px);
   height: calc(var(--task-action-size) - 6px);

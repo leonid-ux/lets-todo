@@ -312,14 +312,16 @@
         <section class="settings-section sync-pair-section">
           <h2 id="sync-connections-heading" tabindex="-1">Подключить устройство</h2>
           <p>Подключите устройства к одной локальной сети.</p>
+          <div class="settings-actions"><button id="sync-create-offer" class="ui-button ui-button--secondary" type="button" aria-controls="sync-offer sync-member-invite" aria-expanded="false">Добавить устройство</button></div>
+          <p id="sync-group-full" hidden>В группе уже пять устройств. Чтобы добавить новое, освободите место на основном устройстве.</p>
           <div id="sync-host">
             <p>Создайте код здесь, чтобы добавлять устройства в группу. Для обмена держите Lets Todo открытым на этом устройстве.</p>
-            <div class="settings-actions"><button id="sync-create-offer" class="ui-button ui-button--secondary" type="button">Показать QR и код</button></div>
             <div id="sync-offer" class="sync-offer" hidden>
               <div class="sync-qr-wrap"><img id="sync-qr" alt="QR-код для подключения устройства"></div>
               <div class="sync-offer-details"><span class="muted">Одноразовый код</span><strong id="sync-code" class="sync-code">—</strong><p id="sync-offer-expiry" class="muted"></p><small>Адрес в сети: <span id="sync-network-address"></span></small><button id="sync-cancel-offer" class="text-link" type="button">Отменить подключение</button></div>
             </div>
           </div>
+          <p id="sync-member-invite" class="sync-member-invite" hidden>Чтобы добавить ещё одно устройство, откройте QR и код на основном устройстве группы.</p>
           <div id="sync-client" hidden>
             <div class="settings-actions"><button id="sync-scan" class="ui-button ui-button--secondary" type="button">Сканировать QR</button></div>
             <details id="sync-code-options" class="settings-disclosure">
@@ -330,10 +332,13 @@
                 <button id="sync-connect" class="ui-button ui-button--primary" type="submit">Подключить</button>
               </form>
             </details>
+            <div class="sync-pair-progress" role="status" aria-live="polite">
+              <span class="sync-progress-spinner" aria-hidden="true" hidden></span><span id="sync-pair-progress-text"></span>
+            </div>
           </div>
           <div id="sync-pair-feedback" class="sync-pair-feedback" hidden>
             <p id="sync-pair-message" class="update-status is-error" role="status"></p>
-            <button id="sync-pair-retry" class="ui-button ui-button--secondary" type="button"></button>
+            <div class="settings-actions"><button id="sync-pair-retry" class="ui-button ui-button--secondary" type="button"></button><button id="sync-pair-manual" class="ui-button ui-button--secondary" type="button" hidden>Ввести код вручную</button></div>
           </div>
           <p id="sync-service-status" class="update-status" role="status"></p>
           <button id="sync-retry" class="ui-button ui-button--secondary" type="button" hidden>Повторить проверку</button>
@@ -415,6 +420,7 @@
         <div id="quick-task-title" class="quick-input task-composer" contenteditable="true" role="textbox" aria-multiline="false" data-placeholder="Что нужно сделать?"></div><textarea id="quick-task-description" class="task-draft-description" rows="2" aria-label="Подпись задачи" placeholder="Подпись задачи…" hidden></textarea>
         <button id="quick-task-tag-toggle" class="task-detail-chip" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="quick-task-tag-picker"><span data-icon="tag"></span><span id="quick-task-tag-value">Теги</span></button>
         <section class="full-add-properties"><label><span>Дата</span><input id="quick-add-date" class="task-property-input" type="date"></label><label><span>Время</span><input id="quick-add-time" class="task-property-input" type="time"></label><label><span>Напомнить</span><select id="quick-add-reminder" class="task-property-select"><option value="0">Не напоминать</option><option value="10">За 10 минут</option><option value="30">За 30 минут</option><option value="60">За 1 час</option></select></label><label><span>Приоритет</span><select id="quick-add-priority" class="task-property-select"><option value="">Без приоритета</option><option value="important">Важно</option><option value="urgent">Срочно</option><option value="not-urgent">Не срочно</option></select></label><label><span>Повтор</span><select id="quick-add-repeat" class="task-property-select"><option value="">Не повторяется</option><option value="каждый день">Каждый день</option><option value="по будням">По будням</option><option value="каждую неделю">Каждую неделю</option><option value="каждый месяц">Каждый месяц</option><option value="custom" hidden>Другой повтор</option></select></label></section>
+        <label id="quick-task-privacy-row" class="ui-setting-row settings-toggle-row record-property-switch"><span data-icon="lock-keyhole"></span><span><strong id="quick-task-private-label">Личная запись</strong><small id="quick-task-private-description">Скрыть из общего списка и календаря</small></span><input id="quick-task-private" type="checkbox" role="switch" aria-labelledby="quick-task-private-label" aria-describedby="quick-task-private-description"><i aria-hidden="true"></i></label>
         <footer class="task-detail-footer"><button class="ui-button ui-button--primary" type="submit">Создать задачу</button></footer>
       </form>
       <div class="quick-add-list-header"><span>Активные задачи</span><span id="quick-active-count"></span></div>
@@ -451,7 +457,7 @@
           <button id="task-detail-priority" class="task-detail-chip" type="button" aria-haspopup="dialog" aria-expanded="false"><span data-icon="flag"></span><span id="task-detail-priority-label">Приоритет</span></button>
           <button id="task-detail-tag-toggle" class="task-detail-chip" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="task-detail-tag-picker"><span data-icon="tag"></span><span id="task-detail-tag-value">Теги</span></button>
           <div class="task-detail-chip task-detail-select-chip task-detail-reminder-chip"><span data-icon="bell"></span><span class="task-detail-chip-label" aria-hidden="true">Напомнить</span><select id="task-reminder" aria-label="Напоминание" data-placeholder="Напомнить"><option value="0" data-choice-icon="bell-off">Не напоминать</option><option value="10" data-choice-icon="clock">За 10 минут</option><option value="30" data-choice-icon="clock">За 30 минут</option><option value="60" data-choice-icon="clock">За 1 час</option></select></div>
-          <span id="task-detail-access" class="task-detail-chip task-detail-access-chip" hidden><span data-icon="lock-keyhole"></span><span>Личная</span></span>
+          <label id="task-detail-access" class="ui-setting-row settings-toggle-row record-property-switch"><span data-icon="lock-keyhole"></span><span><strong id="task-detail-private-label">Личная запись</strong><small id="task-detail-private-description">Скрыть из общего списка и календаря</small></span><input id="task-detail-private" type="checkbox" role="switch" aria-labelledby="task-detail-private-label" aria-describedby="task-detail-private-description"><i aria-hidden="true"></i></label>
         </div>
         <section id="task-detail-schedule" class="task-detail-panel task-detail-schedule property-surface" aria-label="Дата и время" hidden>
           <label class="ui-setting-row habit-form-field"><span>Дата</span><input id="task-detail-date" class="ui-input" type="date"></label>

@@ -83,7 +83,7 @@ public class DeviceSyncPlugin extends Plugin {
         if (saved != null) {
             boolean online = transport.connected() && !pairing;
             devices.put(new JSONObject().put("id", saved.getString("deviceId")).put("name", saved.optString("name", "Устройство"))
-                .put("platform", saved.optString("platform", "Windows")).put("status", online ? "online" : "offline").put("lastConnectedAt", lastConnectedAt));
+                .put("platform", saved.optString("platform", "Windows")).put("status", online ? "online" : "offline").put("pairedAt", saved.optLong("pairedAt")).put("lastConnectedAt", lastConnectedAt));
             for (int i = 0; i < roster.length(); i++) {
                 JSONObject member = new JSONObject(roster.getJSONObject(i).toString());
                 if (!online) member.put("status", "offline");
@@ -158,7 +158,7 @@ public class DeviceSyncPlugin extends Plugin {
                 } else {
                     others.put(new JSONObject().put("id", id).put("name", device.optString("name"))
                         .put("platform", device.optString("platform")).put("status", device.optString("status"))
-                        .put("lastConnectedAt", device.optLong("lastConnectedAt")).put("canUnpair", false));
+                        .put("pairedAt", device.optLong("pairedAt")).put("lastConnectedAt", device.optLong("lastConnectedAt")).put("canUnpair", false));
                 }
             }
         }
@@ -234,6 +234,7 @@ public class DeviceSyncPlugin extends Plugin {
         transport.finishPair();
         // Persist only after the user has checked the verification code on both devices.
         saved = transport.peer; saved.remove("code"); saved.remove("expiresAt");
+        saved.put("pairedAt", System.currentTimeMillis());
         rememberRoster();
         lastConnectedAt = System.currentTimeMillis(); lastSync = lastConnectedAt;
         if (!prefs.edit().putString("peer", saved.toString()).putString("roster", roster.toString())

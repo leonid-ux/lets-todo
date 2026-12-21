@@ -4,13 +4,10 @@ The complete release history of Lets Todo, kept independently of installers and 
 
 ## 0.5.0
 
-- Connect up to five Windows and Android devices in a local group. Either platform can host the group. Records sync while the host is online.
-- Tasks and habits now share one daily list. Check off habit and timer subtasks directly on the home screen.
-- Schedule timers daily, on weekdays, or on selected days. Skip a habit or timer for today or complete it early without changing its schedule. Existing pauses stay in effect.
-- Switch between a task and a habit while creating an entry. Quick add and the full form share a tag list. Your draft and selected tags are preserved when you return from managing tags.
-- The Data tab brings together exports, storage usage, and an option to delete records with confirmation. Clearing records preserves your profile and settings.
-- The Week Plan list view has been removed. The calendar still offers week and month views. Open private entries from the entry mode setting in Filters.
-- On Windows, tasks and habits open with a single click. Right-click for the context menu or press Escape to close an entry.
+- Tasks, habits, and timers share one list, with inline subtasks and flexible timer schedules.
+- Create tasks and habits in one form. Private entries stay on the device.
+- Sync up to five devices on a local network through the main device, using a QR code or manual code.
+- Updated filters, settings, exports, and data management.
 
 ## 0.4.6
 

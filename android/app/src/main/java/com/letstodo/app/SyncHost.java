@@ -129,7 +129,7 @@ final class SyncHost implements AutoCloseable {
         for (JSONObject member : members.values()) {
             String memberId = member.getString("id");
             result.put(new JSONObject().put("id", memberId).put("name", member.optString("name"))
-                .put("platform", member.optString("platform")).put("lastConnectedAt", member.optLong("lastConnectedAt"))
+                .put("platform", member.optString("platform")).put("pairedAt", member.optLong("pairedAt")).put("lastConnectedAt", member.optLong("lastConnectedAt"))
                 .put("status", connected.containsKey(memberId) ? "online" : "offline"));
         }
         return result;
@@ -242,8 +242,11 @@ final class SyncHost implements AutoCloseable {
             String memberId = request.device.getString("id");
             synchronized (this) {
                 if (closed || (!members.containsKey(memberId) && members.size() >= MAX_MEMBERS)) throw new IOException(FULL);
+                JSONObject existing = members.get(memberId);
+                long now = System.currentTimeMillis();
+                long pairedAt = existing == null ? now : existing.optLong("pairedAt", now);
                 JSONObject previous = members.put(memberId, new JSONObject(request.device.toString()).put("publicKey", request.publicKey)
-                    .put("lastConnectedAt", System.currentTimeMillis()));
+                    .put("pairedAt", pairedAt).put("lastConnectedAt", now));
                 try { save(); }
                 catch (Exception error) {
                     if (previous == null) members.remove(memberId); else members.put(memberId, previous);
