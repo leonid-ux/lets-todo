@@ -38,11 +38,11 @@ app.whenReady().then(async () => {
       return 'PASS: click keeps description hidden, explicit Tab navigation and Shift Enter does not submit';
     })()`));
     if (process.argv.includes('--screenshots')) {
-      fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
+      fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true });
       for (const width of [1100, 390]) {
         win.setSize(width, 900);
         await new Promise(resolve => setTimeout(resolve, 250));
-        fs.writeFileSync(path.join(__dirname, '../build/task-draft-description-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
+        fs.writeFileSync(path.join(__dirname, '../test-artifacts/task-draft-description-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
       }
       win.setSize(1100, 900);
     }
@@ -187,7 +187,7 @@ app.whenReady().then(async () => {
       return 'PASS: persistence after reload and editing a long description';
     })()`));
     if (process.argv.includes('--screenshots')) {
-      fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
+      fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true });
       for (const width of [1100, 390]) {
         win.setSize(width, 900);
         await new Promise(resolve => setTimeout(resolve, 200));
@@ -196,7 +196,7 @@ app.whenReady().then(async () => {
         await run(`(() => { const sheet = document.querySelector('.task-detail-sheet'); if (sheet.scrollWidth > sheet.clientWidth) throw new Error('Description editor overflows: ' + sheet.scrollWidth + '/' + sheet.clientWidth); })()`);
         await win.webContents.capturePage();
         await new Promise(resolve => setTimeout(resolve, 150));
-        fs.writeFileSync(path.join(__dirname, '../build/task-description-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
+        fs.writeFileSync(path.join(__dirname, '../test-artifacts/task-description-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
       }
     }
     win.setContentSize(320, 900);

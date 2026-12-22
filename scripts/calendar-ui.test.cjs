@@ -216,10 +216,10 @@ app.whenReady().then(async () => {
         calendarAssert(grid.children.length === 7 && grid.querySelector('.selected').dataset.taskDate === '2026-12-15', 'Today and selection survive toggles');
         return 'PASS: calendar ' + innerWidth + 'px, stable labels and date sizes, expand/collapse, interrupted animation, navigation';
       })()`));
-      if (process.argv.includes('--capture')) fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
-      if (process.argv.includes('--capture')) fs.writeFileSync(path.join(__dirname, `../build/calendar-stable-week-${width}.png`), (await win.webContents.capturePage()).toPNG());
+      if (process.argv.includes('--capture')) fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true });
+      if (process.argv.includes('--capture')) fs.writeFileSync(path.join(__dirname, `../test-artifacts/calendar-stable-week-${width}.png`), (await win.webContents.capturePage()).toPNG());
       await run(`(async () => { document.getElementById('task-calendar-mode').click(); await calendarSettle(); })()`);
-      if (process.argv.includes('--capture')) fs.writeFileSync(path.join(__dirname, `../build/calendar-stable-month-${width}.png`), (await win.webContents.capturePage()).toPNG());
+      if (process.argv.includes('--capture')) fs.writeFileSync(path.join(__dirname, `../test-artifacts/calendar-stable-month-${width}.png`), (await win.webContents.capturePage()).toPNG());
       await run(`(async () => { document.getElementById('task-calendar-mode').click(); await calendarSettle(); })()`);
     }
     console.log(await run(`(async () => {

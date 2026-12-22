@@ -47,8 +47,8 @@ app.whenReady().then(async () => {
           }
         })()`);
         if (process.argv.includes('--screenshots')) {
-          fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true }); await win.webContents.capturePage();
-          fs.writeFileSync(path.join(__dirname, '../build/habit-actions-' + width + '-' + theme + '-' + String(enabled) + '.png'), (await win.webContents.capturePage()).toPNG());
+          fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true }); await win.webContents.capturePage();
+          fs.writeFileSync(path.join(__dirname, '../test-artifacts/habit-actions-' + width + '-' + theme + '-' + String(enabled) + '.png'), (await win.webContents.capturePage()).toPNG());
         }
       }
     }

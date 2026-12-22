@@ -195,9 +195,18 @@
   let firstActiveSession = null;
   let openSessionCount = 0;
   const sessionsByTimer = new Map();
+  const openSessionsByTimer = new Map();
+  const closedDayTotals = new Map();
+  const closedTimerStatistics = new Map();
+  let indexedTimezoneOffset;
   function updateSessionIndex() {
-    if (indexedSessions === sessions && indexedSessionCount === sessions.length) return;
+    const timezoneOffset = new Date().getTimezoneOffset();
+    if (indexedSessions === sessions && indexedSessionCount === sessions.length && indexedTimezoneOffset === timezoneOffset) return;
     sessionsByTimer.clear();
+    openSessionsByTimer.clear();
+    closedDayTotals.clear();
+    closedTimerStatistics.clear();
+    indexedTimezoneOffset = timezoneOffset;
     firstActiveSession = null;
     openSessionCount = 0;
     for (const session of sessions) {
@@ -208,7 +217,11 @@
       }
       group.push(session);
       if (!firstActiveSession && !session.endedAt) firstActiveSession = session;
-      if (session.endedAt == null) openSessionCount++;
+      if (session.endedAt == null) {
+        openSessionCount++;
+        if (!openSessionsByTimer.has(session.timerId)) openSessionsByTimer.set(session.timerId, []);
+        openSessionsByTimer.get(session.timerId).push(session);
+      }
     }
     indexedSessions = sessions;
     indexedSessionCount = sessions.length;
@@ -225,7 +238,13 @@
   }
   function timerTotal(id, key, now = Date.now()) {
     const bounds = dayBounds(key);
-    return timerSessions(id).reduce((total, session) => total + sessionOverlap(session, bounds, now), 0);
+    const group = timerSessions(id);
+    const cacheKey = JSON.stringify([id, bounds.start, bounds.end]);
+    if (!closedDayTotals.has(cacheKey)) {
+      if (closedDayTotals.size >= 2048) closedDayTotals.clear();
+      closedDayTotals.set(cacheKey, group.reduce((total, session) => total + (session.endedAt == null ? 0 : sessionOverlap(session, bounds, now)), 0));
+    }
+    return (openSessionsByTimer.get(id) || []).reduce((total, session) => total + sessionOverlap(session, bounds, now), closedDayTotals.get(cacheKey));
   }
   function timerGoal(entry) { return Math.max(0, Number(entry.goalMinutes) || 0) * 60000; }
   function formatClock(duration) { const seconds = Math.max(0, Math.floor(duration / 1000)); const hours = Math.floor(seconds / 3600); const minutes = Math.floor(seconds % 3600 / 60); return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`; }
@@ -711,11 +730,7 @@
         if (selectedDate === today) $('habit-activity-selection').textContent = label;
       }
       if (timerView === 'period') {
-        const period = $('timer-period');
-        const focused = document.activeElement;
-        const key = period.contains(focused) && focused.hasAttribute('data-chart-start') ? 'data-chart-start' : null;
-        period.innerHTML = renderPeriodChart(entry, timer.records, currentDay, first);
-        if (key) period.querySelector(`[${key}="${CSS.escape(focused.getAttribute(key))}"]`)?.focus({ preventScroll: true });
+        updateTimerPeriodChart($('timer-period'), entry, timer.records, currentDay, first);
       }
     } else renderEntryStatistics(entry, timer);
   }
@@ -729,10 +744,8 @@
   function formatDate(day, short = false) {
     return (short ? shortStatisticsDateFormat : statisticsDateFormat).format(day * 86400000);
   }
-  function timerStatistics(timerId, now, weekStart = null) {
-    const daily = new Map();
-    const sessionRanges = [];
-    timerSessions(timerId).forEach(session => {
+  function accumulateTimerStatistics(group, now, weekStart, daily, sessionRanges) {
+    group.forEach(session => {
       const start = Number(session.startedAt);
       const end = session.endedAt == null ? now : Number(session.endedAt);
       if (session.startedAt == null || !Number.isFinite(start) || !Number.isFinite(end) || end < start || (end === start && session.endedAt != null) || !Number.isFinite(new Date(start).getTime()) || !Number.isFinite(new Date(end).getTime())) return;
@@ -759,6 +772,24 @@
         cursor = boundary;
       }
     });
+  }
+  function timerStatistics(timerId, now, weekStart = null) {
+    const group = timerSessions(timerId);
+    let cached = closedTimerStatistics.get(timerId);
+    if (!cached) { cached = new Map(); closedTimerStatistics.set(timerId, cached); }
+    if (!cached.has(weekStart)) {
+      // Cache the closed history separately from the live session, which changes every second.
+      if (cached.size >= 2) cached.delete([...cached.keys()].find(key => key !== null) ?? null);
+      const daily = new Map(), sessionRanges = [];
+      accumulateTimerStatistics(group.filter(session => session.endedAt != null), now, weekStart, daily, sessionRanges);
+      cached.set(weekStart, { daily, sessionRanges, records: [...daily.values()].sort((a, b) => a.day - b.day) });
+    }
+    const base = cached.get(weekStart);
+    const open = openSessionsByTimer.get(timerId) || [];
+    if (!open.length) return { records: base.records, sessionRanges: base.sessionRanges };
+    const daily = new Map([...base.daily].map(([day, record]) => [day, { ...record, ...(record.sessions ? { sessions: [...record.sessions] } : {}) }]));
+    const sessionRanges = [...base.sessionRanges];
+    accumulateTimerStatistics(open, now, weekStart, daily, sessionRanges);
     return { records: [...daily.values()].sort((a, b) => a.day - b.day), sessionRanges };
   }
   window.letsTodoTimerActivity = () => {
@@ -1081,7 +1112,7 @@
       fallback?.focus({ preventScroll: true });
     }
   }
-  function renderPeriodChart(entry, records, today, first) {
+  function periodChartModel(entry, records, today, first) {
     const isTimer = entry.type === 'timer';
     const isHabit = entry.type === 'habit';
     const end = today;
@@ -1096,10 +1127,17 @@
     const amount = value => isTimer ? formatClock(value) : number(value);
     const axisUnit = isTimer ? maximum >= 3600000 ? 3600000 : maximum >= 60000 ? 60000 : 1000 : 1;
     const axisMaximum = isTimer ? `${timerAxisNumberFormat.format(maximum / axisUnit)} ${axisUnit === 3600000 ? t('ч') : axisUnit === 60000 ? t('мин') : t('с')}` : number(maximum);
+    const tooltip = bucket => {
+      const label = bucket.start === bucket.end ? formatDate(bucket.start) : `${formatDate(bucket.start)} — ${formatDate(bucket.end)}`;
+      return `${label}: ${amount(bucket.count)}`;
+    };
+    return { isTimer, isHabit, start, end, bucketDays, buckets, periodTotal, maximum, amount, axisMaximum, tooltip };
+  }
+  function renderPeriodChart(entry, records, today, first) {
+    const { isTimer, isHabit, start, end, bucketDays, buckets, periodTotal, maximum, amount, axisMaximum, tooltip: tooltipFor } = periodChartModel(entry, records, today, first);
     const chartTitle = isHabit ? t('Выполнения за период') : t('События за период');
     const bars = buckets.map((bucket, index) => {
-      const label = bucket.start === bucket.end ? formatDate(bucket.start) : `${formatDate(bucket.start)} — ${formatDate(bucket.end)}`;
-      const tooltip = `${label}: ${amount(bucket.count)}`;
+      const tooltip = tooltipFor(bucket);
       return `<div class="habit-chart-column" tabindex="${index === 0 ? 0 : -1}" role="img" aria-label="${escape(tooltip)}" data-chart-start="${statisticsDate(bucket.start)}" data-chart-end="${statisticsDate(bucket.end)}" data-chart-count="${bucket.count}"><span class="habit-chart-bar" style="height:${bucket.count / maximum * 100}%"></span><span class="habit-chart-tooltip ${index < buckets.length / 3 ? 'align-start' : index >= buckets.length * 2 / 3 ? 'align-end' : ''}" aria-hidden="true">${escape(tooltip)}</span></div>`;
     }).join('');
     return t.html`${isTimer ? '' : `<div class="habit-chart-header"><h3>${chartTitle}</h3></div>`}
@@ -1107,6 +1145,33 @@
       <figure class="habit-chart" aria-label="${isTimer ? t('График времени по дням') : isHabit ? t('График количества выполнений') : t('График количества событий')}" aria-describedby="habit-chart-summary"><div class="habit-chart-axis" aria-hidden="true"><span>${axisMaximum}</span><span>0</span></div><div class="habit-chart-plot">${bars}</div><figcaption class="habit-chart-labels"><span>${formatDate(start, true)}</span><span>${formatDate(end, true)}</span></figcaption></figure>
       <p class="habit-chart-note">${bucketDays === 1 ? t('Каждый столбец — один день.') : t`Каждый столбец — сумма за ${statisticsDayCountFormat.format(bucketDays)}.`} <span class="habit-chart-instructions">Нажмите на столбец или перейдите к графику клавишей Tab и используйте стрелки.</span></p>
       ${periodTotal ? '' : `<p class="habit-chart-empty" role="status">${isTimer ? t('За этот период сессий пока нет. Запустите таймер, чтобы начать учёт времени.') : isHabit ? t('За этот период выполнений пока нет. Отметьте привычку, чтобы увидеть прогресс.') : t('За этот период событий пока нет. Отметьте событие, чтобы увидеть статистику.')}</p>`}`;
+  }
+  function updateTimerPeriodChart(period, entry, records, today, first) {
+    const model = periodChartModel(entry, records, today, first);
+    const columns = [...period.querySelectorAll('.habit-chart-column')];
+    const sameBuckets = columns.length === model.buckets.length && columns.every((column, index) => column.dataset.chartStart === statisticsDate(model.buckets[index].start) && column.dataset.chartEnd === statisticsDate(model.buckets[index].end));
+    if (!sameBuckets || (!model.periodTotal && !period.querySelector('.habit-chart-empty'))) {
+      const focused = period.contains(document.activeElement) ? document.activeElement.dataset.chartStart : null;
+      period.innerHTML = renderPeriodChart(entry, records, today, first);
+      if (focused) period.querySelector(`[data-chart-start="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    const setText = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
+    setText(period.querySelector('#habit-chart-summary strong'), model.amount(model.periodTotal));
+    setText(period.querySelector('.habit-chart-axis span'), model.axisMaximum);
+    for (let index = 0; index < columns.length; index++) {
+      const column = columns[index], bucket = model.buckets[index];
+      const height = `${bucket.count / model.maximum * 100}%`;
+      const bar = column.querySelector('.habit-chart-bar');
+      if (parseFloat(bar.style.height) !== parseFloat(height)) bar.style.height = height;
+      if (column.dataset.chartCount !== String(bucket.count)) {
+        column.dataset.chartCount = String(bucket.count);
+        const tooltip = model.tooltip(bucket);
+        if (column.getAttribute('aria-label') !== tooltip) column.setAttribute('aria-label', tooltip);
+        setText(column.querySelector('.habit-chart-tooltip'), tooltip);
+      }
+    }
+    if (model.periodTotal) period.querySelector('.habit-chart-empty')?.remove();
   }
   function minutesOfDay(timestamp) {
     const time = new Date(timestamp);
@@ -1129,7 +1194,7 @@
     const daily = timerStatistics(id, now, day).records.find(record => record.day === day);
     const items = (daily?.sessions || []).sort((a, b) => a.start - b.start);
     return t.html`<section class="timer-session-section" aria-labelledby="timer-sessions-heading" tabindex="-1"><header><h3 id="timer-sessions-heading">Сессии</h3><span class="muted">${formatDate(day, true)}</span></header>
-      ${items.length ? t.html`<table id="timer-session-table"><thead><tr><th scope="col">Интервал</th><th scope="col">Длительность</th></tr></thead><tbody>${items.map(session => `<tr data-timer-session="${escape(session.id)}" tabindex="-1"><td>${session.manual ? t('Вручную') : timerSessionRange(session)}</td><td ${session.live ? `data-timer-session-live="${session.start}"` : ''}>${formatClock(session.end - session.start)}</td></tr>`).join('')}</tbody></table>` : t.markup('<p class="muted">За этот день сессий нет.</p>')}
+      ${items.length ? t.html`<table id="timer-session-table"><thead><tr><th scope="col">Интервал</th><th scope="col">Длительность</th></tr></thead><tbody>${items.map(session => `<tr data-timer-session="${escape(session.id)}" tabindex="0" aria-label="${escape(t('Редактировать сессию'))}: ${escape(timerSessionRange(session))}"><td>${session.manual ? t('Вручную') : timerSessionRange(session)}</td><td ${session.live ? `data-timer-session-live="${session.start}"` : ''}>${formatClock(session.end - session.start)}</td></tr>`).join('')}</tbody></table>` : t.markup('<p class="muted">За этот день сессий нет.</p>')}
     </section>`;
   }
   function updateTimerWeekSubtasks(entry) {
@@ -1188,7 +1253,7 @@
           </button>`;
         }).join('')}
       </div>
-      <p class="timer-week-help muted">Нажмите на отрезок, чтобы перейти к сессии. С клавиатуры выберите день и нажмите ↓.</p>
+      <p class="timer-week-help muted">Нажмите на отрезок или сессию, чтобы изменить время. С клавиатуры выберите день и нажмите ↓.</p>
     `;
     updateTimerWeekSubtasks(entry);
   }
@@ -1365,7 +1430,15 @@
       if (focused && !change.isConnected) $('task-list').querySelector(`[data-entry-id="${CSS.escape(row.dataset.entryId)}"] [data-count-change="${change.dataset.countChange}"]:not(:disabled)`)?.focus({ preventScroll: true });
       return;
     }
-    if (event.target.closest('[data-open-entry]') || !event.target.closest('button')) { if (row.hasAttribute('data-today-habit') || row.hasAttribute('data-today-timer') || row.hasAttribute('data-upcoming-timer') || row.hasAttribute('data-upcoming-habit')) selectedDate = taskDate; navigateDetail(row.dataset.entryId); }
+    if (event.target.closest('[data-open-entry]') || !event.target.closest('button')) {
+      const clickedName = event.target.closest('[data-open-entry]');
+      if (event.detail > 0 && clickedName) {
+        clickedName.classList.add('silent-focus-return');
+        clickedName.addEventListener('blur', () => clickedName.classList.remove('silent-focus-return'), { once: true });
+      }
+      if (row.hasAttribute('data-today-habit') || row.hasAttribute('data-today-timer') || row.hasAttribute('data-upcoming-timer') || row.hasAttribute('data-upcoming-habit')) selectedDate = taskDate;
+      navigateDetail(row.dataset.entryId);
+    }
   }
   $('archive-list').addEventListener('click', event => { const row = event.target.closest('[data-entry-id]'); if (!row) return; const entry = archivedEntries().find(item => item.id === row.dataset.entryId); if (!entry) return; if (event.target.closest('[data-restore-entry]')) { entry.archivedAt = null; saveDefinitions(); renderAll(); notifyChange(); return; } if (event.target.closest('[data-open-entry]')) navigateDetail(entry.id, 'archive'); });
   $('today-habits-content').addEventListener('click', listClick);
@@ -1497,7 +1570,7 @@
     $('habit-schedule-month').disabled = rhythm !== 'yearly';
     $('habit-schedule-day-of-month').max = rhythm === 'yearly' ? new Date(2024, Number($('habit-schedule-month').value), 0).getDate() : 31;
     $('habit-timer-goal-field').hidden = editorType !== 'timer';
-    $('habit-widget-field').hidden = !isHabit || $('habit-private').checked;
+    $('habit-widget-field').hidden = !(isHabit || editorType === 'timer') || $('habit-private').checked;
     $('habit-editor-details').hidden = false;
     window.letsTodoPropertyRows.refresh(editorContent);
   }
@@ -1660,13 +1733,26 @@
   const privacyModal = $('privacy-modal');
   const privacyContent = $('privacy-modal-content');
   let privacyMode = 'open';
-  const closePrivacyModal = () => { const wasOpen = privacyModal.classList.contains('is-open'); privacyModal.classList.remove('is-open'); privacyModal.setAttribute('aria-hidden', 'true'); if (hiddenUnlockPending && !privateUnlocked) { hiddenUnlockPending = false; showHiddenInToday = false; renderToday(); } if (wasOpen) window.dispatchEvent(new CustomEvent('lets-todo:privacy-closed')); };
+  let backupAuthorization = null;
+  window.letsTodoPrivateEntries.authorizeBackup = async () => {
+    if (backupAuthorization) return false;
+    try {
+      const status = await window.letsTodo?.privacy?.get?.();
+      const deviceProtection = window.letsTodo?.deviceProtection;
+      const protectedByPhone = (await deviceProtection?.get())?.private;
+      const protectedByPin = status?.hasPin && status.enabled !== false;
+      if (protectedByPhone) { const result = await deviceProtection.authenticate('private'); if (result?.ok) return true; if (!protectedByPin) return false; }
+      if (!protectedByPin) return true;
+      return await new Promise(resolve => { backupAuthorization = resolve; window.dispatchEvent(new CustomEvent('lets-todo:privacy-configure', { detail: 'backup' })); });
+    } catch (_) { return false; }
+  };
+  const closePrivacyModal = () => { const wasOpen = privacyModal.classList.contains('is-open'); privacyModal.classList.remove('is-open'); privacyModal.setAttribute('aria-hidden', 'true'); if (hiddenUnlockPending && !privateUnlocked) { hiddenUnlockPending = false; showHiddenInToday = false; renderToday(); } if (wasOpen) { if (backupAuthorization && privacyMode === 'backup') { const complete = backupAuthorization; backupAuthorization = null; complete(false); } window.dispatchEvent(new CustomEvent('lets-todo:privacy-closed')); } };
   function openPrivacyModal(mode) {
-    privacyMode = mode; const labels = { open: [t('Личные записи'), t('Введите PIN для просмотра личных записей.'), t('Открыть')], setup: [t('Установить PIN'), t('PIN состоит из 4–6 цифр.'), t('Сохранить')], change: [t('Изменить PIN'), t('Сначала подтвердите текущий PIN, затем введите новый.'), t('Сохранить')], disable: [t('Отключить защиту'), t('Подтвердите текущий PIN. Личные записи останутся личными.'), t('Отключить')], enable: [t('Включить защиту'), t('Подтвердите текущий PIN.'), t('Включить')] };
+    privacyMode = mode; const labels = { backup: [t('Защита резервной копии'), t('Подтвердите PIN для доступа к резервным копиям.'), t('Подтвердить')], open: [t('Личные записи'), t('Введите PIN для просмотра личных записей.'), t('Открыть')], setup: [t('Установить PIN'), t('PIN состоит из 4–6 цифр.'), t('Сохранить')], change: [t('Изменить PIN'), t('Сначала подтвердите текущий PIN, затем введите новый.'), t('Сохранить')], disable: [t('Отключить защиту'), t('Подтвердите текущий PIN. Личные записи останутся личными.'), t('Отключить')], enable: [t('Включить защиту'), t('Подтвердите текущий PIN.'), t('Включить')] };
     const [title, text, submit] = labels[mode]; const current = mode === 'change' || mode === 'disable' || mode === 'enable'; const confirmation = mode === 'setup' || mode === 'change';
     privacyContent.innerHTML = t.html`<form id="privacy-form" class="quick-add-sheet habit-editor-sheet"><header><div><p class="eyebrow">ПРИВАТНОСТЬ</p><h2>${title}</h2></div><button class="dialog-close" data-privacy-close type="button" aria-label="Закрыть">${icon('x')}</button></header><div class="habit-editor-fields"><p class="muted">${text}</p>${current ? t.markup('<label class="ui-setting-row habit-form-field"><span>Текущий PIN</span><input id="privacy-current-pin" class="ui-input" inputmode="numeric" pattern="[0-9]*" type="password" maxlength="6" required></label>') : ''}${mode !== 'disable' ? `<label class="ui-setting-row habit-form-field"><span>${confirmation ? t('Новый PIN') : 'PIN'}</span><input id="privacy-pin" class="ui-input" inputmode="numeric" pattern="[0-9]*" type="password" maxlength="6" required></label>` : ''}${confirmation ? t.markup('<label class="ui-setting-row habit-form-field"><span>Повторите PIN</span><input id="privacy-pin-confirm" class="ui-input" inputmode="numeric" pattern="[0-9]*" type="password" maxlength="6" required></label>') : ''}<p id="privacy-error" class="privacy-error"></p></div><footer><button class="ui-button ui-button--primary" type="submit">${submit}</button></footer></form>`;
     if (mode === 'change') privacyContent.innerHTML = t.html`<form id="privacy-form" class="quick-add-sheet habit-editor-sheet privacy-change-card privacy-compact-card" role="dialog" aria-modal="true" aria-labelledby="privacy-change-heading" autocomplete="off"><header><h2 id="privacy-change-heading">${title}</h2><button class="dialog-close" data-privacy-close type="button" aria-label="Закрыть">${icon('x')}</button></header><p class="muted">Подтвердите текущий PIN. Новый должен содержать 4–6 цифр.</p><div class="privacy-compact-fields"><label class="privacy-compact-field"><span>Текущий PIN</span><input id="privacy-current-pin" class="ui-input" inputmode="numeric" pattern="[0-9]*" type="password" maxlength="6" required aria-describedby="privacy-current-error"></label><p class="privacy-error" id="privacy-current-error" role="alert"></p><label class="privacy-compact-field"><span>Новый PIN</span><input id="privacy-pin" class="ui-input" inputmode="numeric" pattern="[0-9]*" type="password" maxlength="6" required></label><label class="privacy-compact-field"><span>Повторите PIN</span><input id="privacy-pin-confirm" class="ui-input" inputmode="numeric" pattern="[0-9]*" type="password" maxlength="6" required aria-describedby="privacy-error"></label><p id="privacy-error" class="privacy-error" role="alert"></p></div><footer><button class="ui-button ui-button--secondary" type="button" data-privacy-close>Отмена</button><button class="ui-button ui-button--primary" type="submit">${submit}</button></footer></form>`;
-    if (mode === 'open') privacyContent.innerHTML = t.html`<form id="privacy-form" class="quick-add-sheet habit-editor-sheet privacy-compact-card" role="dialog" aria-modal="true" aria-labelledby="privacy-open-heading" autocomplete="off"><header><h2 id="privacy-open-heading">${title}</h2><button class="dialog-close" data-privacy-close type="button" aria-label="Закрыть">${icon('x')}</button></header><p class="muted">${text}</p><div class="privacy-compact-fields"><label class="privacy-compact-field"><span>PIN</span><input id="privacy-pin" class="ui-input" inputmode="numeric" pattern="[0-9]*" type="password" maxlength="6" required aria-describedby="privacy-error"></label><p id="privacy-error" class="privacy-error" role="alert"></p></div><footer><button class="ui-button ui-button--primary" type="submit">${submit}</button></footer></form>`;
+    if (mode === 'open' || mode === 'backup') privacyContent.innerHTML = t.html`<form id="privacy-form" class="quick-add-sheet habit-editor-sheet privacy-compact-card" role="dialog" aria-modal="true" aria-labelledby="privacy-open-heading" autocomplete="off"><header><h2 id="privacy-open-heading">${title}</h2><button class="dialog-close" data-privacy-close type="button" aria-label="Закрыть">${icon('x')}</button></header><p class="muted">${text}</p><div class="privacy-compact-fields"><label class="privacy-compact-field"><span>PIN</span><input id="privacy-pin" class="ui-input" inputmode="numeric" pattern="[0-9]*" type="password" maxlength="6" required aria-describedby="privacy-error"></label><p id="privacy-error" class="privacy-error" role="alert"></p></div><footer><button class="ui-button ui-button--primary" type="submit">${submit}</button></footer></form>`;
     if (mode === 'enable') $('privacy-pin')?.closest('label')?.remove();
     window.dispatchEvent(new CustomEvent('lets-todo:popover-open', { detail: privacyModal }));
     privacyModal.classList.add('is-open'); privacyModal.setAttribute('aria-hidden', 'false'); setTimeout(() => ($('privacy-current-pin') || $('privacy-pin'))?.focus(), 30);
@@ -1676,6 +1762,7 @@
   privacyModal.addEventListener('submit', async event => {
     if (event.target.id !== 'privacy-form') return; event.preventDefault(); const pin = $('privacy-pin')?.value || '';
     if (privacyMode === 'change') { $('privacy-current-error').textContent = ''; $('privacy-error').textContent = ''; }
+    if (privacyMode === 'backup') { if (await verifyCurrent() && backupAuthorization && privacyMode === 'backup') { const complete = backupAuthorization; backupAuthorization = null; closePrivacyModal(); complete(true); } return; }
     if (privacyMode === 'open') { if (await verifyCurrent()) { window.letsTodo?.haptics?.feedback('success'); privateUnlocked = true; hiddenUnlockPending = false; closePrivacyModal(); renderAll(); } return; }
     if ((privacyMode === 'change' || privacyMode === 'disable' || privacyMode === 'enable') && !(await verifyCurrent())) return;
     if (privacyMode === 'disable' || privacyMode === 'enable') { await window.letsTodo?.privacy?.setEnabled?.(privacyMode === 'enable'); window.letsTodo?.haptics?.feedback('success'); closePrivacyModal(); window.dispatchEvent(new CustomEvent('lets-todo:privacy-status-changed')); return; }
@@ -1816,7 +1903,7 @@
       const mode = editorScheduleMode() === 'once' && !$('habit-schedule-date').value ? 'none' : editorScheduleMode();
       setEntrySchedule(entry, mode, days, $('habit-schedule-target').value, $('habit-schedule-time').value, calendarScheduleDate(mode, $('habit-schedule-day-of-month').value, $('habit-schedule-month').value, $('habit-schedule-date').value) || undefined);
     }
-    if (entry.type === 'timer') entry.goalMinutes = Number($('habit-timer-goal').value) || 0;
+    if (entry.type === 'timer') { entry.goalMinutes = Number($('habit-timer-goal').value) || 0; entry.showInHabitWidget = !entry.private && $('habit-widget').checked; }
     if (entry.type === 'scale') entry.levels = editorLevels.map(level => ({ ...level }));
     if (!existing) (entry.type === 'habit' ? habits : entry.type === 'timer' ? timers : events).push(entry);
     closeEditor({ saved: true }); persistEntryChanges(entry);
@@ -2076,7 +2163,7 @@
           <label data-habit-schedule-target>Раз в неделю<input class="task-property-input" name="target" type="number" min="1" max="7" value="${rhythm.target || 3}" required></label>
           `;
       } else {
-        content = checkbox('private', t('Личная запись'), 'lock-keyhole', entry.private) + (entry.type === 'habit' ? checkbox('widget', t('Виджет Android'), 'smartphone', entry.showInHabitWidget) : '');
+        content = checkbox('private', t('Личная запись'), 'lock-keyhole', entry.private) + (['habit', 'timer'].includes(entry.type) ? checkbox('widget', t('Виджет Android'), 'smartphone', entry.showInHabitWidget) : '');
       }
       content = t.html`<form class="habit-property-form">${content}<button class="ui-button ui-button--secondary menu-option" type="submit">${icon('check')}<span>Готово</span></button></form>`;
     }
@@ -2225,7 +2312,7 @@
     if (part === 'time') entry.habitTime = data.get('time') || '';
     if (part === 'access') {
       entry.private = data.has('private');
-      if (entry.type === 'habit') entry.showInHabitWidget = !entry.private && data.has('widget');
+      if (['habit', 'timer'].includes(entry.type)) entry.showInHabitWidget = !entry.private && data.has('widget');
     }
     closeHabitProperty(false);
     persistEntryChanges(entry);
@@ -2291,6 +2378,88 @@
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'nearest' });
   }
+  const sessionDialog = $('timer-session-dialog');
+  const sessionStartField = $('timer-session-start');
+  const sessionEndField = $('timer-session-end');
+  const sessionError = $('timer-session-error');
+  let sessionEdit = null;
+  function localDateTimeValue(value) {
+    const date = new Date(Number(value));
+    const pad = number => String(number).padStart(2, '0');
+    return localDateKey(date) + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
+  }
+  function inputSessionTime(field, original) {
+    // Preserve the exact timestamp (including milliseconds and ambiguous DST hours) when unchanged.
+    if (original != null && field.value === localDateTimeValue(original).replace(/:00$/, '')) return Number(original);
+    if (original != null && field.value === localDateTimeValue(original)) return Number(original);
+    const value = new Date(field.value);
+    return value.getTime();
+  }
+  function sessionEditTimes() {
+    return {
+      start: inputSessionTime(sessionStartField, sessionEdit?.startedAt),
+      end: sessionEdit?.endedAt == null ? Date.now() : inputSessionTime(sessionEndField, sessionEdit.endedAt),
+    };
+  }
+  function refreshSessionDuration() {
+    if (!sessionEdit) return;
+    const { start, end } = sessionEditTimes();
+    $('timer-session-duration').textContent = Number.isFinite(start) && Number.isFinite(end) && end > start ? formatClock(end - start) : '—';
+    sessionError.hidden = true;
+  }
+  function openTimerSessionEditor(id) {
+    const entry = findEntry(detailId);
+    const session = sessions.find(item => String(item.id ?? item.startedAt) === id && item.timerId === detailId);
+    if (!session || entry?.type !== 'timer' || entry.archiveClearedAt || (entry.private && !privateUnlocked)) return;
+    if (!Number.isFinite(new Date(Number(session.startedAt)).getTime()) || (session.endedAt != null && !Number.isFinite(new Date(Number(session.endedAt)).getTime()))) return;
+    sessionEdit = { ...session };
+    sessionStartField.value = localDateTimeValue(session.startedAt);
+    sessionEndField.disabled = session.endedAt == null;
+    sessionEndField.value = session.endedAt == null ? '' : localDateTimeValue(session.endedAt);
+    refreshSessionDuration();
+    if (!sessionDialog.open) sessionDialog.showModal();
+  }
+  sessionStartField.addEventListener('input', refreshSessionDuration);
+  sessionEndField.addEventListener('input', refreshSessionDuration);
+  $('timer-session-cancel').addEventListener('click', () => sessionDialog.close());
+  sessionDialog.addEventListener('click', event => { if (event.target === sessionDialog) sessionDialog.close(); });
+  sessionDialog.addEventListener('close', () => {
+    if (sessionDialog.open) return;
+    sessionEdit = null;
+    sessionStartField.value = '';
+    sessionEndField.value = '';
+    $('timer-session-duration').textContent = '';
+    sessionError.hidden = true;
+  });
+  window.addEventListener('lets-todo:privacy-lock', () => { if (sessionDialog.open) sessionDialog.close(); });
+  window.addEventListener('lets-todo:page-shown', event => { if (event.detail !== 'habit-detail' && sessionDialog.open) sessionDialog.close(); });
+  $('timer-session-form').addEventListener('submit', event => {
+    event.preventDefault();
+    if (!sessionEdit) return;
+    const fail = message => { sessionError.textContent = t(message); sessionError.hidden = false; };
+    const entry = findEntry(sessionEdit.timerId);
+    const index = sessions.findIndex(item => String(item.id ?? item.startedAt) === String(sessionEdit.id ?? sessionEdit.startedAt) && item.timerId === sessionEdit.timerId);
+    const current = sessions[index];
+    if (!current || !entry || entry.archiveClearedAt || (entry.private && !privateUnlocked) || current.startedAt !== sessionEdit.startedAt || current.endedAt !== sessionEdit.endedAt) {
+      fail('Сессия изменилась. Закройте окно и откройте её снова.');
+      return;
+    }
+    const { start, end } = sessionEditTimes();
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) { fail('Конец должен быть позже начала.'); return; }
+    if (end > Date.now() || start > Date.now()) { fail('Время не может быть в будущем.'); return; }
+    const isActive = current.endedAt == null;
+    const id = String(current.id ?? current.startedAt);
+    sessions[index] = { ...current, startedAt: start, endedAt: isActive ? null : end, duration: isActive ? null : end - start };
+    indexedSessions = null;
+    saveSessions();
+    sessionDialog.close();
+    if (detailId === current.timerId) {
+      const bounds = dayBounds(selectedDate);
+      if (end <= bounds.start || start >= bounds.end) setDetailDate(localDateKey(new Date(start)));
+    }
+    renderAll(); notifyChange();
+    if (detailId === current.timerId) focusTimerSession(id);
+  });
   $('habit-detail-page').addEventListener('focusin', event => {
     const column = event.target.closest('.habit-chart-column');
     if (!column || column.tabIndex === 0) return;
@@ -2298,6 +2467,12 @@
     column.tabIndex = 0;
   });
   $('habit-detail-page').addEventListener('keydown', event => {
+    const sessionRow = event.target.closest('[data-timer-session]');
+    if (sessionRow && ['Enter', ' '].includes(event.key)) {
+      event.preventDefault();
+      openTimerSessionEditor(sessionRow.dataset.timerSession);
+      return;
+    }
     const timerDay = event.target.closest('[data-timer-week-day]:not(:disabled)');
     if (timerDay && event.key === 'ArrowDown') {
       event.preventDefault();
@@ -2362,12 +2537,14 @@
     if (activityDate && !activityDate.disabled) { selectActivityDate(activityDate.dataset.activityDate); return; }
     const recentDate = event.target.closest('[data-recent-date]');
     if (recentDate) { selectRecentDate(recentDate.dataset.recentDate); return; }
+    const sessionRow = event.target.closest('[data-timer-session]');
+    if (sessionRow) { openTimerSessionEditor(sessionRow.dataset.timerSession); return; }
     const timerWeekDay = event.target.closest('[data-timer-week-day]');
     if (timerWeekDay && !timerWeekDay.disabled) {
       const date = timerWeekDay.dataset.timerWeekDay;
       const session = event.target.closest('[data-timer-week-session]')?.dataset.timerWeekSession;
       setDetailDate(date);
-      if (session !== undefined) focusTimerSession(session);
+      if (session !== undefined) { focusTimerSession(session); openTimerSessionEditor(session); }
       else $('timer-week').querySelector(`[data-timer-week-day="${date}"]`)?.focus({ preventScroll: true });
       return;
     }
@@ -2470,7 +2647,7 @@
   });
   window.letsTodoHabitWidget = {
     open(id) {
-      const entry = habits.find(item => String(item.id) === id && !item.private && !item.archivedAt && item.showInHabitWidget);
+      const entry = [...habits, ...timers].find(item => String(item.id) === id && !item.private && !item.archivedAt && item.showInHabitWidget);
       if (entry) {
         selectedDate = localDateKey(new Date());
         navigateDetail(entry.id);
@@ -2480,14 +2657,24 @@
       if (document.querySelector('.today-habits').classList.contains('collapsed')) $('today-habits-toggle').click();
       ($('today-habits-toggle').offsetParent ? $('today-habits-toggle') : $('today-habits-content')).scrollIntoView({ block: 'nearest' });
     },
+    toggleTimer(id, running) {
+      const entry = timers.find(item => String(item.id) === id && !item.private && !item.archivedAt && item.showInHabitWidget);
+      if (entry && timerActive(entry.id) !== running) toggleTimer(entry.id);
+      this.open(id);
+    },
     snapshot() {
       const start = habitSchedule.dayNumber(localDateKey(new Date()));
       const dates = Array.from({ length: 31 }, (_, index) => habitSchedule.dateKey(start + index));
-      return habits.filter(entry => entry.showInHabitWidget && !entry.private && !entry.archivedAt)
-        .map(entry => ({
-          id: String(entry.id), title: entry.name, goal: goalFor(entry),
-          days: Object.fromEntries(dates.filter(date => scheduledToday(entry, date)).map(date => [date, countFor(entry.id, date)])),
-        }));
+      return [...habits, ...timers].filter(entry => entry.showInHabitWidget && !entry.private && !entry.archivedAt)
+        .map(entry => {
+          if (entry.type === 'timer') {
+            const active = timerActive(entry.id) ? activeSession() : null;
+            const now = Date.now();
+            return { id: String(entry.id), title: entry.name, type: 'timer', startedAt: active ? Number(active.startedAt) : 0,
+              days: Object.fromEntries(dates.filter(date => active || scheduledToday(entry, date)).map(date => [date, timerTotal(entry.id, date, now) - (active ? sessionOverlap(active, dayBounds(date), now) : 0)])) };
+          }
+          return { id: String(entry.id), title: entry.name, goal: goalFor(entry), days: Object.fromEntries(dates.filter(date => scheduledToday(entry, date)).map(date => [date, countFor(entry.id, date)])) };
+        });
     },
     apply(actions) {
       const today = localDateKey(new Date());

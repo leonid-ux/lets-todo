@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_surface">#FF101214</color>
+    <color name="widget_border">#292E33</color>
+    <color name="widget_text">#F2F4F5</color>
+    <color name="widget_secondary">#A4AEB6</color>
+    <color name="widget_muted">#89939D</color>
+    <color name="widget_accent">#F04444</color>
+    <color name="widget_habit_accent">#F57B80</color>
+    <color name="widget_checkbox_surface">#15181B</color>
+</resources>

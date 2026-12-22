@@ -5,6 +5,7 @@ node_modules/
 *.p12
 release/
 build/
+test-artifacts/
 dist/
 *.log
 .vs/

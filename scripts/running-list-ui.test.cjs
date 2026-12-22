@@ -215,9 +215,9 @@ app.whenReady().then(async () => {
         if (innerWidth < 500) { scroll.scrollLeft = scroll.scrollWidth; assertRunning(scroll.scrollLeft > 0, 'Table scrolls on mobile'); scroll.scrollLeft = 0; }
         return 'PASS: weekly table at ' + innerWidth + 'px';
       })()`));
-      fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
+      fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true });
       await run(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
-      fs.writeFileSync(path.join(__dirname, '../build/running-list-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(__dirname, '../test-artifacts/running-list-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
     }
     await win.reload();
     await new Promise(resolve => win.webContents.once('did-finish-load', resolve));

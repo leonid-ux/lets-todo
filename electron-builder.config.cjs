@@ -9,7 +9,7 @@ if (!owner || !repo) {
 module.exports = {
   appId: 'com.letstodo.app',
   productName: 'Lets Todo',
-  directories: { output: path.join('build', version) },
+  directories: { output: process.env.LETS_TODO_PACK_DIR || path.join('test-artifacts', 'windows', version) },
   files: ['main.cjs', 'preload.cjs', 'sync-service.cjs', 'sync-protocol.cjs', 'src/**', 'assets/**', 'package.json'],
   asar: true,
   win: {

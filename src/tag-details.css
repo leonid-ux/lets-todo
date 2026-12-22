@@ -1,0 +1,25 @@
+/* One tag detail panel; in a compact dialog it replaces the central list, while the wide workspace keeps both. */
+#task-tag-manager-list [data-open-tag-detail] { display:block; min-width:0; width:100%; min-height:44px; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:start; overflow-wrap:anywhere; cursor:pointer; }
+#task-tag-manager.tags-from-nav #task-tag-manager-list li { cursor:pointer; }
+#task-tag-manager.tags-from-nav #task-tag-manager-list li.is-record-selected { background:var(--list-row-hover-background,var(--surface-hover-fill)); box-shadow:var(--list-row-hover-rim,none); }
+#tag-detail-panel { color:var(--color-text); width:100%; min-width:0; }
+#tag-detail-panel > .record-header { margin-bottom:var(--space-5); }
+#tag-detail-heading { margin:0; min-width:0; overflow-wrap:anywhere; }
+#tag-detail-panel .tag-detail-section + .tag-detail-section { margin-top:var(--space-5); }
+#tag-detail-panel .tag-detail-section h2 { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); font-size:var(--font-base,16px); font-weight:600; margin:0 0 var(--space-2); }
+#tag-detail-rename { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:var(--space-2); }
+#tag-detail-rename label { min-width:0; display:grid; gap:var(--space-1); }
+#tag-detail-name { width:100%; min-width:0; }
+#tag-detail-status { margin-block:var(--space-2); }
+#tag-detail-delete { justify-self:start; }
+.tag-detail-task-list { margin:0; padding:0; list-style:none; }
+.tag-detail-task-list > li { display:flex; min-height:44px; align-items:center; justify-content:space-between; gap:var(--space-3); padding-block:var(--space-2); border-top:1px solid var(--color-border-soft); }
+.tag-detail-task-name { min-width:0; overflow-wrap:anywhere; }
+.tag-detail-task-date { flex:none; font-size:var(--font-sm); }
+.tag-detail-task-list > li.tag-detail-empty { justify-content:flex-start; border:0; min-height:0; }
+#task-tag-manager.has-tag-detail > :not(#tag-detail-panel, .window-titlebar) { display:none; }
+body.desktop-wide #task-tag-manager.tags-from-nav.has-tag-detail[open] { width:calc(100% - var(--desktop-sidebar-width) - var(--desktop-record-width)); padding-inline:max(24px, calc((100% - var(--desktop-sidebar-width) - var(--desktop-record-width) - 840px) / 2)); }
+body.desktop-wide #task-tag-manager.tags-from-nav.has-tag-detail > :not(#tag-detail-panel, .window-titlebar) { display:revert; }
+body.desktop-wide #task-tag-manager.tags-from-nav.has-tag-detail > .record-header { display:grid; }
+body.desktop-wide #task-tag-manager.tags-from-nav.has-tag-detail > #task-tag-manager-list, body.desktop-wide #task-tag-manager.tags-from-nav.has-tag-detail > #task-tag-manager-form { display:grid; }
+body.desktop-wide #task-tag-manager.tags-from-nav.has-tag-detail > #tag-detail-panel { position:fixed; z-index:60; inset:var(--record-top) 0 0 auto; width:var(--desktop-record-width); height:calc(100dvh - var(--record-top)); border-left:1px solid transparent; background:linear-gradient(var(--color-border),var(--color-border)) left 0 top 16px / 1px calc(100% - 48px) no-repeat; padding:24px 20px 32px; overflow:auto; }

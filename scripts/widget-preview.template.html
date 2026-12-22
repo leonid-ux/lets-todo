@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lets Todo · Android UI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 "Segoe UI",sans-serif;background:#191c20;color:#e9eaec}header{padding:32px max(24px,calc((100vw - 1300px)/2));border-bottom:1px solid #34383f}h1{font-size:27px;font-weight:600;letter-spacing:-.7px;margin:6px 0}p{color:#a5adb7;margin:5px 0}small,.meta{font-size:12px;color:#a5adb7}.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:1.6px;color:#f57b80}main{max-width:1348px;margin:auto;padding:26px 24px 48px}.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:26px;padding:12px 0;border-bottom:1px solid #34383f}.bar label{display:flex;align-items:center;gap:7px}.bar input[type=number]{width:70px}.native [data-android-id=widget_surface_image]{position:absolute;inset:0;pointer-events:none}.native [data-android-id=widget_content]{position:relative;}select,button,input{background:#24282e;border:1px solid #444a52;color:#e9eaec;border-radius:7px;padding:7px 10px;font:inherit}button{cursor:pointer}button:hover{background:#343941}.section{margin-bottom:36px}h2{font-size:19px;margin:0 0 4px;font-weight:600}.grid{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start;margin-top:16px}.case{min-width:0}.case-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px}.case-head strong{font-weight:500}.stage{padding:16px;border:1px solid #3c4650;border-radius:18px;background:linear-gradient(145deg,#334b55,#25333e 56%,#4a6370);overflow:auto;max-width:calc(100vw - 48px)}.stage[data-wall="light"]{background:linear-gradient(145deg,#ecdfd0,#f6f1e5,#b9ced7)}.stage[data-wall="dark"]{background:#0b0c0e}.native{font-family:Roboto,"Arial",sans-serif;line-height:normal;overflow:hidden;box-sizing:border-box;flex-shrink:0}.native-node{box-sizing:border-box;flex-shrink:0;min-width:0;min-height:0;overflow:hidden;position:relative}.native-text{display:flex;white-space:pre-wrap;line-height:1.2}.native-text span{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;overflow-wrap:anywhere}.native-image{display:block;object-fit:contain}.clickable{cursor:pointer}.clickable:active{opacity:.65}.foot{padding-top:10px;border-top:1px solid #34383f;color:#a5adb7}.warn{color:#f57b80}.source{font-family:monospace;font-size:12px}
+.stage.resizeable{position:relative;padding-bottom:24px;padding-right:24px}.resize-grip{position:absolute;right:4px;bottom:4px;width:23px;height:23px;padding:0;border:0;border-radius:4px;cursor:nwse-resize;touch-action:none;background:transparent;color:#fff;display:grid;place-items:center}.resize-grip::after{content:"";width:13px;height:13px;background:repeating-linear-gradient(135deg,transparent 0 3px,currentColor 3px 4px,transparent 4px 6px);clip-path:polygon(100% 0,100% 100%,0 100%);opacity:.85}.resize-grip:hover,.resize-grip:focus-visible{background:#ffffff24}.stage[data-wall="light"] .resize-grip{color:#28313c}.resizeable .native{user-select:none}
+.notification-controls{margin:12px 0}.notification-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:22px;align-items:start}.notification-label{font-size:14px;font-weight:600}.notification-meta{font-size:11px;color:#a5adb7;margin:4px 0 8px}.notification-card{background:#27292c;border-radius:22px;padding:12px 16px 14px;color:#eef0f3;font-family:Roboto,Arial,sans-serif;font-size:14px;min-height:84px;box-shadow:0 1px 5px #0002}.notification-head{display:flex;align-items:center;gap:8px;color:#bdc1c6;font-size:11px;margin-bottom:8px}.notification-icon{display:grid;place-items:center;background:#f04444;color:#fff;border-radius:50%;width:22px;height:22px;flex-shrink:0}.notification-expand{margin-left:auto;border:0;background:#ffffff0c;padding:1px 8px;font-size:17px;border-radius:50%;line-height:24px;color:inherit}.notification-expand[hidden],.notification-actions[hidden]{display:none}.notification-title{display:block;font-size:14px;font-weight:600;margin-bottom:3px}.notification-body{font-size:13px;line-height:1.45;white-space:pre-line;color:#d0d2d7}.notification-body.collapsed{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.notification-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;color:#e3a9aa;font-weight:600;font-size:12px}.notification-grid.light .notification-card{background:#e8e8ed;color:#202124}.notification-grid.light .notification-head,.notification-grid.light .notification-body{color:#4b5057}.notification-grid.light .notification-actions{color:#a5363a}.notification-grid.light .notification-expand{background:#00000008}
+.notification-card.is-collapsed{display:grid;grid-template-columns:24px minmax(0,1fr) 26px;grid-template-rows:auto auto;column-gap:10px;row-gap:2px;min-height:64px;align-items:center}.notification-card.is-collapsed .notification-head{display:contents}.notification-card.is-collapsed .notification-app{display:none}.notification-card.is-collapsed .notification-icon{grid-column:1;grid-row:1 / span 2;align-self:center}.notification-card.is-collapsed .notification-title{grid-column:2;grid-row:1;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.notification-card.is-collapsed .notification-body{grid-column:2;grid-row:2}.notification-card.is-collapsed .notification-expand{grid-column:3;grid-row:1 / span 2;align-self:center}
+</style></head>
+<body><header><div class="eyebrow">Lets Todo / Design review</div><h1>Виджеты и уведомления Android</h1><p>Настоящие Android XML · тестовые данные · масштаб 1 dp ≈ 1 CSS px</p></header>
+<main><div class="bar"><label>Тема виджетов <select id="theme"><option value="system">Системная</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label><label>Непрозрачность <input id="opacity" type="range" min="20" max="100" value="96"><output id="opacityValue">96%</output></label><label>Обои <select id="wall"><option value="blue">Цветные</option><option value="light">Светлые</option><option value="dark">Тёмные</option></select></label><label>Стартовый размер <input aria-label="Ширина dp" id="width" type="number" min="100" max="600" value="340"> × <input aria-label="Высота dp" id="height" type="number" min="100" max="600" value="300"> dp</label><label>Данные <select id="state"><option value="sample">Обычные</option><option value="empty">Пусто</option><option value="long">Длинные названия</option></select></label><button id="reset">Сбросить демо</button></div><div id="catalog"></div><p class="foot">Предпросмотр воспроизводит XML и расчёт количества строк в Android. Весовые размеры, перенос текста и обрезка имитируются браузером; точные метрики Roboto и особенности лаунчера проверяются на телефоне. Клики изменяют только тестовые данные. Для правок меняем Android XML / drawable / Java и запускаем <code>node scripts/widget-preview.cjs</code>. Пересобранный APK использует эти же исходники.</p></main>
+<script>
+const source=/*__ANDROID_SOURCE__*/null;
+const d=new DOMParser(), NS='http://schemas.android.com/apk/res/android';
+function parse(xml){const doc=d.parseFromString(xml,'application/xml');if(doc.querySelector('parsererror'))throw Error('Ошибка XML');return doc.documentElement;}
+const layouts=Object.fromEntries(Object.entries(source.layouts).map(([k,v])=>[k,parse(v)]));
+const drawables=Object.fromEntries(Object.entries(source.shapes).map(([k,v])=>[k,parse(v)]));
+const infos=Object.fromEntries(Object.entries(source.widgetInfo).map(([k,v])=>[k,parse(v)]));
+const strings=Object.fromEntries([...parse(source.strings).children].map(n=>[n.getAttribute('name'),n.textContent]));
+const attr=(node,key)=>node.getAttributeNS(NS,key);
+const num=v=>parseFloat(v)||0;
+const px=v=>num(v)+'px';
+const palettes=Object.fromEntries(Object.entries(source.palettes).map(([k,v])=>[k,Object.fromEntries([...parse(v).children].map(n=>[n.getAttribute('name'),n.textContent]))]));
+const preferred=window.matchMedia('(prefers-color-scheme: dark)');
+function widgetTheme(){const opt=document.querySelector('#theme').value;return opt==='system'?(preferred.matches?'dark':'light'):opt;}
+const resolve=v=>v?.startsWith('@string/')?strings[v.split('/')[1]]||'':v?.startsWith('@color/')?palettes[widgetTheme()][v.split('/')[1]]||'':v||'';
+function color(v){v=resolve(v);return /^#[\da-f]{8}$/i.test(v)?'#'+v.slice(3)+v.slice(1,3):v;}
+function background(el,value){
+  if(!value)return;
+  if(value.startsWith('#')||value.startsWith('@color/')){el.style.backgroundColor=color(value);return;}
+  const shape=drawables[value.split('/')[1]];if(!shape)return;
+  const solid=shape.querySelector('solid'), corners=shape.querySelector('corners'), stroke=shape.querySelector('stroke');
+  if(solid)el.style.backgroundColor=color(attr(solid,'color'));
+  if(corners)el.style.borderRadius=px(attr(corners,'radius'));
+  if(stroke)el.style.boxShadow='inset 0 0 0 '+px(attr(stroke,'width'))+' '+color(attr(stroke,'color'));
+}
+function make(node, bindings={}, containerRows={}, actions={}, hidden=new Set(), parentAxis='column'){
+  const name=node.localName, id=(attr(node,'id')||'').split('/').pop();
+  const isText=name==='TextView'||name==='Chronometer', isImage=name==='ImageView';
+  const el=document.createElement('div');
+  el.className='native-node'+(isText?' native-text':isImage?' native-image':'');
+  if(id)el.dataset.androidId=id;
+  const st=el.style, a=key=>attr(node,key), axis=a('orientation')==='vertical'?'column':'row';
+  for(const [prop,key] of [['width','layout_width'],['height','layout_height']]){
+    const v=a(key);if(!v)continue;
+    st[prop]=v==='match_parent'?'100%':v==='wrap_content'?'auto':px(v);
+  }
+  const weight=num(a('layout_weight'));
+  if(weight){st.flexGrow=weight;st.flexShrink=1;st.flexBasis='0px';}
+  if(a('layout_width')==='wrap_content' && parentAxis==='column')st.alignSelf='flex-start';
+  if(a('layout_gravity')==='center')st.alignSelf='center';
+  if(a('layout_height')==='wrap_content' && parentAxis==='row')st.alignSelf='center';
+  for(const [prop,key] of [['padding','padding'],['paddingLeft','paddingStart'],['paddingRight','paddingEnd'],['paddingTop','paddingTop'],['paddingBottom','paddingBottom'],['marginLeft','layout_marginStart'],['marginRight','layout_marginEnd'],['marginBottom','layout_marginBottom'],['marginTop','layout_marginTop']]){
+    if(a(key)!=null)st[prop]=px(a(key));
+  }
+  background(el,a('background'));
+  const gravity=a('gravity')||'';
+  if(isText){
+    st.color=color(a('textColor'))||'inherit';
+    st.fontSize=px(a('textSize')||'14sp');
+    if(a('textStyle')?.includes('bold'))st.fontWeight='700';
+    st.alignItems=gravity==='center'||gravity.includes('center_vertical')?'center':'flex-start';
+    st.justifyContent=gravity==='center'||gravity.includes('center_horizontal')?'center':'flex-start';
+    const text=document.createElement('span');text.textContent=bindings[id]??resolve(a('text'));
+    if(a('maxLines'))text.style.webkitLineClamp=a('maxLines');
+    el.append(text);
+  }else if(isImage){
+    const src=bindings[id]??a('src'),key=src?.split('/')[1];st.display='flex';st.alignItems='center';st.justifyContent='center';
+    if(key&&drawables[key]?.localName==='shape'){background(el,src);}
+    else if(key&&source.images[key]){const img=document.createElement('img');img.src=source.images[key];img.style.cssText='max-width:100%;max-height:100%;object-fit:contain';el.append(img);}
+    else if(key&&drawables[key]?.localName==='vector'){
+      const vector=drawables[key],svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox','0 0 '+attr(vector,'viewportWidth')+' '+attr(vector,'viewportHeight'));svg.style.cssText='width:100%;height:100%;max-width:24px;max-height:24px';
+      for(const path of vector.children){if(path.localName!=='path')continue;const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',attr(path,'pathData'));p.setAttribute('fill',color(attr(path,'fillColor'))||'none');p.setAttribute('stroke',color(attr(vector,'tint')||attr(path,'strokeColor'))||'none');p.setAttribute('stroke-width',attr(path,'strokeWidth')||'2');p.setAttribute('stroke-linecap',attr(path,'strokeLineCap')||'round');p.setAttribute('stroke-linejoin',attr(path,'strokeLineJoin')||'round');svg.append(p);}
+      el.append(svg);
+    }
+  }else{
+    st.display='flex';st.flexDirection=name==='FrameLayout'?'column':axis;
+    if(name==='FrameLayout'){st.justifyContent='center';st.alignItems='flex-start';}
+    else if(gravity==='center'||gravity.includes('center_vertical'))st[axis==='row'?'alignItems':'justifyContent']='center';
+    if(gravity==='center'||gravity.includes('center_horizontal'))st[axis==='row'?'justifyContent':'alignItems']='center';
+    for(const child of node.children)el.append(make(child,bindings,containerRows,actions,hidden,axis));
+    for(const row of containerRows[id]||[])el.append(row);
+  }
+  if(actions[id]){el.classList.add('clickable');el.tabIndex=0;el.setAttribute('role','button');el.onclick=actions[id];el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();actions[id]();}};}
+  if(hidden.has(id))st.display='none';
+  return el;
+}
+const sampleTasks=['Проверить макеты главного экрана','Купить продукты','Ответить на письма','Записаться к стоматологу','Подготовить обновление'];
+const sampleHabits=[['Выпить воду',2,5],['Английский',724,0,'timer',true],['Чтение',360,0,'timer',false],['Прогулка',2,2],['Зарядка',1,2],['Записать итоги дня',0,1]];
+const clone=()=>({task:[...sampleTasks],done:new Set(),habit:sampleHabits.map(x=>[...x, ... (x[3]==='timer'?[Date.now()]:[])])});
+function timerSeconds(entry){return entry[1]+(entry[4]?Math.max(0,Math.floor((Date.now()-entry[5])/1000)):0);}
+function clockText(seconds){return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');}
+let demos={},customSizes={};
+const getDemo=(key,mode)=>{if(!demos[key]){const demo=clone();if(mode==='empty'){demo.task=[];demo.habit=[];}if(mode==='long'){demo.task[0]='Подготовить презентацию обновлённого интерфейса и обсудить её с командой';demo.habit[0][0]='Практиковать разговорный английский с собеседником';}demos[key]=demo;}return demos[key];};
+function limit(type,h){const [lo,hi,pad,row]=source.limits[type];return Math.max(lo,Math.min(hi,Math.trunc((h-pad)/row)));}
+function widget(type,w,h,mode,key){
+  const demo=getDemo(key,mode), rows=type==='task'?[...demo.task.filter(t=>!demo.done.has(t)),...demo.task.filter(t=>demo.done.has(t))]:demo[type], visible=rows.slice(0,limit(type,h));
+  const refresh=()=>render();
+  let view;
+  if(type==='task'){
+    const date='Вторник, 22 декабря';
+    const list=visible.map((title,i)=>{
+      const done=demo.done.has(title),row=make(layouts.task_widget_row,{widget_task_title:title,widget_check_icon:done?'@drawable/widget_icon_checked':''},{},done?{}:{widget_complete:()=>{demo.done.add(title);refresh();}});
+      if(done){background(row.querySelector('[data-android-id=widget_check_icon]'),'@drawable/widget_checkbox_checked');row.querySelector('[data-android-id=widget_task_title]').style.textDecoration='line-through';}
+      return row;
+    });
+    view=make(layouts.task_widget,{widget_date:date,widget_more:rows.length>visible.length?'Ещё задач: '+(rows.length-visible.length):'Открыть задачи'},{widget_tasks:list},{widget_add:()=>{demo.task.unshift('Новая тестовая задача');refresh();}},new Set([rows.length?'widget_empty':'widget_tasks']));
+  }else{
+    const list=visible.map((entry,i)=>{
+      const [title,count,goal,type,running]=entry;
+      if(type==='timer'){
+        const elapsed=timerSeconds(entry);
+        const row=make(layouts.timer_widget_row,{timer_widget_name:title,timer_widget_count:clockText(elapsed),timer_widget_clock:clockText(elapsed),timer_widget_mark:running?'@drawable/widget_icon_stop':'@drawable/widget_icon_play'},{},{timer_widget_action:()=>{
+          const now=Date.now();
+          for(const timer of demo.habit){if(timer[3]==='timer'&&timer[4]){timer[1]=timerSeconds(timer);timer[4]=false;}}
+          if(!running){entry[4]=true;entry[5]=now;}
+          refresh();
+        }},new Set([running?'timer_widget_count':'timer_widget_clock']));
+        if(running){const clock=row.querySelector('[data-android-id=timer_widget_clock] span');clock.dataset.clockBase=String(entry[1]);clock.dataset.clockStart=String(entry[5]);}
+        return row;
+      }
+      return make(layouts.habit_widget_row,{habit_widget_name:title,habit_widget_count:count+'/'+goal,habit_widget_mark:count>=goal?'@drawable/widget_icon_check':'@drawable/widget_icon_plus'},{},count<goal?{habit_widget_action:()=>{demo.habit[i][1]++;refresh();}}:{});
+    });
+    view=make(layouts.habit_widget,{habit_widget_date:'Вторник, 22 декабря'}, {habit_widget_rows:list},{},new Set(rows.length?['habit_widget_empty']:[]));
+  }
+  view.classList.add('native');view.style.width=w+'px';view.style.height=h+'px';const layer=view.querySelector('[data-android-id=widget_surface_image]');layer.style.opacity=Number(document.querySelector('#opacity').value)/100;return view;
+}
+function makeCase(type,label,w,h,mode,resize=false){
+  const card=document.createElement('div');card.className='case';
+  const title=document.createElement('div');title.className='case-head';
+  const strong=document.createElement('strong');strong.textContent=label;const meta=document.createElement('span');meta.className='meta';meta.textContent=w+' × '+h+' dp';title.append(strong,meta);
+  const stage=document.createElement('div');stage.className='stage';stage.dataset.wall=document.querySelector('#wall').value;
+  const key=type+label+mode;
+  let live=widget(type,w,h,mode,key);
+  stage.append(live);
+  if(resize){
+    stage.classList.add('resizeable');
+    const info=infos[type+'_widget_info'];
+    const minW=num(attr(info,'minResizeWidth')),minH=num(attr(info,'minResizeHeight'));
+    const grip=document.createElement('button');grip.className='resize-grip';
+    grip.title='Потяните за угол, чтобы изменить размер';grip.setAttribute('aria-label','Изменить размер виджета '+type+' (стрелками или мышью)');
+    stage.append(grip);
+    const resizeTo=(width,height)=>{
+      w=Math.round(Math.max(minW,Math.min(600,width)));h=Math.round(Math.max(minH,Math.min(600,height)));
+      customSizes[type]=[w,h];meta.textContent=w+' × '+h+' dp';
+      const next=widget(type,w,h,mode,key);live.replaceWith(next);live=next;
+    };
+    let drag=null;
+    grip.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();drag={x:e.clientX,y:e.clientY,w,h};grip.setPointerCapture(e.pointerId);});
+    grip.addEventListener('pointermove',e=>{if(drag)resizeTo(drag.w+e.clientX-drag.x,drag.h+e.clientY-drag.y);});
+    for(const ev of ['pointerup','pointercancel','lostpointercapture'])grip.addEventListener(ev,()=>{drag=null;});
+    grip.addEventListener('keydown',e=>{const delta={ArrowLeft:[-8,0],ArrowRight:[8,0],ArrowUp:[0,-8],ArrowDown:[0,8]}[e.key];if(delta){e.preventDefault();resizeTo(w+delta[0],h+delta[1]);}});
+  }
+  card.append(title,stage);return card;
+}
+function renderNotifications(catalog){
+  const section=document.createElement('section');section.className='section notifications-section';
+  const heading=document.createElement('h2');heading.textContent='Уведомления Android';
+  const desc=document.createElement('p');desc.textContent='Все сценарии из TaskNotifications.java. Тексты и действия приложения настоящие, оформление системной шторки — приближённый предпросмотр Android.';
+  const tools=document.createElement('div');tools.className='notification-controls';
+  const toggle=document.createElement('button');toggle.textContent=notificationLight?'Тёмная тема':'Светлая тема';
+  toggle.onclick=()=>{notificationLight=!notificationLight;render();}; tools.append(toggle);
+  const grid=document.createElement('div');grid.className='notification-grid'+(notificationLight?' light':'');
+  const icon=parse(source.notification.icon);
+  function symbol(){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 '+attr(icon,'viewportWidth')+' '+attr(icon,'viewportHeight'));svg.setAttribute('width','16');svg.setAttribute('height','16');
+    for(const n of icon.children){if(n.localName!=='path')continue;const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',attr(n,'pathData'));p.setAttribute('fill','none');p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width',attr(n,'strokeWidth')||'2');p.setAttribute('stroke-linecap',attr(n,'strokeLineCap')||'round');p.setAttribute('stroke-linejoin',attr(n,'strokeLineJoin')||'round');svg.append(p);}
+    return svg;
+  }
+  for(const [i,n] of source.notification.cases.entries()){
+    const item=document.createElement('article');item.className='notification-item';
+    const label=document.createElement('div');label.className='notification-label';label.textContent=n.label;
+    const desc=document.createElement('div');desc.className='notification-meta';desc.textContent=n.channel+' · '+(n.alert?'со звуком':n.ongoing?'тихое · закреплено':'тихое');
+    const card=document.createElement('div');card.className='notification-card';
+    const head=document.createElement('div');head.className='notification-head';const badge=document.createElement('span');badge.className='notification-icon';badge.append(symbol());
+    const app=document.createElement('span');app.className='notification-app';app.textContent='Lets Todo'+(n.ongoing?'':' · 09:41');
+    const expand=document.createElement('button');expand.className='notification-expand';expand.setAttribute('aria-label','Развернуть или свернуть уведомление');
+    const canExpand=n.actions.length||n.lines||n.bigText;
+    let expanded=notificationExpanded[i]??Boolean(n.actions.length||n.lines||n.bigText);
+    if(!canExpand)expand.hidden=true;
+    head.append(badge,app,expand);
+    const title=document.createElement('strong');title.className='notification-title';title.textContent=n.title;
+    const content=document.createElement('div');content.className='notification-body';
+    const actionRow=document.createElement('div');actionRow.className='notification-actions';
+    n.actions.forEach(a=>{const btn=document.createElement('span');btn.textContent=a;actionRow.append(btn);});
+    function update(){
+      card.classList.toggle('is-collapsed',!expanded);expand.textContent=expanded?'⌃':'⌄';expand.setAttribute('aria-expanded',String(expanded));
+      content.textContent=expanded&&n.lines?n.lines.join('\n')+(n.summary?'\n'+n.summary:''):expanded?n.body:n.body.split('\n')[0];
+      actionRow.hidden=!expanded||!n.actions.length;content.classList.toggle('collapsed',!expanded);
+    }
+    expand.onclick=()=>{expanded=!expanded;notificationExpanded[i]=expanded;update();};
+    update();card.append(head,title,content,actionRow);item.append(label,desc,card);grid.append(item);
+  }
+  const lock=document.createElement('p');lock.className='source';lock.textContent='Экран блокировки: VISIBILITY_PRIVATE — показ текста зависит от настроек Android. Действия в каталоге не запускают приложение.';
+  section.append(heading,desc,tools,grid,lock);catalog.append(section);
+}
+let notificationLight=false,notificationExpanded={};
+
+function render(){
+  const catalog=document.querySelector('#catalog');catalog.replaceChildren();const state=document.querySelector('#state').value;
+  const w=Math.min(600,Math.max(100,num(document.querySelector('#width').value))),h=Math.min(600,Math.max(100,num(document.querySelector('#height').value)));
+  for(const [type,title,subtitle] of [['task','Сегодня / задачи','Список задач, чекбоксы, быстрое добавление и количество скрытых строк.'],['habit','Привычки','Счётчики, таймеры, старт/стоп и отметка выполнения.']]){
+    const info=infos[type+'_widget_info'];const section=document.createElement('section');section.className='section';
+    const heading=document.createElement('h2');heading.textContent=title;
+    const desc=document.createElement('p');desc.textContent=subtitle+'  ·  '+attr(info,'targetCellWidth')+'×'+attr(info,'targetCellHeight')+' ячейки по умолчанию';
+    const grid=document.createElement('div');grid.className='grid';const miw=num(attr(info,'minResizeWidth')),mih=num(attr(info,'minResizeHeight')),dw=num(attr(info,'minWidth')),dh=num(attr(info,'minHeight'));
+    grid.append(makeCase(type,'Минимальный',miw,mih,'sample'),makeCase(type,'По умолчанию',dw,dh,'sample'),makeCase(type,'Расширенный',340,360,'sample'),makeCase(type,'Пустой',dw,dh,'empty'),makeCase(type,'Свой размер · потяни угол',...(customSizes[type]||[Math.max(miw,w),Math.max(mih,h)]),state,true));
+    const details=document.createElement('p');details.className='source';details.textContent='layout/'+type+'_widget.xml · layout/'+type+'_widget_row.xml · drawable/widget_background.xml';
+    section.append(heading,desc,grid,details);catalog.append(section);
+  }
+  renderNotifications(catalog);
+}
+for(const id of ['theme','wall','state','width','height'])document.querySelector('#'+id).addEventListener('change',()=>{if(id==='width'||id==='height')customSizes={};render();});
+document.querySelector('#opacity').addEventListener('input',e=>{document.querySelector('#opacityValue').textContent=e.target.value+'%';document.querySelectorAll('[data-android-id=widget_surface_image]').forEach(n=>n.style.opacity=Number(e.target.value)/100);});
+preferred.addEventListener('change',()=>{if(document.querySelector('#theme').value==='system')render();});
+document.querySelector('#reset').onclick=()=>{demos={};customSizes={};render();};
+render();
+setInterval(()=>document.querySelectorAll('[data-clock-start]').forEach(n=>n.textContent=clockText(Number(n.dataset.clockBase)+Math.max(0,Math.floor((Date.now()-Number(n.dataset.clockStart))/1000)))) ,1000);
+</script></body></html>

@@ -32,7 +32,7 @@ test('the last day of the month stays in that month', context => {
 });
 
 test('completed task statistics omit private tasks', () => {
-  const { completedTaskCount } = create({});
+  const { completedTaskCount } = create({ toIsoDate });
   const when = date(2).getTime();
   const tasks = [
     { completedAt: when },

@@ -131,7 +131,7 @@
         $(tab.getAttribute('aria-controls')).hidden = !active;
       }
       $('workspace-dialog').scrollTop = 0;
-      if (selected.id === 'settings-tab-data') refreshDataSummary();
+      if (selected.id === 'sync-tab-data') refreshDataSummary();
       if (focus) selected.focus({ preventScroll: true });
     }
     for (const tab of tabs) {
@@ -148,6 +148,8 @@
   }
   const selectSettingsTab = bindPageTabs('settings-page');
   const selectSyncTab = bindPageTabs('sync-page');
+  let backupPrivacyReturn = false;
+  window.addEventListener('lets-todo:privacy-configure', event => { if (event.detail === 'backup' && !$('sync-panel-data').hidden) backupPrivacyReturn = true; });
   window.addEventListener('lets-todo:settings-section', event => selectSettingsTab('settings-tab-' + event.detail));
   $('sync-scan').closest('.settings-actions').hidden = !api?.scan;
 
@@ -720,7 +722,7 @@
     $('stored-data-size').textContent = new Intl.NumberFormat(locale, { style: 'unit', unit, maximumFractionDigits: 1 }).format(bytes / scale);
   }
   const refreshVisibleDataSummary = () => {
-    if (!$('settings-page').hidden && !$('settings-panel-data').hidden) refreshDataSummary();
+    if (!$('sync-page').hidden && !$('sync-panel-data').hidden) refreshDataSummary();
   };
   window.addEventListener('lets-todo:data-changed', refreshVisibleDataSummary);
   window.addEventListener('storage', event => { if (!event.key || recordCollections.some(name => collectionKey(name) === event.key)) refreshVisibleDataSummary(); });
@@ -753,7 +755,7 @@
   });
   window.addEventListener('lets-todo:page-shown', event => {
     if (event.detail === 'settings') { refreshPreferences(); refreshPrivacy(); refreshVisibleDataSummary(); }
-    if (event.detail === 'sync') { selectSyncTab('sync-tab-connections'); refresh(); }
+    if (event.detail === 'sync') { selectSyncTab(backupPrivacyReturn ? 'sync-tab-data' : 'sync-tab-connections'); backupPrivacyReturn = false; refresh(); }
   });
   refresh();
   refreshUpdateInfo();

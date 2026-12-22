@@ -18,6 +18,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm test
       - run: npm run release:win
         env:
           UPDATE_REPOSITORY: ${{ github.repository }}
@@ -31,5 +32,5 @@ jobs:
             build/*/*.exe
             build/*/*.blockmap
             build/*/latest.yml
-            build/*/CHANGELOG.ru.md
-            build/*/CHANGELOG.eng.md
+            CHANGELOG.ru.md
+            CHANGELOG.eng.md

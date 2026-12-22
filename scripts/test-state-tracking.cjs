@@ -194,7 +194,7 @@ app.whenReady().then(async () => {
         return 'PASS: state card, detail and editor fit at ${width}px';
       })()`));
     }
-    const output = path.join(__dirname, '../build'); fs.mkdirSync(output, { recursive: true });
+    const output = path.join(__dirname, '../test-artifacts'); fs.mkdirSync(output, { recursive: true });
     await win.webContents.insertCSS('* { transition: none !important; animation: none !important; }');
     await run(`(() => {
       row().querySelector('[data-open-entry]').click(); editState();

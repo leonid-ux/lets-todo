@@ -16,7 +16,7 @@ final class HabitWidgetStore {
     private static final String HABITS = "widgetHabits";
     private static final String PENDING = "pendingHabitActions";
 
-    record Row(String id, String title, int count, int goal) {}
+    record Row(String id, String title, int count, int goal, boolean timer, long timeMs, long startedAt) {}
 
     static synchronized boolean publish(Context context, JSONArray habits) {
         String value = habits.toString();
@@ -48,9 +48,14 @@ final class HabitWidgetStore {
             JSONObject days = habit.optJSONObject("days");
             String id = habit.optString("id");
             int goal = habit.optInt("goal");
-            if (id.isEmpty() || goal < 1 || days == null || !days.has(date)) continue;
+            if (id.isEmpty() || days == null || !days.has(date)) continue;
+            if ("timer".equals(habit.optString("type"))) {
+                rows.add(new Row(id, habit.optString("title"), 0, 0, true, Math.max(0, days.optLong(date)), Math.max(0, habit.optLong("startedAt"))));
+                continue;
+            }
+            if (goal < 1) continue;
             int count = Math.max(days.optInt(date), pendingCounts.getOrDefault(id, Integer.MIN_VALUE));
-            rows.add(new Row(id, habit.optString("title"), Math.min(goal, count), goal));
+            rows.add(new Row(id, habit.optString("title"), Math.min(goal, count), goal, false, 0, 0));
         }
         return rows;
     }
@@ -59,7 +64,7 @@ final class HabitWidgetStore {
         JSONArray actions = pending(context);
         if (actions.length() >= 1000) return false;
         for (Row row : rows(context, date)) {
-            if (!row.id().equals(id) || row.count() >= row.goal()) continue;
+            if (row.timer() || !row.id().equals(id) || row.count() >= row.goal()) continue;
             actions.put(new JSONObject().put("id", UUID.randomUUID().toString()).put("habitId", id)
                 .put("date", date).put("count", row.count() + 1));
             return TaskStore.prefs(context).edit().putString(PENDING, actions.toString()).commit();

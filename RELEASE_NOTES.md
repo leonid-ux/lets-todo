@@ -1,13 +1,15 @@
-# Что нового в 0.5.0
+# Что нового в 0.5.1
 
-- Задачи, привычки и таймеры в одном списке: подзадачи на главной, гибкое расписание таймеров.
-- Создавайте задачи и привычки в общей форме. Личные записи остаются на устройстве.
-- Локальная синхронизация до пяти устройств через основное устройство, с QR и ручным кодом.
-- Обновлены фильтры, настройки, экспорт и управление данными.
+- Новый адаптивный интерфейс Windows с календарём и панелью деталей.
+- Обновлены Android-виджеты: тема, прозрачность, выполненные задачи и таймеры.
+- Настраиваемый умный ввод задач.
+- Резервное копирование и более надёжная синхронизация.
+- Редактирование сессий таймера и ускорение работы графиков.
 
-## What’s new in 0.5.0
+## What’s new in 0.5.1
 
-- Tasks, habits, and timers share one list, with inline subtasks and flexible timer schedules.
-- Create tasks and habits in one form. Private entries stay on the device.
-- Sync up to five devices on a local network through the main device, using a QR code or manual code.
-- Updated filters, settings, exports, and data management.
+- New adaptive Windows layout with a calendar and detail pane.
+- Updated Android widgets: themes, opacity, completed tasks, and timers.
+- Customizable smart task input.
+- Backups and more reliable sync.
+- Timer session editing and faster charts.

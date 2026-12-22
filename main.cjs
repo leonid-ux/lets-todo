@@ -256,9 +256,9 @@ ipcMain.handle('privacy-verify-pin', (_event, pin) => {
 });
 ipcMain.handle('privacy-set-enabled', (_event, enabled) => { if (!preferences.privacy?.hash) return { ok: false }; preferences.privacy.enabled = Boolean(enabled); writePreferences(); return { ok: true, ...privacyStatus() }; });
 ipcMain.handle('export-json', async (_event, payload) => {
-  const kind = payload?.kind === 'statistics' ? 'statistics' : 'tasks';
+  const kind = ['statistics', 'backup', 'recovery'].includes(payload?.kind) ? payload.kind : 'tasks';
   const date = new Date().toISOString().slice(0, 10);
-  const result = await dialog.showSaveDialog(mainWindow, { title: kind === 'tasks' ? 'Выгрузить задачи' : 'Выгрузить статистику', defaultPath: `lets-todo-${kind}-${date}.json`, filters: [{ name: 'JSON', extensions: ['json'] }] });
+  const result = await dialog.showSaveDialog(mainWindow, { title: ({tasks:'Выгрузить задачи', statistics:'Выгрузить статистику', backup:'Резервная копия', recovery:'Копия перед восстановлением'})[kind], defaultPath: `lets-todo-${kind}-${date}.json`, filters: [{ name: 'JSON', extensions: ['json'] }] });
   if (result.canceled || !result.filePath) return { saved: false };
   await fs.promises.writeFile(result.filePath, JSON.stringify(payload.data, null, 2), 'utf8');
   return { saved: true, filePath: result.filePath };

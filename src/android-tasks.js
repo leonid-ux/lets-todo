@@ -29,6 +29,7 @@
     if (action === 'add') { window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'tasks' })); window.letsTodoTaskBridge.add(); }
     if (action === 'tasks' || action === 'task') { window.dispatchEvent(new CustomEvent('lets-todo:navigate', { detail: 'tasks' })); if (action === 'task') window.letsTodoTaskBridge.open(taskId); }
     if (action === 'habits' || action === 'habit') window.letsTodoHabitWidget.open(action === 'habit' ? taskId : null);
+    if (action === 'timer-start' || action === 'timer-stop') window.letsTodoHabitWidget.toggleTimer(taskId, action === 'timer-start');
   }
   window.addEventListener('lets-todo:data-changed', schedule);
   window.addEventListener('lets-todo:sync-finished', schedule);

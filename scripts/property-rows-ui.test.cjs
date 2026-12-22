@@ -19,9 +19,9 @@ app.whenReady().then(async () => {
     return result;
   };
   const settle = () => new Promise(resolve => setTimeout(resolve, 220));
-  const capture = async name => { fs.mkdirSync(path.join(__dirname, "../build"), { recursive: true });
+  const capture = async name => { fs.mkdirSync(path.join(__dirname, "../test-artifacts"), { recursive: true });
     await win.webContents.capturePage(); await settle();
-    fs.writeFileSync(path.join(__dirname, "../build", `${name}.png`), (await win.webContents.capturePage()).toPNG());
+    fs.writeFileSync(path.join(__dirname, "../test-artifacts", `${name}.png`), (await win.webContents.capturePage()).toPNG());
   };
   try {
     await win.loadFile(path.resolve(__dirname, '../src/index.html'));

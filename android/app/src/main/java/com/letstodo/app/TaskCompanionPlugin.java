@@ -87,6 +87,8 @@ public class TaskCompanionPlugin extends Plugin {
             case "com.letstodo.app.OPEN_TASKS" -> "tasks";
             case "com.letstodo.app.OPEN_HABITS" -> "habits";
             case "com.letstodo.app.OPEN_HABIT" -> "habit";
+            case "com.letstodo.app.OPEN_TIMER_START" -> "timer-start";
+            case "com.letstodo.app.OPEN_TIMER_STOP" -> "timer-stop";
             default -> "none";
         };
         result.put("action", view);

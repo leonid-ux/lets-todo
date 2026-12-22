@@ -91,8 +91,8 @@ app.whenReady().then(async () => {
       habitEffectRow('count').querySelector('.habit-check').click();
       await effectWait(90);
     })()`);
-    fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
-    fs.writeFileSync(path.join(__dirname, '../build/completion-effects-1100.png'), (await win.webContents.capturePage()).toPNG());
+    fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true });
+    fs.writeFileSync(path.join(__dirname, '../test-artifacts/completion-effects-1100.png'), (await win.webContents.capturePage()).toPNG());
     console.log(await run(`(async () => {
       await effectWait(650);
       taskEffectRow('plain').querySelector('.task-check').click();

@@ -1,14 +1,16 @@
 {
   "name": "lets-todo",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "Минималистичный рабочий список задач",
   "author": "Lets Todo",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win nsis --publish never --config electron-builder.config.cjs",
-    "release:win": "node scripts/release.cjs"
+    "dist:win": "node scripts/release.cjs",
+    "release:win": "node scripts/release.cjs",
+    "test": "node --test scripts/habit-schedule.test.cjs scripts/statistics.test.cjs scripts/task-input.test.cjs scripts/sync-activity.test.cjs scripts/sync-group.test.cjs scripts/data-backup.test.cjs",
+    "test:ui-smoke": "node scripts/desktop-layout-ui.test.cjs && node scripts/timer-session-edit-ui.test.cjs && node scripts/timer-live-performance-ui.test.cjs && node scripts/tag-manager-ui.test.cjs && node scripts/data-backup-ui.test.cjs && node scripts/smart-input-ui.test.cjs && node scripts/archive-desktop-ui.test.cjs && node scripts/tag-detail-ui.test.cjs && node scripts/desktop-agenda-ui.test.cjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",

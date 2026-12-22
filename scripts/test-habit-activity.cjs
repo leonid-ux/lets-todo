@@ -129,7 +129,7 @@ app.whenReady().then(async () => {
       if (document.querySelector('.habit-activity') !== calendar) throw new Error('An unrelated timer must not redraw the open habit');
       return 'PASS: an active timer leaves the calendar of another habit in place';
     })()`));
-    fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
+    fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true });
     for (const width of [1180, 1000, 980, 680, 390, 320]) {
       win.setContentSize(width, 1100);
       await run('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
@@ -164,10 +164,10 @@ app.whenReady().then(async () => {
       if ([1180,390].includes(width)) {
         await run(`(() => {const cell=document.querySelector('[data-activity-date][aria-pressed="true"]') || document.querySelector('[data-activity-date][aria-current="date"]'); cell?.scrollIntoView({block:'center',inline:'center'});})()`);
         await run('new Promise(resolve=>requestAnimationFrame(resolve))');
-        fs.writeFileSync(path.join(__dirname, '../build/habit-activity-'+width+'.png'), (await win.webContents.capturePage()).toPNG());
+        fs.writeFileSync(path.join(__dirname, '../test-artifacts/habit-activity-'+width+'.png'), (await win.webContents.capturePage()).toPNG());
         if(width===1180) {
           const rect = await run(`(() => {const r=document.querySelector('.habit-activity').getBoundingClientRect();return {x:Math.floor(r.x)-2,y:Math.floor(r.y)-2,width:Math.ceil(r.width)+4,height:Math.ceil(r.height)+4};})()`);
-          fs.writeFileSync(path.join(__dirname, '../build/habit-activity-preview.png'), (await win.webContents.capturePage(rect)).toPNG());
+          fs.writeFileSync(path.join(__dirname, '../test-artifacts/habit-activity-preview.png'), (await win.webContents.capturePage(rect)).toPNG());
         }
       }
     }
@@ -237,7 +237,7 @@ app.whenReady().then(async () => {
     await run(`document.querySelector('.habit-activity').scrollIntoView({block:'center'})`);
     await run('new Promise(resolve=>requestAnimationFrame(resolve))');
     const timerRect=await run(`(()=>{const r=document.querySelector('.habit-activity').getBoundingClientRect();return{x:Math.floor(r.x)-2,y:Math.floor(r.y)-2,width:Math.ceil(r.width)+4,height:Math.ceil(r.height)+4};})()`);
-    fs.writeFileSync(path.join(__dirname,'../build/timer-activity-preview.png'),(await win.webContents.capturePage(timerRect)).toPNG());
+    fs.writeFileSync(path.join(__dirname,'../test-artifacts/timer-activity-preview.png'),(await win.webContents.capturePage(timerRect)).toPNG());
     for (const width of [680,390,320]) {
       win.setContentSize(width,1800);
       await run('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
@@ -266,7 +266,7 @@ app.whenReady().then(async () => {
       })()`));
       if(width===390) {
         await run(`document.querySelector('.habit-activity').scrollIntoView({block:'start'})`);
-        fs.writeFileSync(path.join(__dirname,'../build/timer-activity-390.png'),(await win.webContents.capturePage()).toPNG());
+        fs.writeFileSync(path.join(__dirname,'../test-artifacts/timer-activity-390.png'),(await win.webContents.capturePage()).toPNG());
       }
     }
     win.setContentSize(1180, 1100);

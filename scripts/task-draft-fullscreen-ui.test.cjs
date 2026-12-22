@@ -206,7 +206,8 @@ app.whenReady().then(async () => {
         assert(full.classList.contains('is-open') && full.scrollWidth <= full.clientWidth + 1, 'Full screen fits at ${width}px');`);
       if (process.argv.includes('--capture') && width === 390 && !android) {
         await new Promise(resolve => setTimeout(resolve, 350));
-        fs.writeFileSync(path.resolve(__dirname, '../build/task-draft-fullscreen.png'), (await win.webContents.capturePage()).toPNG());
+        fs.mkdirSync(path.resolve(__dirname, '../test-artifacts'), { recursive: true });
+        fs.writeFileSync(path.resolve(__dirname, '../test-artifacts/task-draft-fullscreen.png'), (await win.webContents.capturePage()).toPNG());
       }
       await win.webContents.executeJavaScript("Promise.all(document.getElementById('quick-add-modal').getAnimations().filter(a => a.animationName === 'screen-reveal').map(a => a.finished.catch(() => {})))");
       const originalLayout = await position(taskPositions);

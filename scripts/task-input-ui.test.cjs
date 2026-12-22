@@ -71,8 +71,8 @@ app.whenReady().then(async () => {
     if (persisted.title !== result.literalTitle || persisted.dueTime !== null) throw new Error('Literal choice lost on reload');
     await win.webContents.executeJavaScript(`(() => { const input = document.getElementById('task-title'); input.textContent = 'Купить молоко завтра в 18:30'; input.dispatchEvent(new InputEvent('input', { bubbles: true })); input.querySelector('.composer-highlight--date').click(); })()`);
     if (process.argv.includes('--screenshots')) {
-      fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
-      fs.writeFileSync(path.join(__dirname, '../build/task-input-preview.png'), (await win.webContents.capturePage()).toPNG());
+      fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true });
+      fs.writeFileSync(path.join(__dirname, '../test-artifacts/task-input-preview.png'), (await win.webContents.capturePage()).toPNG());
     }
     await win.loadFile(path.join(__dirname, '../src/index.html'), { hash: 'quick-add' });
     await win.webContents.executeJavaScript(`(() => {

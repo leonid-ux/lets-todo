@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const { webcrypto } = require('node:crypto');
 const values = new Map(), notices = [], events = [];
 const taskKey = 'lets-todo.tasks.v1';
-let handler, response, duringDigest, digestCount = 0;
+let handler, response, duringDigest, digestCount = 0, failAtKey, testWindow;
+let deviceState = { deviceId: 'local' };
 class Event { constructor(type, data = {}) { this.type = type; Object.assign(this, data); } }
 vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '../src/device-sync.js'), 'utf8'), {
   crypto: { subtle: { digest: (...args) => {
@@ -14,8 +15,8 @@ vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '../src/
     callback?.();
     return webcrypto.subtle.digest(...args);
   } } }, TextEncoder, setTimeout, clearTimeout, StorageEvent: Event, CustomEvent: Event,
-  localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) },
-  window: { letsTodoUi: { t: (text, ...values) => typeof text === 'string' ? text : String.raw({ raw: text }, ...values) }, addEventListener() {}, dispatchEvent: event => events.push(event), letsTodo: { showNotification: payload => notices.push(payload), sync: { getState: async () => ({ deviceId: 'local' }), onMessage: fn => { handler = fn; }, respond: (_id, data) => { response = data; } } } },
+  localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => { if (key === failAtKey) { failAtKey = null; throw Error('QuotaExceededError'); } values.set(key, value); }, removeItem: key => values.delete(key) },
+  window: testWindow = { letsTodoUi: { t: (text, ...values) => typeof text === 'string' ? text : String.raw({ raw: text }, ...values) }, addEventListener() {}, dispatchEvent: event => events.push(event), letsTodo: { showNotification: payload => notices.push(payload), sync: { getState: async () => deviceState, onMessage: fn => { handler = fn; }, respond: (_id, data) => { response = data; } } } },
 });
 (async () => {
   await new Promise(resolve => setTimeout(resolve, 1));
@@ -57,4 +58,35 @@ vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '../src/
   assert.equal(response.ok, true);
   assert.equal(digestCount, digestsBeforePull, 'An unchanged pull reuses the saved hashes');
   console.log('PASS: task notifications, private records, concurrent local changes and unchanged snapshots');
+  const metaKey = 'lets-todo.sync-meta.v1', markerKey = 'lets-todo.sync-write-pending.v1';
+  const tasksBefore = values.get(taskKey), metaBefore = values.get(metaKey);
+  const pull = async () => { await handler({ requestId: 'test', message: { type: 'sync.pull' } }); return response; };
+  for (const bad of ['{broken', '{}', 'null', '[{"title":"invalid"}]', '[{"id":"own"},{"id":"own"}]', null]) {
+    if (bad == null) values.delete(taskKey); else values.set(taskKey,bad);
+    assert.equal((await pull()).ok, false, 'Malformed/missing collection must block pull: '+bad);
+    assert.equal(values.get(metaKey),metaBefore,'No destructive tombstones recorded');
+    assert.equal(values.get(taskKey) ?? null,bad,'Source must remain byte-for-byte unchanged');
+  }
+  await handler({ requestId: 'test', message: { type: 'sync.push', snapshot: {version:1,deviceId:'remote',collections:{tasks:{incoming:{value:{id:'incoming',title:'Incoming'},revision:{counter:counter++,deviceId:'remote'},modifiedAt:Date.now()}}}} } });
+  assert.equal(response.ok,false,'Incoming writes refused until storage is healthy');
+  assert.equal(values.get(metaKey),metaBefore);
+  values.set(taskKey,tasksBefore);
+  values.set(metaKey,'{broken');assert.equal((await pull()).ok,false,'Corrupt metadata blocks sync');assert.equal(values.get(metaKey),'{broken');values.set(metaKey,metaBefore);
+  values.set(markerKey,'interrupted');assert.equal((await pull()).ok,false,'Interrupted write blocks sync even with otherwise valid JSON');assert.equal(values.get(markerKey),'interrupted');values.delete(markerKey);
+  assert.equal((await pull()).ok,true,'Healthy storage resumes sync');
+  console.log('PASS: damaged, missing and malformed data, metadata and interrupted merge cannot propagate deletions');
+  const beforeFailed = new Map(values);
+  events.length = 0;
+  failAtKey=metaKey;
+  await handler({ requestId:'test',message:{type:'sync.push',snapshot:{version:1,deviceId:'remote',collections:{tasks:{rollback:{value:{id:'rollback',title:'Rollback'},revision:{counter:counter++,deviceId:'remote'},modifiedAt:Date.now()}},habits:{'new-habit':{value:{id:'new-habit',name:'New habit'},revision:{counter:counter++,deviceId:'remote'},modifiedAt:Date.now()}}}} } });
+  assert.equal(response.ok,false,'Failed final metadata write must be reported');
+  assert.deepEqual(values,beforeFailed,'All earlier collection writes rolled back, including absent keys and marker');
+  assert.equal(events.some(event=>event.type==='storage'||event.type==='lets-todo:data-changed'),false,'No partial-change events');
+  assert.equal((await pull()).ok,true,'Successful rollback permits subsequent sync');
+  console.log('PASS: quota failure leaves every prior record and revision intact');
+  let committed=false;deviceState={deviceId:'local',devices:[{id:'peer'}]};
+  await assert.rejects(testWindow.letsTodoRestoreBackup(()=>{committed=true;}));assert.equal(committed,false,'Restore blocked while paired');
+  deviceState={deviceId:'local',devices:[]};await testWindow.letsTodoRestoreBackup(()=>{committed=true;});assert.equal(committed,true,'Restore allowed outside group');
+  values.set(taskKey,'[]');assert.equal((await pull()).ok,true,'Explicit empty collection remains a valid deletion');assert.equal(response.snapshot.collections.tasks.own.deleted,true);
+  console.log('PASS: restoration gated by pairing; explicit user deletion still works');
 })().catch(error => { console.error(error); process.exitCode = 1; });

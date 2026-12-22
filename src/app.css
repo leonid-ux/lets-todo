@@ -824,7 +824,7 @@ html:not(.platform-android) .app-shell { height: 100dvh; padding-top: calc(var(-
   gap: var(--space-2);
   margin: var(--space-8) 0 0;
 }
-.quick-add-bar:has(#quick-add.is-expanded) { --quick-add-radius: 18px; }
+.quick-add-bar:has(#quick-add.is-expanded) { --quick-add-radius: calc(var(--quick-add-control-size) / 2); }
 #tasks-page #quick-add { position: relative; flex: 1; bottom: auto; width: auto; min-width: 0; min-height: var(--quick-add-control-size); margin: 0; padding: 4px 8px 4px 20px; transform: none; }
 .quick-add-bar:has(#quick-add.is-expanded) > #task-filter-button { display: none; }
 #tasks-page #quick-add .quick-input {
@@ -1074,6 +1074,7 @@ html:not(.platform-android) .app-shell { height: 100dvh; padding-top: calc(var(-
 .archive-note { margin: 0 0 var(--space-3); color: var(--color-text-muted); font-size: var(--font-sm); line-height: 1.5; }
 #archive-page #clear-completed:disabled { opacity: .45; cursor: default; }
 #archive-list { min-width: 0; }
+#archive-list > :is(.task, .habit-row) { border-bottom: 0; }
 .workspace-dialog { width: min(800px, calc(100vw - 40px)); max-width: none; max-height: calc(100dvh - 80px); overflow-x: hidden; overflow-y: auto; padding: 0 var(--space-6) var(--space-6); scrollbar-width: thin; scrollbar-color: var(--color-border) transparent; }
 .workspace-dialog .app-page { width: 100%; margin: 0; }
 .workspace-dialog-toolbar { position: sticky; z-index: 2; top: 0; display: flex; justify-content: flex-end; padding: var(--space-3) 0; background: var(--color-surface); }
@@ -1744,7 +1745,7 @@ body:not(.quick-window) #task-detail-modal.record-screen .record-panel { min-hei
 :root[data-theme="light"] .settings-row-copy > strong { color: #141820; }
 .settings-row-copy > small { line-height: 1.35; }
 #settings-panel-app > .settings-section { border-block-start: 0; }
-:is(#settings-panel-app, #settings-panel-notifications, #settings-panel-data) :is(.settings-time-row, .settings-action-row) { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(59%); align-items: center; gap: var(--space-3); }
+:is(#settings-panel-app, #settings-panel-notifications, #sync-panel-data) :is(.settings-time-row, .settings-action-row) { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(59%); align-items: center; gap: var(--space-3); }
 #settings-panel-app :is(.settings-segment, .settings-time-row > input, .settings-action-row > button) { justify-self: end; min-width: 0; max-width: 100%; }
 #settings-panel-app .settings-segment { width: max-content; }
 #settings-panel-app :is(.settings-segment label > span, .settings-action-row > button) { white-space: normal; overflow-wrap: anywhere; }
@@ -1795,7 +1796,7 @@ body:not(.quick-window) #task-detail-modal.record-screen .record-panel { min-hei
 .today-habits-completed > summary { margin-block-start: var(--space-1); }
 /* Include the full row hover area inside the native disclosure's content box. */
 #task-list .day-habit-rows #today-habits-completed { margin-inline: calc(-1 * var(--space-3)); }
-#task-list .day-habit-rows #today-habits-completed > summary { margin-inline: var(--space-3); }
+#task-list .day-habit-rows #today-habits-completed > summary { width: auto; margin-inline: var(--space-3); }
 #task-list .day-habit-rows #today-habit-completed-list > .habit-card { margin-inline: 0; }
 .habit-editor-sheet .eyebrow { font-size: 11px; letter-spacing: .05em; }
 .habit-editor-name::placeholder { color: var(--color-text-muted); }
@@ -1835,6 +1836,11 @@ body:not(.quick-window) #task-detail-modal.record-screen .record-panel { min-hei
 .timer-week-help { margin: var(--space-2) 0 0; font-size: var(--font-xs); }
 .timer-session-section:focus, .timer-session-section tr:focus { outline: 1px solid var(--color-focus); outline-offset: 2px; }
 .timer-session-section tr:focus { background: var(--color-surface-raised); }
+.timer-session-section tr[data-timer-session], .timer-week-block { cursor: pointer; }
+@media (hover: hover) { .timer-session-section tr[data-timer-session]:hover { background: var(--surface-hover-fill); } }
+#timer-session-dialog input { box-sizing: border-box; min-width: 0; max-width: 100%; }
+#timer-session-dialog .timer-session-duration { display: flex; justify-content: space-between; gap: var(--space-2); margin: var(--space-4) 0 0; }
+#timer-session-duration { font-variant-numeric: tabular-nums; }
 .timer-week-block[data-timer-week-live-start] { background: var(--entry-color); }
 .timer-week-total { align-self: center; overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .habit-statistics[data-entry-type="timer"] .habit-activity-year.task-day-navigation { flex: 0 1 auto; margin: 0; }
@@ -2090,17 +2096,32 @@ body #task-detail-modal.record-screen { isolation: isolate; }
 .timer-week-day { grid-template-rows: var(--timer-week-date-height) var(--timer-week-track-height) 24px auto; }
 .timer-week-subtasks:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 2px; min-height: 22px; color: var(--color-text-muted); font-size: 10px; white-space: nowrap; }
 .timer-week-subtasks .icon { width: 11px; height: 11px; }
+/* One timer action, shared by desktop and Android detail views. */
 .habit-detail-completion .record-timer-button {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); width: auto; min-width: 0; height: var(--record-action-height); min-height: var(--record-action-height); margin: 0; border-radius: var(--radius-pill); padding-inline: var(--space-2);
+  --timer-corner: calc(var(--record-action-height) / 2);
+  --timer-idle-text: var(--entry-color);
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); width: auto; min-width: 0; height: var(--record-action-height); min-height: var(--record-action-height); margin: 0; border-radius: var(--radius-pill); padding-inline: var(--space-2);
 }
-.record-timer-button { --timer-corner: 12px; position: relative; }
-.habit-detail-completion .record-timer-button { border-radius: var(--timer-corner); }
+:root[data-theme="light"] .habit-detail-completion .record-timer-button {
+  --timer-idle-text: color-mix(in srgb, var(--entry-color) 44%, #111);
+}
+.habit-detail-completion .record-timer-button:not(.is-running):not(:disabled) { color: var(--timer-idle-text); }
+.habit-detail-completion .record-timer-button:not(.is-running):not(:disabled):is(:hover, :focus-visible) {
+  color: var(--timer-idle-text);
+  border-color: color-mix(in srgb, var(--entry-color) 45%, transparent);
+  background: color-mix(in srgb, var(--entry-color) 17%, transparent);
+}
+.habit-detail-completion .record-timer-button.is-running:not(:disabled) {
+  --action-fill: var(--entry-color);
+  --action-fill-hover: color-mix(in srgb, var(--entry-color) 92%, #111);
+  --action-fill-active: color-mix(in srgb, var(--entry-color) 85%, #111);
+  --action-edge: transparent;
+  --action-text: #111;
+  --button-glass-opacity: 100%;
+  background: var(--entry-color); color: var(--action-text); border-color: transparent;
+}
+.habit-detail-completion .record-timer-button.is-running:hover:not(:disabled) { background: var(--action-fill-hover); color: var(--action-text); border-color: transparent; }
 .record-timer-button > .timer-perimeter { inset: 0; width: 100%; height: 100%; }
-.record-timer-button.is-running {
-  --action-edge: color-mix(in srgb, var(--entry-color) 42%, var(--button-edge));
-  --action-fill: color-mix(in srgb, var(--entry-color) 16%, var(--button-fill));
-  --action-fill-hover: color-mix(in srgb, var(--entry-color) 20%, var(--button-fill-hover));
-}
 .record-timer-button .timer-detail-icon { display: grid; width: 24px; height: 24px; flex: none; place-items: center; }
 .record-timer-button .timer-detail-label { color: inherit; }
 .record-timer-button .timer-detail-elapsed { color: inherit; font-size: var(--font-xs); font-variant-numeric: tabular-nums; }
@@ -2325,7 +2346,7 @@ body #habit-editor-modal.record-screen .habit-editor-sheet { background: transpa
   #tasks-page #quick-add .active-timer-indicator { padding-block: 0; padding-inline-end: 0; }
   .active-timer-toggle { flex-basis: 44px; width: 44px; height: 44px; }
   .active-timer-open { align-self: stretch; }
-  .habit-detail-completion .record-timer-button { min-height: 44px; }
+  .habit-detail-completion .record-timer-button { min-height: 44px; --timer-corner: max(22px, calc(var(--record-action-height) / 2)); }
   .timer-views-controls .timer-week-nav button { width: 44px; height: 44px; }
   .task { --row-control-size: 44px; }
   .task > .task-check { margin-block-start: -10px; }
@@ -2708,13 +2729,13 @@ body:not(.quick-window) #quick-add-modal :is(.quick-add-modal-form > footer.task
 .record-properties .record-property-editor > label { grid-template-columns: minmax(0, 1fr); min-height: 0; border: 0; }
 
 /* One day list with the existing habit controls and data. */
-#tasks-page #task-list > .day-habit-rows { margin: 0; }
-#tasks-page #task-list > .day-habit-rows .habits-toolbar,
-#tasks-page #task-list > .day-habit-rows #today-habit-list > .stats-empty,
-#tasks-page #task-list > .day-habit-rows:not(:has(.habit-card)),
-#tasks-page #task-list > .day-habit-rows:has(.habit-card) + .today-empty { display: none; }
-#tasks-page #task-list > .day-habit-rows #today-habits-content { display: block; }
-#tasks-page #task-list > .day-habit-rows #today-habit-list { gap: 0; }
+#tasks-page #task-list .today-habits.day-habit-rows { margin: 0; }
+#tasks-page #task-list .today-habits.day-habit-rows .habits-toolbar,
+#tasks-page #task-list .today-habits.day-habit-rows #today-habit-list > .stats-empty,
+#tasks-page #task-list .today-habits.day-habit-rows:not(:has(.habit-card)),
+#tasks-page #task-list .today-habits.day-habit-rows:has(.habit-card) + .today-empty { display: none; }
+#tasks-page #task-list .today-habits.day-habit-rows #today-habits-content { display: block; }
+#tasks-page #task-list .today-habits.day-habit-rows #today-habit-list { gap: 0; }
 #tasks-page .day-habit-rows :is(#today-habit-list, .today-habits-completed > .habit-list) > .habit-card,
 #tasks-page .upcoming-timers > .habit-card {
   --habit-icon-size: var(--day-entry-icon-slot);

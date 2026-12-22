@@ -197,8 +197,8 @@ app.whenReady().then(async () => {
       await new Promise(resolve => setTimeout(resolve, 400));
       await win.webContents.capturePage();
       await new Promise(resolve => setTimeout(resolve, 100));
-      fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
-      fs.writeFileSync(path.join(__dirname, '../build/task-creation-tags-390.png'), (await win.webContents.capturePage()).toPNG());
+      fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true });
+      fs.writeFileSync(path.join(__dirname, '../test-artifacts/task-creation-tags-390.png'), (await win.webContents.capturePage()).toPNG());
     }
     app.exit(0);
   } catch (error) { console.error(error); app.exit(1); }

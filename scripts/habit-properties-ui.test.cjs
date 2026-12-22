@@ -105,10 +105,10 @@ app.whenReady().then(async () => {
       await run(`(() => { const menu = document.querySelector('#habit-property-popover'); const r = menu.getBoundingClientRect(); if (!menu.matches(':popover-open') || r.left < 8 || r.right > innerWidth - 7 || r.top < 8 || r.bottom > innerHeight - 7) throw new Error('Popover overflows ${width}px'); })()`);
       await run(`if (!document.querySelector('#habit-property-popover ${part === 'time' ? '[data-time-picker]' : '.habit-schedule-presets'}')) throw new Error('Wrong picker content');`);
       if (process.argv.includes('--screenshots')) {
-        fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
+        fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true });
         await win.webContents.capturePage();
         await new Promise(resolve => setTimeout(resolve, 120));
-        fs.writeFileSync(path.join(__dirname, '../build/habit-' + part + '-' + theme + '-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
+        fs.writeFileSync(path.join(__dirname, '../test-artifacts/habit-' + part + '-' + theme + '-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
       }
       await run(`document.querySelector('#habit-property-popover').hidePopover()`);
     }
@@ -184,7 +184,7 @@ app.whenReady().then(async () => {
     if (process.argv.includes('--screenshots')) {
       await win.webContents.capturePage();
       await new Promise(resolve => setTimeout(resolve, 120));
-      fs.writeFileSync(path.join(__dirname, '../build/habit-editor-repeat.png'), (await win.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(__dirname, '../test-artifacts/habit-editor-repeat.png'), (await win.webContents.capturePage()).toPNG());
     }
     await run(`document.querySelector('#habit-schedule-fields').closest('details').querySelector('[data-property-done]').click(); document.querySelector('#habit-schedule-fields').closest('details').querySelector('summary').click();`);
     await new Promise(resolve => setTimeout(resolve, 120));
@@ -205,7 +205,7 @@ app.whenReady().then(async () => {
     if (process.argv.includes('--screenshots')) {
       await win.webContents.capturePage();
       await new Promise(resolve => setTimeout(resolve, 120));
-      fs.writeFileSync(path.join(__dirname, '../build/habit-editor-timer.png'), (await win.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(__dirname, '../test-artifacts/habit-editor-timer.png'), (await win.webContents.capturePage()).toPNG());
     }
     await run(`document.querySelector('#habit-editor-form').requestSubmit(); if (!JSON.parse(localStorage.getItem('lets-todo.timers.v1')).some(entry => entry.name === 'Таймер напрямую' && entry.goalMinutes === 45)) throw new Error('Standalone duration did not save'); document.querySelector('#add-habit-entry').click(); document.querySelector('#habit-editor-type [data-entry-type="scale"]').click();`);
     await run(`(() => {
@@ -216,7 +216,7 @@ app.whenReady().then(async () => {
     if (process.argv.includes('--screenshots')) {
       await win.webContents.capturePage();
       await new Promise(resolve => setTimeout(resolve, 120));
-      fs.writeFileSync(path.join(__dirname, '../build/habit-editor-state.png'), (await win.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(__dirname, '../test-artifacts/habit-editor-state.png'), (await win.webContents.capturePage()).toPNG());
     }
     await run(`document.querySelector('#habit-editor-form').requestSubmit(); if (!JSON.parse(localStorage.getItem('lets-todo.events.v1')).some(entry => entry.name === 'Состояние напрямую' && entry.levels[0].name === 'Спокойно')) throw new Error('Standalone state levels did not save');`);
     console.log('PASS: standalone state list and timer duration remain visible and save');

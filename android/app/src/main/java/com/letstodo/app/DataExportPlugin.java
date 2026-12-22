@@ -23,7 +23,7 @@ public final class DataExportPlugin extends Plugin {
     @PluginMethod
     public void save(PluginCall call) {
         String kind = call.getString("kind");
-        if (!("tasks".equals(kind) || "statistics".equals(kind)) || call.getString("json") == null) {
+        if (!("tasks".equals(kind) || "statistics".equals(kind) || "backup".equals(kind) || "recovery".equals(kind)) || call.getString("json") == null) {
             call.reject("Нет данных для выгрузки");
             return;
         }

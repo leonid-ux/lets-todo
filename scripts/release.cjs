@@ -18,15 +18,34 @@ if (!/^[^/\s]+\/[^/\s]+$/.test(repository || '')) {
   process.exit(1);
 }
 
-const cli = path.join(__dirname, '..', 'node_modules', 'electron-builder', 'out', 'cli', 'cli.js');
-const result = spawnSync(process.execPath, [cli, '--win', 'nsis', '--publish', 'never', '--config', 'electron-builder.config.cjs'], {
-  stdio: 'inherit',
-  env: process.env,
-});
-if (result.error) throw result.error;
-if (result.status === 0) {
-  for (const name of historyFiles) {
-    fs.copyFileSync(path.join(__dirname, '..', name), path.join(__dirname, '..', 'build', version, name));
+const os = require('node:os');
+const root = path.join(__dirname, '..');
+const cli = path.join(root, 'node_modules', 'electron-builder', 'out', 'cli', 'cli.js');
+const output = path.join(root, 'build', version);
+const tempRoot = fs.realpathSync(os.tmpdir());
+const scratch = fs.mkdtempSync(path.join(tempRoot, 'lets-todo-win-'));
+const installer = 'Lets-Todo-Setup-' + version + '.exe';
+const names = [installer, installer + '.blockmap', 'latest.yml'];
+
+try {
+  const result = spawnSync(process.execPath, [cli, '--win', 'nsis', '--publish', 'never', '--config', 'electron-builder.config.cjs'], {
+    cwd: root,
+    stdio: 'inherit',
+    env: { ...process.env, LETS_TODO_PACK_DIR: scratch },
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    throw new Error('Windows packaging failed: ' + (result.signal || result.status));
+  }
+  for (const name of names) {
+    const file = fs.statSync(path.join(scratch, name));
+    if (!file.isFile() || !file.size) throw new Error('Missing release file: ' + name);
+  }
+  fs.mkdirSync(output, { recursive: true });
+  for (const name of names) fs.copyFileSync(path.join(scratch, name), path.join(output, name));
+  console.log('Windows release files: ' + output);
+} finally {
+  if (path.dirname(scratch) === tempRoot && fs.realpathSync(scratch) === scratch) {
+    fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
   }
 }
-process.exit(result.status ?? 1);

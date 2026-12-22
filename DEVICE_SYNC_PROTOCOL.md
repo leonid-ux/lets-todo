@@ -30,3 +30,7 @@ Inside the secure channel:
 - Private tasks, habits, events, timers and their associated history stay on the originating device.
 - Every entity has a Lamport-style `{ counter, deviceId }` revision, `modifiedAt`, payload and optional tombstone (`deleted: true`). Conflicts resolve deterministically by counter, then timestamp, then device id. Returned snapshots advance the receiver clock before later offline edits.
 - Device records keep `lastConnectedAt` separately from `lastSeen`. Existing records use their saved `lastSeen` or pairing time as a migration fallback.
+
+## Local storage safety
+
+Before a pull or merge, the shared client validates local collection and revision metadata shapes. A missing collection that still has live revisions, malformed JSON, or an unfinished-write marker stops sync rather than generating tombstones. An intentional empty collection is still valid. Multi-collection merges are marked pending before writes, roll back on synchronous storage failures, and leave the marker in place if incomplete so another process cannot silently propagate partial state. Backup restoration is serialized against sync and must run outside any pairing group. These are local safeguards; the network protocol remains version 1.

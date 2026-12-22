@@ -313,7 +313,7 @@ app.whenReady().then(async () => {
         return 'PASS: fullscreen screens, back arrows above headings and Escape navigation at ${width}px';
       })()`));
       if (process.argv.includes('--screenshots') && [1180, 390].includes(width)) {
-        const output = path.join(__dirname, '..', 'build');
+        const output = path.join(__dirname, '..', 'test-artifacts');
         fs.mkdirSync(output, { recursive: true });
         await run('new Promise(resolve => setTimeout(resolve, 300))');
         fs.writeFileSync(path.join(output, `habit-tests-${width}.png`), (await window.webContents.capturePage()).toPNG());

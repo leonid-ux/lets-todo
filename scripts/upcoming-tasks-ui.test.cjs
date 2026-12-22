@@ -63,7 +63,7 @@ app.whenReady().then(async () => {
       assert(rows().join('|') === 'Подготовить отчёт|Позвонить клиенту|Прочитать статью|Обсудить дизайн|Купить билеты', 'Five nearest tasks sorted by date then time, untimed last');
       assert(!$('#upcoming-tasks-heading') && $('.upcoming-tasks').getAttribute('aria-label') === 'Предстоящие задачи', 'Upcoming section has an accessible label without a visible heading');
       assert($('#upcoming-tasks-more').textContent.includes('Показать ещё · 27'), 'Remaining count includes all future tasks');
-      assert($('.upcoming-day-label').textContent === 'Вторник, 29 Декабря', 'Tomorrow group uses the weekday and date');
+      assert($('.upcoming-day-label').textContent === 'Завтра · Вторник, 29 Декабря', 'Tomorrow group uses the relative label, weekday and date');
       assert(!$('.upcoming-tasks').textContent.includes('Завершённая будущая') && !$('.upcoming-tasks').textContent.includes('Очищенная'), 'Completed and cleared tasks excluded');
       assert(!$('.upcoming-tasks .due-badge--date'), 'Upcoming tasks use the group heading for the date');
       assert($('#task-list .due-badge--date.overdue'), 'Overdue tasks retain a separate date label');
@@ -110,14 +110,14 @@ app.whenReady().then(async () => {
       assert(rows().length === 5, 'Navigating away resets pagination');
       return 'PASS: automatic scroll loading, distant future, paging, stable rows and focus, day boundaries, filters and navigation';
     })()`));
-    fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
+    fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true });
     for (const width of [1100, 390]) {
       win.setSize(width, 1000);
       await new Promise(resolve => setTimeout(resolve, 200));
       await run(`document.querySelector('.upcoming-tasks').scrollIntoView({ block: 'start' })`);
       await new Promise(resolve => setTimeout(resolve, 200));
       await run(`(() => { const section = document.querySelector('.upcoming-tasks'); if (section.getBoundingClientRect().right > innerWidth || section.scrollWidth > section.clientWidth) throw new Error('Upcoming section overflows viewport'); })()`);
-      fs.writeFileSync(path.join(__dirname, '../build/upcoming-tasks-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(__dirname, '../test-artifacts/upcoming-tasks-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
     }
     await run(`(async () => {
       while (document.querySelector('[data-upcoming-more]')) {

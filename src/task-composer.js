@@ -65,7 +65,7 @@
       historyIndex = history.length - 1;
     };
     const render = (points = selection()) => {
-      result = parse(raw, { fallbackDate: fallbackDate(), ignored });
+      result = parse(raw, { fallbackDate: fallbackDate(), ignored, recognition: window.letsTodoSmartInput?.get() });
       const ranges = [...result.tokens, ...ignored.map(range => ({ ...range, kind: 'literal' }))].sort((a, b) => a.start - b.start);
       let html = ''; let cursor = 0;
       ranges.forEach(range => {
@@ -94,6 +94,7 @@
       historyIndex += direction; raw = entry.raw; ignored = entry.ignored.map(range => ({ ...range })); deferTrailingLink = false;
       close(); render(entry.points);
     };
+    window.addEventListener('lets-todo:smart-input-changed', () => { close(); if (!composing) render(); });
     target.addEventListener('input', update);
     target.addEventListener('blur', () => { if (!composing) { deferTrailingLink = false; render(null); } });
     target.addEventListener('paste', () => queueMicrotask(() => update()));

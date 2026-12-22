@@ -7,11 +7,46 @@
     timers: 'lets-todo.timers.v1', habitHistory: 'lets-todo.habit-history.v1', timerSessions: 'lets-todo.timer-sessions.v1', profile: 'lets-todo.profile.v1', taskTags: 'lets-todo.task-tags.v1',
   };
   const metaKey = 'lets-todo.sync-meta.v1';
+  const writePendingKey = 'lets-todo.sync-write-pending.v1';
   const collectionNames = Object.keys(keys);
-  const storageKeys = [...Object.values(keys), metaKey];
-  const parse = (raw, fallback) => {
-    try { return JSON.parse(raw) ?? fallback; } catch (_) { return fallback; }
+  const storageKeys = [...Object.values(keys), metaKey, writePendingKey];
+  const objectRecord = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
+  const invalidStorage = () => new Error(t('Синхронизация остановлена: локальные данные повреждены или отсутствуют. Восстановите резервную копию.'));
+  const parseStored = (raw, fallback) => {
+    if (raw == null) return fallback;
+    try { return JSON.parse(raw); } catch (_) { throw invalidStorage(); }
   };
+  function readMeta(raw) {
+    const meta = parseStored(raw, { clock: 0, collections: {} });
+    if (!objectRecord(meta) || !objectRecord(meta.collections) || !Number.isSafeInteger(meta.clock) || meta.clock < 0) throw invalidStorage();
+    for (const name of collectionNames) {
+      if (!Object.hasOwn(meta.collections, name)) continue;
+      const records = meta.collections[name];
+      if (!objectRecord(records)) throw invalidStorage();
+      for (const record of Object.values(records)) {
+        if (!objectRecord(record) || !record.revision?.deviceId || !Number.isSafeInteger(record.revision.counter) || record.revision.counter < 0 || (!record.deleted && !objectRecord(record.value))) throw invalidStorage();
+      }
+    }
+    return meta;
+  }
+  function readCollection(name, raw, previous) {
+    if (raw == null && Object.values(previous || {}).some(record => !record.deleted)) throw invalidStorage();
+    const value = parseStored(raw, name === 'habitHistory' ? {} : []);
+    if (name === 'habitHistory') {
+      if (!objectRecord(value) || Object.values(value).some(days => !objectRecord(days))) throw invalidStorage();
+    } else {
+      if (!Array.isArray(value)) throw invalidStorage();
+      const ids = new Set();
+      for (const item of value) {
+        if (!objectRecord(item)) throw invalidStorage();
+        // Pre-sync timer history may lack a session ID. Keep those local as before.
+        if (name === 'timerSessions' && item.id == null && item.timerId != null && item.startedAt != null && Number.isFinite(Number(item.startedAt))) continue;
+        if ((typeof item.id !== 'string' && typeof item.id !== 'number') || !String(item.id).trim() || ids.has(String(item.id))) throw invalidStorage();
+        ids.add(String(item.id));
+      }
+    }
+    return value;
+  }
   const readStorage = () => Object.fromEntries(storageKeys.map(key => [key, localStorage.getItem(key)]));
   const storageMatches = raw => storageKeys.every(key => localStorage.getItem(key) === raw[key]);
   // Java and JavaScript serialize object keys in different orders.
@@ -36,11 +71,10 @@
   }
 
   async function captureState(raw) {
-    const meta = parse(raw[metaKey], { clock: 0, collections: {} });
-    const data = Object.fromEntries(collectionNames.map(name => {
-      const value = parse(raw[keys[name]], null);
-      return [name, name === 'habitHistory' ? value || {} : Array.isArray(value) ? value : []];
-    }));
+    // Validate every local collection before assigning revisions or creating tombstones.
+    if (raw[writePendingKey] != null) throw new Error(t('Синхронизация остановлена после незавершённой записи. Проверьте данные и восстановите резервную копию.'));
+    const meta = readMeta(raw[metaKey]);
+    const data = Object.fromEntries(collectionNames.map(name => [name, readCollection(name, raw[keys[name]], meta.collections[name])]));
     const privateIds = privateEntryIds(data);
     for (const name of collectionNames) {
       const previous = Object.assign(Object.create(null), meta.collections[name]);
@@ -173,11 +207,42 @@
       applying = true;
       const changedKeys = [];
       try {
-        for (const [name, value] of collections) {
-          const key = keys[name];
-          if (writeIfChanged(key, value, raw[key])) changedKeys.push(key);
+        const pending = [...collections].map(([name, value]) => [keys[name], JSON.stringify(value)]);
+        pending.push([metaKey, JSON.stringify(meta)]);
+        const written = [];
+        // If the process is interrupted between writes, never infer deletions from that partial state.
+        const marker = JSON.stringify({ deviceId, startedAt: Date.now(), collections: [...collections.keys()] });
+        let marked = false;
+        const clearMarker = () => {
+          if (localStorage.getItem(writePendingKey) !== marker) throw invalidStorage();
+          localStorage.removeItem(writePendingKey);
+          marked = false;
+        };
+        try {
+          if (pending.some(([key, serialized]) => key !== metaKey && serialized !== raw[key])) {
+            localStorage.setItem(writePendingKey, marker);
+            marked = true;
+          }
+          for (const [key, serialized] of pending) {
+            if (serialized === raw[key]) continue;
+            localStorage.setItem(key, serialized);
+            written.push([key, serialized]);
+            if (key !== metaKey) changedKeys.push(key);
+          }
+          if (marked) clearMarker();
+        } catch (error) {
+          // A failed write must not leave the data and its revisions out of step.
+          let restored = true;
+          for (const [key, serialized] of written.reverse()) {
+            if (localStorage.getItem(key) !== serialized) { restored = false; continue; }
+            try {
+              if (raw[key] == null) localStorage.removeItem(key);
+              else localStorage.setItem(key, raw[key]);
+            } catch (_) { restored = false; }
+          }
+          if (restored && marked) { try { clearMarker(); } catch (_) { restored = false; } }
+          throw new Error(restored ? t('Не удалось сохранить данные синхронизации. Предыдущие записи сохранены.') : t('Не удалось восстановить все данные после ошибки записи. Синхронизация остановлена.'));
         }
-        writeIfChanged(metaKey, meta, raw[metaKey]);
         for (const key of changedKeys) {
           const event = new StorageEvent('storage', { key, newValue: localStorage.getItem(key) });
           window.dispatchEvent(Object.assign(event, { fromDeviceSync: true }));
@@ -206,9 +271,21 @@
     await captureSnapshotImpl();
     commit();
   });
+  // Restoring while a device is paired can reintroduce old records or create unintended deletions.
+  // The caller has already checked the backup and obtained confirmation; commit is synchronous.
+  window.letsTodoRestoreBackup = commit => serialize(async () => {
+    const state = await api.getState();
+    if (!state || !Array.isArray(state.devices) || (state.client ?? Boolean(api.isClient)) || state.pairing || state.offer || state.devices.length || state.pending?.length) throw new Error(t('Перед восстановлением отключите синхронизацию на этом устройстве.'));
+    return commit();
+  });
 
+  function reportSyncError(error) {
+    const message = error.message || t('Ошибка синхронизации');
+    window.dispatchEvent(new CustomEvent('lets-todo:sync-error', { detail: message }));
+    return message;
+  }
   function scheduleCapture() {
-    if (applying) return; clearTimeout(captureTimer); captureTimer = setTimeout(() => captureSnapshot().catch(() => {}), 150);
+    if (applying) return; clearTimeout(captureTimer); captureTimer = setTimeout(() => captureSnapshot().catch(reportSyncError), 150);
   }
 
   window.addEventListener('lets-todo:data-changed', scheduleCapture);
@@ -227,7 +304,7 @@
         return;
       }
       return api.respond(requestId, { type: 'sync.result', ok: false, error: t('Неизвестная команда синхронизации') });
-    } catch (error) { api.respond(requestId, { type: 'sync.result', ok: false, error: error.message || t('Ошибка синхронизации') }); }
+    } catch (error) { api.respond(requestId, { type: 'sync.result', ok: false, error: reportSyncError(error) }); }
   });
   const isMember = state => state?.client ?? Boolean(api.isClient);
   const refreshIdentity = state => { deviceId = state?.deviceId || deviceId; };

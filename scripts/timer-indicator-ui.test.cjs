@@ -36,7 +36,7 @@ app.whenReady().then(async () => {
       ]));
       window.dispatchEvent(new StorageEvent('storage', { key: 'lets-todo.timer-sessions.v1' }));
     })()`);
-    fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
+    fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true });
     for (const width of [1100, 390]) {
       win.setSize(width, 900);
       await new Promise(resolve => setTimeout(resolve, 200));
@@ -66,7 +66,7 @@ app.whenReady().then(async () => {
         assert(document.getElementById('active-timer-toggle') === button && document.activeElement === button, 'Timer control and keyboard focus survive ticks');
         return 'PASS: timer placement, stable time and composer, long names and focus at ' + innerWidth + 'px';
       })()`));
-      fs.writeFileSync(path.join(__dirname, '../build/timer-indicator-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(__dirname, '../test-artifacts/timer-indicator-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
     }
     console.log(await run(`(async () => {
       const $ = id => document.getElementById(id);

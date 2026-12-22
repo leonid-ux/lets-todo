@@ -2,6 +2,14 @@
 
 The complete release history of Lets Todo, kept independently of installers and build folders.
 
+## 0.5.1
+
+- **Windows desktop.** New adaptive layout: navigation and calendar on the left, day labels and task counts in the center, and record details on the right. Archive and tag details open without leaving their sections; tag details show settings and related tasks. Improved animations, selection states, and scrolling.
+- **Android widgets.** Compact, consistent task and habit lists, with completed tasks kept at the bottom, system theme support, and adjustable background opacity. Added timer habit states and controls.
+- **Smart input.** Independent settings for date, time, recurrence, priority, and tag recognition. Refined the quick-add design.
+- **Data and sync.** Moved the Data tab to Sync. Added backups and recovery of missing records with file validation and preservation of existing data. Damaged records no longer cause false deletions; failed writes are rolled back.
+- **Timers and performance.** Edit session start and end times directly from the schedule or session list. Optimized timer calculations and live chart updates, and separated adaptive layout from shared styles.
+
 ## 0.5.0
 
 - Tasks, habits, and timers share one list, with inline subtasks and flexible timer schedules.

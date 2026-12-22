@@ -15,6 +15,11 @@
   }
   window.letsTodoIcons = Object.freeze({ render });
   document.querySelectorAll('[data-icon]').forEach(element => {
+    // One invalid static icon must not interrupt subsequent controls.
+    if (!window.letsTodoIconNodes[element.dataset.icon]) {
+      console.warn('Unknown static icon:', element.dataset.icon);
+      return;
+    }
     element.innerHTML = render(element.dataset.icon);
     element.setAttribute('aria-hidden', 'true');
   });

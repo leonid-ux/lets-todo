@@ -301,7 +301,7 @@ app.whenReady().then(async () => {
       })()`));
       if (process.argv.includes('--screenshots') && [1920, 390].includes(width)) {
         await run('document.querySelector("[data-dismiss-undo]")?.click(); document.querySelector("#habit-detail-page").scrollTop = 0; document.activeElement.blur(); new Promise(resolve => setTimeout(resolve, 150))');
-        const output = path.join(__dirname, '..', 'build');
+        const output = path.join(__dirname, '..', 'test-artifacts');
         fs.mkdirSync(output, { recursive: true });
         fs.writeFileSync(path.join(output, `habit-progress-${width}.png`), (await window.webContents.capturePage()).toPNG());
       }
@@ -313,7 +313,7 @@ app.whenReady().then(async () => {
       })()`));
       if (process.argv.includes('--screenshots') && [1180, 390].includes(width)) {
         await run('new Promise(resolve => setTimeout(resolve, 200))');
-        const output = path.join(__dirname, '..', 'build'); fs.mkdirSync(output, { recursive: true });
+        const output = path.join(__dirname, '..', 'test-artifacts'); fs.mkdirSync(output, { recursive: true });
         fs.writeFileSync(path.join(output, `habit-statistics-${width}.png`), (await window.webContents.capturePage()).toPNG());
       }
       await run('document.querySelector("#delete-habit-entry").click()');
@@ -327,7 +327,7 @@ app.whenReady().then(async () => {
       if (process.argv.includes('--screenshots') && [1180, 390].includes(width)) {
         await run('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
         await window.webContents.capturePage();
-        fs.writeFileSync(path.join(__dirname, '..', 'build', `habit-delete-${width}.png`), (await window.webContents.capturePage()).toPNG());
+        fs.writeFileSync(path.join(__dirname, '..', 'test-artifacts', `habit-delete-${width}.png`), (await window.webContents.capturePage()).toPNG());
       }
       await run('document.querySelector("#record-delete-dialog [value=cancel]").click()');
       await run('document.querySelector("#habit-detail-menu-toggle").click(); document.querySelector("#edit-habit-entry").click(); new Promise(resolve => setTimeout(resolve, 200))');
@@ -337,7 +337,7 @@ app.whenReady().then(async () => {
         return 'PASS: habit edit form fits at ${width}px';
       })()`));
       if (process.argv.includes('--screenshots') && [1180, 390].includes(width)) {
-        fs.writeFileSync(path.join(__dirname, '..', 'build', `habit-edit-${width}.png`), (await window.webContents.capturePage()).toPNG());
+        fs.writeFileSync(path.join(__dirname, '..', 'test-artifacts', `habit-edit-${width}.png`), (await window.webContents.capturePage()).toPNG());
       }
       await run('document.querySelector("[data-editor-close]").click()');
       for (const id of ['event', 'timer']) {
@@ -355,7 +355,7 @@ app.whenReady().then(async () => {
         })()`));
         if (process.argv.includes('--screenshots') && [1180, 390].includes(width)) {
           await run('new Promise(resolve => setTimeout(resolve, 150))');
-          fs.writeFileSync(path.join(__dirname, '..', 'build', `${id}-statistics-${width}.png`), (await window.webContents.capturePage()).toPNG());
+          fs.writeFileSync(path.join(__dirname, '..', 'test-artifacts', `${id}-statistics-${width}.png`), (await window.webContents.capturePage()).toPNG());
         }
       }
       await run('document.querySelector("#habit-detail-page .back-link").click(); document.querySelector(\'[data-entry-id="counted"] [data-open-entry]\').click()');

@@ -22,9 +22,9 @@ app.whenReady().then(async () => {
     await run(`await Promise.all(['task-calendar-panel', 'task-calendar-body'].flatMap(id => document.getElementById(id).getAnimations()).map(animation => animation.finished.catch(() => {})));`);
   };
   const capture = async name => {
-    fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
+    fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true });
     await win.webContents.capturePage(); await settle();
-    fs.writeFileSync(path.join(__dirname, "../build", `${name}.png`), (await win.webContents.capturePage()).toPNG());
+    fs.writeFileSync(path.join(__dirname, "../test-artifacts", `${name}.png`), (await win.webContents.capturePage()).toPNG());
   };
   try {
     await win.loadFile(path.resolve(__dirname, '../src/index.html'));

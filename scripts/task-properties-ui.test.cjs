@@ -255,8 +255,8 @@ app.whenReady().then(async () => {
     await new Promise(resolve => setTimeout(resolve, 200));
     await run(`(() => { const rect = document.querySelector('#task-property-popover').getBoundingClientRect(); if (rect.left < 8 || rect.right > innerWidth - 7 || rect.top < 8 || rect.bottom > innerHeight - 7) throw new Error('Compact viewport overflow'); })()`);
     if (process.argv.includes('--screenshots')) {
-      fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
-      fs.writeFileSync(path.join(__dirname, '../build/task-properties-preview.png'), (await win.webContents.capturePage()).toPNG());
+      fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true });
+      fs.writeFileSync(path.join(__dirname, '../test-artifacts/task-properties-preview.png'), (await win.webContents.capturePage()).toPNG());
     }
     if (errors.length) throw new Error(errors.join('\n'));
     console.log('PASS: persistence after reload, native keyboard activation and compact viewport');
@@ -268,13 +268,13 @@ app.whenReady().then(async () => {
       await new Promise(resolve => setTimeout(resolve, 120));
       await run(`(() => { const menu = document.querySelector('#task-property-popover'); const rect = menu.getBoundingClientRect(); if (!menu.querySelector('[data-date-value]') || rect.left < 8 || rect.right > innerWidth - 7 || rect.top < 8 || rect.bottom > innerHeight - 7) throw new Error('Date calendar overflows at ${width}px'); })()`);
       if (process.argv.includes('--screenshots')) {
-        fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
-        fs.writeFileSync(path.join(__dirname, '../build/task-date-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
+        fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true });
+        fs.writeFileSync(path.join(__dirname, '../test-artifacts/task-date-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
       }
       await run(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); document.querySelector('.task-detail-repeat-chip .task-select-trigger').click();`);
       await new Promise(resolve => setTimeout(resolve, 120));
       await run(`(() => { const menu = document.querySelector('#task-property-popover'); const rect = menu.getBoundingClientRect(); if (menu.querySelectorAll('[data-repeat-day]').length !== 7 || rect.left < 8 || rect.right > innerWidth - 7 || rect.top < 8 || rect.bottom > innerHeight - 7) throw new Error('Repeat picker overflows at ${width}px'); })()`);
-      if (process.argv.includes('--screenshots')) fs.writeFileSync(path.join(__dirname, '../build/task-repeat-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
+      if (process.argv.includes('--screenshots')) fs.writeFileSync(path.join(__dirname, '../test-artifacts/task-repeat-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
       await run(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); document.querySelector('#task-detail-time-toggle').click();`);
       await new Promise(resolve => setTimeout(resolve, 120));
       await run(`(() => { const menu = document.querySelector('#task-property-popover'); const r = menu.getBoundingClientRect(); if (!menu.querySelector('[data-time-picker]') || r.left < 8 || r.right > innerWidth - 7 || r.top < 8 || r.bottom > innerHeight - 7) throw new Error('Time picker overflows at ${width}px: ' + JSON.stringify({rect: r.toJSON(), width: innerWidth, height: innerHeight, open: menu.matches(':popover-open')})); })()`);

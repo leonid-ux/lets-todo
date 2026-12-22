@@ -18,7 +18,7 @@
   const clock = `${hour}:[0-5]\\d`;
   const bound = source => new RegExp(`(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])`, 'iu');
 
-  function parse(raw, { fallbackDate = null, ignored = [], now = new Date() } = {}) {
+  function parse(raw, { fallbackDate = null, ignored = [], now = new Date(), recognition = null } = {}) {
     raw = String(raw);
     let source = raw;
     const mask = (start, end) => { source = source.slice(0, start) + '\uFFFC'.repeat(end - start) + source.slice(end); };
@@ -26,22 +26,25 @@
     for (const match of raw.matchAll(/\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s]+|"[^"\n]*"|«[^»\n]*»|“[^”\n]*”|`[^`\n]*`/gu)) mask(match.index, match.index + match[0].length);
     ignored.forEach(range => mask(range.start, range.end));
     const tokens = [];
+    const enabled = kind => recognition?.[kind] !== false;
     const take = (pattern, kind, value) => {
       const match = source.match(pattern);
       if (!match) return null;
       const token = { start: match.index, end: match.index + match[0].length, raw: raw.slice(match.index, match.index + match[0].length), kind, value: typeof value === 'function' ? value(match) : value };
-      tokens.push(token); mask(token.start, token.end);
+      // Disabled phrases still own their range so another parser cannot consume part of them.
+      if (enabled(kind)) tokens.push(token);
+      mask(token.start, token.end);
       return token;
     };
     // Hashtags own their complete text, even when the tag is called #завтра.
     const tags = [];
     let tag;
-    while ((tag = take(/(?<![\p{L}\p{N}_])#[\p{L}\p{N}][\p{L}\p{N}_-]*/iu, 'tag', match => match[0].slice(1).toLocaleLowerCase('ru-RU')))) tags.push(tag.value);
+    while ((tag = take(/(?<![\p{L}\p{N}_])#[\p{L}\p{N}][\p{L}\p{N}_-]*/iu, 'tag', match => match[0].slice(1).toLocaleLowerCase('ru-RU')))) { if (enabled('tag')) tags.push(tag.value); }
     const base = new Date(now); base.setHours(12, 0, 0, 0);
     const scheduleBase = fallbackDate ? new Date(`${fallbackDate}T12:00:00`) : new Date(base);
     let recurrence = null;
     const repeat = take(bound(`каждый будний день|по будням|каждый день|ежедневно|каждую неделю|еженедельно|каждый месяц|ежемесячно|каждый год|ежегодно|раз в год|раз в месяц|каждые?\\s+[1-9]\\d*\\s+(?:дня|дней|недели|недель)|кажд(?:ый|ую|ое)\\s+(?:${weekday})(?:\\s*(?:и|,)\\s*(?:${weekday}))*|every (?:weekday|day|week|month|year)|every [1-9]\\d* (?:days?|weeks?)|every (?:${weekday})(?:\\s*(?:and|,)\\s*(?:${weekday}))*|daily|weekly|monthly|yearly|annually`), 'repeat');
-    if (repeat) {
+    if (repeat && enabled('repeat')) {
       const text = repeat.raw.toLocaleLowerCase('ru-RU');
       const interval = text.match(/(?:каждые?|every)\s+(\d+)\s+(дня|дней|недели|недель|days?|weeks?)/u);
       if (/будн|weekday/u.test(text)) recurrence = { type: 'weekly', weekdays: [1, 2, 3, 4, 5] };
@@ -55,7 +58,7 @@
     }
     let date = null;
     const dateToken = take(bound(`послезавтра|завтра|сегодня|(?:на\\s+)?(?:следующ|будущ)(?:ей|ую)\\s+недел[ею]|через\\s+неделю|day after tomorrow|tomorrow|today|next week|in a week|(?:(?:в|к|до|на|on)\\s+)?(?:(?:(?:следующ|будущ)(?:ий|ая|ую|ей|ем)|next)\\s+)?(?:${weekday})|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\.\\d{1,2}(?:\\.\\d{4})?|\\d{1,2}\\s+(?:${months.join('|')})`), 'date');
-    if (dateToken) {
+    if (dateToken && enabled('date')) {
       const text = dateToken.raw.toLocaleLowerCase('ru-RU');
       const relative = { сегодня: 0, завтра: 1, послезавтра: 2, today: 0, tomorrow: 1, 'day after tomorrow': 2 };
       const day = text.match(new RegExp(weekday, 'u'));
@@ -76,7 +79,7 @@
     }
     const timeToken = take(bound(`(?:с|from)\\s+${clock}\\s+(?:до|to)\\s+${clock}|(?:at\\s+)?(?:0?[1-9]|1[0-2])(?::[0-5]\\d)?\\s*(?:am|pm)|(?:(?:в|at)\\s+)?${clock}|(?:в|at)\\s+${hour}(?![:\\d])|утром|дн[её]м|вечером|in the morning|in the afternoon|in the evening`), 'time');
     let time = null; let endTime = null;
-    if (timeToken) {
+    if (timeToken && enabled('time')) {
       const values = [...timeToken.raw.matchAll(/(\d{1,2})(?::(\d{2}))?(?:\s*(am|pm))?/giu)].map(([, hour, minute = '00', marker]) => {
         const period = marker?.toLowerCase();
         return `${pad(period ? Number(hour) % 12 + (period === 'pm' ? 12 : 0) : hour)}:${minute}`;
@@ -100,7 +103,7 @@
     let cursor = 0; let title = '';
     tokens.forEach(token => { title += raw.slice(cursor, token.start); cursor = token.end; });
     title += raw.slice(cursor);
-    return { title: title.replace(/\s{2,}/g, ' ').replace(/\s+([,.!?])/g, '$1').trim(), dueDate: date ? iso(date) : null, dueTime: time, endTime, recurrence, priority: priorityToken?.value || null, tags: [...new Set(tags)], tokens };
+    return { title: title.replace(/\s{2,}/g, ' ').replace(/\s+([,.!?])/g, '$1').trim(), dueDate: date ? iso(date) : null, dueTime: time, endTime, recurrence, priority: enabled('priority') ? priorityToken?.value || null : null, tags: [...new Set(tags)], tokens };
   }
 
   // Keep a literal choice attached to its occurrence as surrounding text changes.

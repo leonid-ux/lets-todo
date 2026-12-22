@@ -30,14 +30,14 @@ app.whenReady().then(async () => {
     await load();
     if (process.argv.includes('--screenshots')) {
       await run(`(() => { document.querySelector('#task-list [data-id="one"] .task-title').click(); [...document.querySelectorAll('#task-detail-tags input')].find(input => input.dataset.pickTag === 'личное').click(); })()`);
-      fs.mkdirSync(path.join(__dirname, '../build'), { recursive: true });
+      fs.mkdirSync(path.join(__dirname, '../test-artifacts'), { recursive: true });
       for (const width of [1100, 390]) {
         win.setSize(width, 900); await new Promise(resolve => setTimeout(resolve, 350));
-        fs.writeFileSync(path.join(__dirname, '../build/tag-editor-undo-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
+        fs.writeFileSync(path.join(__dirname, '../test-artifacts/tag-editor-undo-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
       }
       await run(`(() => { document.querySelector('[data-undo]').click(); document.getElementById('task-detail-close').click(); document.getElementById('task-title').focus(); })()`);
       await new Promise(resolve => setTimeout(resolve, 250));
-      fs.writeFileSync(path.join(__dirname, '../build/tag-creation-390.png'), (await win.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(__dirname, '../test-artifacts/tag-creation-390.png'), (await win.webContents.capturePage()).toPNG());
       await run(`document.getElementById('task-title').blur()`);
     }
     console.log(await run(`(async () => {

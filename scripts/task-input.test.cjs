@@ -105,3 +105,35 @@ test('priority and tags use the same ranges and respect literal choices', () => 
   assert.equal(namedTags.title, 'План'); assert.equal(namedTags.dueDate, null); assert.equal(namedTags.priority, null);
   assert.deepEqual(namedTags.tags, ['завтра', 'вечером', 'среда', 'срочно']);
 });
+
+test('smart input preferences independently keep disabled phrases in the title', () => {
+  const phrase = 'Купить молоко завтра в 15:30 каждый день важно #дом';
+  const normal = read(phrase);
+  assert.equal(normal.title, 'Купить молоко');
+  assert.equal(normal.dueDate, '2026-12-01');
+  assert.equal(normal.dueTime, '15:30');
+  assert.equal(normal.recurrence.type, 'daily');
+  assert.equal(normal.priority, 'important');
+  assert.deepEqual(normal.tags, ['дом']);
+  const disabled = read(phrase, { recognition: { date:false, time:false, repeat:false, priority:false, tag:false } });
+  assert.equal(disabled.title, phrase); assert.deepEqual(disabled.tokens, []);
+  assert.equal(disabled.dueDate, null); assert.equal(disabled.dueTime, null); assert.equal(disabled.priority,null); assert.equal(disabled.recurrence,null); assert.deepEqual(disabled.tags,[]);
+  for (const [kind, literal, property, expected] of [['date','завтра','dueDate','2026-11-30'],['time','в 15:30','dueTime',null],['repeat','каждый день','recurrence',null],['priority','важно','priority',null],['tag','#дом','tags',[]]]) {
+    const parsed=read(phrase,{recognition:{[kind]:false}});
+    assert.ok(parsed.title.includes(literal),kind+' phrase remains visible');
+    assert.ok(parsed.tokens.every(token=>token.kind!==kind),kind+' does not highlight');
+    assert.deepEqual(parsed[property],expected,kind+' property');
+    assert.equal(parsed.tokens.length,4,kind+' other categories still work');
+  }
+});
+test('disabled recurrence and hashtags shield their nested date words, including English', () => {
+  const parsed=read('План каждый понедельник #завтра срочно в 10:00',{recognition:{repeat:false,tag:false,priority:false}});
+  assert.equal(parsed.title,'План каждый понедельник #завтра срочно');
+  assert.deepEqual(parsed.tokens.map(x=>x.kind),['time']);
+  assert.equal(parsed.dueDate,'2026-11-30');
+  const english=read('Call tomorrow every Monday urgent #today at 4 pm',{recognition:{repeat:false,tag:false,priority:false}});
+  assert.equal(english.title,'Call every Monday urgent #today');
+  assert.deepEqual(english.tokens.map(x=>x.kind),['date','time']);
+  assert.equal(english.dueTime,'16:00');
+  assert.equal(read('срочно').priority,'urgent','Manual parsing without preferences still works');
+});

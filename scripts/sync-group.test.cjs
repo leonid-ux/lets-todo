@@ -3,10 +3,13 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
+const dgram = require('node:dgram');
 const { SyncService } = require('../sync-service.cjs');
 
 test('Windows group shares changes, persists four participants, and reuses a freed place', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'lets-todo-group-'));
+  const reservation = dgram.createSocket('udp4');
+  const discoveryPort = await new Promise((resolve, reject) => { reservation.once('error', reject); reservation.bind(0, '127.0.0.1', () => { const port = reservation.address().port; reservation.close(() => resolve(port)); }); });
   const services = [];
   const shared = {};
   let host;
@@ -16,6 +19,7 @@ test('Windows group shares changes, persists four participants, and reuses a fre
     const service = new SyncService({
       userDataPath: path.join(root, name),
       deviceName: name,
+      discoveryPort, listenHost: '127.0.0.1', listenPort: 0,
       protectSecret: value => value,
       unprotectSecret: value => value,
       ...callbacks,

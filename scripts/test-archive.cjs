@@ -139,7 +139,7 @@ app.whenReady().then(async () => {
         return 'PASS: archive dialog fits at ${width}px';
       })()`));
       if (process.argv.includes('--screenshots') && width !== 320) {
-        const output = path.join(__dirname, '..', 'build');
+        const output = path.join(__dirname, '..', 'test-artifacts');
         fs.mkdirSync(output, { recursive: true });
         await run('new Promise(resolve => setTimeout(resolve, 300))');
         fs.writeFileSync(path.join(output, `archive-tests-${width}.png`), (await window.webContents.capturePage()).toPNG());

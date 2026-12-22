@@ -43,7 +43,7 @@ function discoveryTargets(host) {
   return [...targets];
 }
 
-async function discover(host = '') {
+async function discover(host = '', port = DISCOVERY_PORT) {
   const targets = discoveryTargets(host);
   const socket = dgram.createSocket('udp4');
   const services = new Map();
@@ -62,7 +62,7 @@ async function discover(host = '') {
     socket.bind(0, () => {
       socket.setBroadcast(true);
       const request = JSON.stringify({ type: 'lets-todo.discover', version: PROTOCOL_VERSION });
-      for (const address of targets) socket.send(request, DISCOVERY_PORT, address, () => {});
+      for (const address of targets) socket.send(request, port, address, () => {});
     });
   });
 }
@@ -155,8 +155,11 @@ function readRoster(roster, hostId, localId) {
 }
 
 class SyncService {
-  constructor({ userDataPath, deviceName, protectSecret, unprotectSecret, onStateChanged, onPairingRequest, onSyncMessage }) {
+  constructor({ userDataPath, deviceName, protectSecret, unprotectSecret, onStateChanged, onPairingRequest, onSyncMessage, discoveryPort = DISCOVERY_PORT, listenHost = '0.0.0.0', listenPort = DEFAULT_PORT }) {
     this.deviceName = deviceName;
+    this.discoveryPort = discoveryPort;
+    this.listenHost = listenHost;
+    this.listenPort = listenPort;
     this.onStateChanged = onStateChanged;
     this.onPairingRequest = onPairingRequest;
     this.onSyncMessage = onSyncMessage;
@@ -173,7 +176,7 @@ class SyncService {
     this.sockets = new Set();
     this.server = null;
     this.discovery = null;
-    this.port = DEFAULT_PORT;
+    this.port = listenPort;
     this.available = false;
   }
 
@@ -226,14 +229,14 @@ class SyncService {
           reject(error);
         };
         this.server.once('error', onError);
-        this.server.listen(port, '0.0.0.0', () => {
+        this.server.listen(port, this.listenHost, () => {
           this.server.off('error', onError);
           this.server.on('error', () => this.emitState());
           this.port = this.server.address().port;
           resolve();
         });
       };
-      listen(DEFAULT_PORT);
+      listen(this.listenPort);
     });
   }
 
@@ -255,7 +258,7 @@ class SyncService {
         reject(error);
       };
       socket.once('error', failed);
-      socket.bind(DISCOVERY_PORT, () => {
+      socket.bind(this.discoveryPort, this.listenHost, () => {
         socket.off('error', failed);
         socket.on('error', () => {});
         resolve();
@@ -300,7 +303,7 @@ class SyncService {
       { id: peer.deviceId, name: peer.name, platform: peer.platform, status: online ? 'online' : 'offline', pairedAt: peer.pairedAt, lastConnectedAt: peer.lastConnectedAt },
       ...(peer.roster || []).map(device => online ? device : { ...device, status: 'offline' }),
     ] : this.hostedDevices();
-    return { available: this.available, deviceId: this.state.deviceId, deviceName: this.deviceName, client: Boolean(peer), pairing: Boolean(this.clientPairing), addresses: localAddresses(), port: this.port, discoveryPort: DISCOVERY_PORT, offer, devices, pending: [...this.pending.values()].map(item => ({ requestId: item.requestId, device: item.device, verificationCode: item.verificationCode, expiresAt: item.expiresAt })) };
+    return { available: this.available, deviceId: this.state.deviceId, deviceName: this.deviceName, client: Boolean(peer), pairing: Boolean(this.clientPairing), addresses: localAddresses(), port: this.port, discoveryPort: this.discoveryPort, offer, devices, pending: [...this.pending.values()].map(item => ({ requestId: item.requestId, device: item.device, verificationCode: item.verificationCode, expiresAt: item.expiresAt })) };
   }
 
   emitState() { this.onStateChanged?.(this.publicState()); }
@@ -318,7 +321,7 @@ class SyncService {
     this.clientPairing = pairing;
     this.emitState();
     try {
-      const offers = (await discover(String(host || '').trim())).filter(offer => offer.pairingAvailable && offer.deviceId !== this.state.deviceId);
+      const offers = (await discover(String(host || '').trim(), this.discoveryPort)).filter(offer => offer.pairingAvailable && offer.deviceId !== this.state.deviceId);
       if (offers.length > 1) throw new Error('Найдено несколько устройств с активным кодом. Укажите IP-адрес нужного устройства');
       if (!offers.length) throw new Error('Устройство не найдено. Проверьте общую сеть и откройте код подключения');
       if (this.clientPairing !== pairing) throw new Error('Подключение отменено');
@@ -418,7 +421,7 @@ class SyncService {
       if (!this.client || this.client.socket.destroyed) {
         try { this.client = await this.reconnect(peer, peer); }
         catch (error) {
-          const found = (await discover()).find(device => device.deviceId === peer.deviceId);
+          const found = (await discover(this.listenHost === '127.0.0.1' ? this.listenHost : '', this.discoveryPort)).find(device => device.deviceId === peer.deviceId);
           if (!found || (found.host === peer.host && found.port === peer.port)) throw error;
           this.client = await this.reconnect(peer, found);
         }

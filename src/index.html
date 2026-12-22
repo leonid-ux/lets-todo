@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><title>Lets Todo</title>
   <script src="ui-preferences.js"></script><script src="android-platform.js"></script>
-  <link rel="icon" href="../assets/app-icon.png"><link rel="stylesheet" href="design-tokens.css"><link rel="stylesheet" href="components.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="state-tracking.css">
+  <link rel="icon" href="../assets/app-icon.png"><link rel="stylesheet" href="design-tokens.css"><link rel="stylesheet" href="components.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="desktop-layout.css"><link rel="stylesheet" href="tag-details.css"><link rel="stylesheet" href="state-tracking.css">
 </head>
 <body>
   <section id="device-lock-screen" role="dialog" aria-modal="true" aria-labelledby="device-lock-heading" hidden>
@@ -19,9 +19,19 @@
   <div id="task-refresh-indicator" class="task-refresh-indicator" hidden aria-hidden="true"><span data-icon="rotate-ccw"></span></div>
   <span id="task-refresh-status" class="visually-hidden" role="status"></span>
   <div id="home-light" class="page-glow home-light" aria-hidden="true"></div>
+  <aside id="desktop-sidebar" class="desktop-sidebar" aria-label="Навигация" hidden>
+    <nav class="desktop-nav" aria-label="Разделы">
+      <button type="button" data-desktop-page="tasks" aria-current="page"><span data-icon="list-checks"></span><span>Главная</span></button>
+      
+      
+    </nav>
+    <div id="desktop-calendar" class="desktop-calendar"></div>
+  </aside>
+
   <main class="app-shell">
     <section id="tasks-page" class="app-page">
       <header class="page-header task-date-header">
+        <div class="desktop-home-title"><h1 id="desktop-home-heading">Главная</h1><p id="desktop-home-count" class="muted"></p></div>
         <div class="task-date-title"><h1><button id="task-date-toggle" type="button" aria-expanded="false" aria-controls="task-calendar-panel"><span class="task-weekday-heading"><span id="current-date-heading"></span><span class="task-date-collapse" data-icon="chevron-up" aria-hidden="true"></span></span><span class="task-date-caption"><span id="date-label" class="muted" aria-live="polite"></span><span class="task-date-chevron" data-icon="chevron-down"></span></span></button></h1></div>
         <div class="page-header-actions">
           <button id="task-private-indicator" class="task-private-indicator" type="button" aria-label="Личное. Отключить личный режим" hidden><span data-icon="lock-keyhole"></span><span>Личное</span></button>
@@ -40,6 +50,7 @@
             <button type="button" role="menuitem" tabindex="-1" data-profile-page="settings"><span data-icon="settings"></span><span>Настройки</span></button>
             <button type="button" role="menuitem" tabindex="-1" data-profile-page="sync"><span data-icon="repeat"></span><span>Синхронизация</span></button>
             <button type="button" role="menuitem" tabindex="-1" data-profile-page="archive"><span data-icon="archive"></span><span>Архив</span></button>
+            <button type="button" role="menuitem" tabindex="-1" data-profile-page="tags"><span data-icon="tag"></span><span>Теги</span></button>
           </div>
         </div>
         <div class="task-header-controls">
@@ -200,7 +211,7 @@
         <div class="period-switcher settings-tabs" role="tablist" aria-label="Разделы настроек">
           <button id="settings-tab-app" type="button" role="tab" class="active" aria-selected="true" aria-controls="settings-panel-app">Приложение</button>
           <button id="settings-tab-notifications" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-notifications" tabindex="-1">Уведомления</button>
-          <button id="settings-tab-data" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-data" tabindex="-1">Данные</button>
+          <button id="settings-tab-smart-input" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-smart-input" tabindex="-1">Умный ввод</button>
         </div>
       </header>
       <div id="settings-panel-app" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-app">
@@ -276,27 +287,13 @@
           </div>
         </section>
       </div>
-      <div id="settings-panel-data" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-data" hidden>
-        <section class="settings-section data-export-section">
-          <h2>Экспорт</h2>
-          <button id="export-tasks" class="ui-setting-row settings-action-row settings-plain-row" type="button" aria-labelledby="export-tasks-title" aria-describedby="export-tasks-description"><span class="settings-row-copy"><strong id="export-tasks-title">Экспорт задач</strong><small id="export-tasks-description">Сохранить список задач в файл.</small></span><span class="settings-plain-meta"><span>JSON</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span></button>
-          <button id="export-statistics" class="ui-setting-row settings-action-row settings-plain-row" type="button" aria-labelledby="export-statistics-title" aria-describedby="export-statistics-description"><span class="settings-row-copy"><strong id="export-statistics-title">Экспорт статистики</strong><small id="export-statistics-description">Сохранить сводную статистику в файл.</small></span><span class="settings-plain-meta"><span>JSON</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span></button>
-          <p id="export-status" class="update-status" aria-live="polite"></p>
-        </section>
-        <section class="settings-section data-storage-section" aria-labelledby="data-storage-heading">
-          <h2 id="data-storage-heading">Хранилище</h2>
-          <dl class="data-storage-summary">
-            <div><dt>Задачи</dt><dd id="stored-tasks-count">—</dd></div>
-            <div><dt>Привычки, события и таймеры</dt><dd id="stored-habits-count">—</dd></div>
-            <div><dt>Теги</dt><dd id="stored-tags-count">—</dd></div>
-            <div><dt>Записи истории</dt><dd id="stored-history-count">—</dd></div>
-            <div><dt>Объём записей</dt><dd id="stored-data-size">—</dd></div>
-          </dl>
-          <footer class="data-storage-actions">
-            <p>Объём указан для записей на этом устройстве, без учёта приложения и кэша.</p>
-            <button id="delete-all-data" class="ui-button record-delete-confirm" type="button" aria-haspopup="dialog">Удалить всё</button>
-          </footer>
-          <p id="delete-all-data-status" class="update-status" aria-live="polite"></p>
+      <div id="settings-panel-smart-input" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-smart-input" hidden>
+        <section class="settings-section app-behavior-settings">
+          <label class="ui-setting-row settings-toggle-row"><span class="settings-row-copy"><strong>Даты</strong><small>Например, завтра или 22 декабря.</small></span><input id="smart-input-date" type="checkbox" role="switch" checked><i aria-hidden="true"></i></label>
+          <label class="ui-setting-row settings-toggle-row"><span class="settings-row-copy"><strong>Время</strong><small>Например, в 14:30.</small></span><input id="smart-input-time" type="checkbox" role="switch" checked><i aria-hidden="true"></i></label>
+          <label class="ui-setting-row settings-toggle-row"><span class="settings-row-copy"><strong>Повторения</strong><small>Например, каждый понедельник.</small></span><input id="smart-input-repeat" type="checkbox" role="switch" checked><i aria-hidden="true"></i></label>
+          <label class="ui-setting-row settings-toggle-row"><span class="settings-row-copy"><strong>Приоритет</strong><small>Например, важно или срочно.</small></span><input id="smart-input-priority" type="checkbox" role="switch" checked><i aria-hidden="true"></i></label>
+          <label class="ui-setting-row settings-toggle-row"><span class="settings-row-copy"><strong>Теги</strong><small>Например, #работа.</small></span><input id="smart-input-tags" type="checkbox" role="switch" checked><i aria-hidden="true"></i></label>
         </section>
       </div>
     </section>
@@ -305,7 +302,7 @@
         <div><h1 id="sync-heading">Синхронизация</h1></div>
         <div class="period-switcher settings-tabs" id="sync-tabs" role="tablist" aria-label="Разделы синхронизации">
           <button id="sync-tab-connections" type="button" role="tab" class="active" aria-selected="true" aria-controls="sync-panel-connections">Подключения</button>
-          <button id="sync-tab-devices" type="button" role="tab" aria-selected="false" aria-controls="sync-panel-devices" tabindex="-1">Устройства</button>
+          <button id="sync-tab-data" type="button" role="tab" aria-selected="false" aria-controls="sync-panel-data" tabindex="-1">Данные</button>
         </div>
       </header>
       <div id="sync-panel-connections" class="settings-panel" role="tabpanel" aria-labelledby="sync-tab-connections">
@@ -343,12 +340,40 @@
           <p id="sync-service-status" class="update-status" role="status"></p>
           <button id="sync-retry" class="ui-button ui-button--secondary" type="button" hidden>Повторить проверку</button>
         </section>
-      </div>
-      <div id="sync-panel-devices" class="settings-panel" role="tabpanel" aria-labelledby="sync-tab-devices" hidden>
         <section class="settings-section sync-devices-section">
           <header><div><h2 id="sync-devices-heading" tabindex="-1">Подключённые устройства</h2><p>Данные группы синхронизируются по локальной сети.</p><p id="sync-device-capacity" class="sync-device-capacity" hidden></p></div><button id="sync-now" class="ui-button ui-button--primary" type="button" hidden>Синхронизировать</button></header>
           <div id="sync-device-list" class="sync-device-list"></div>
           <p id="sync-transfer-status" class="update-status" role="status"></p>
+        </section>
+      </div>
+      <div id="sync-panel-data" class="settings-panel" role="tabpanel" aria-labelledby="sync-tab-data" hidden>
+        <section class="settings-section data-export-section">
+          <h2>Экспорт</h2>
+          <button id="export-tasks" class="ui-setting-row settings-action-row settings-plain-row" type="button" aria-labelledby="export-tasks-title" aria-describedby="export-tasks-description"><span class="settings-row-copy"><strong id="export-tasks-title">Экспорт задач</strong><small id="export-tasks-description">Сохранить список задач в файл.</small></span><span class="settings-plain-meta"><span>JSON</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span></button>
+          <button id="export-statistics" class="ui-setting-row settings-action-row settings-plain-row" type="button" aria-labelledby="export-statistics-title" aria-describedby="export-statistics-description"><span class="settings-row-copy"><strong id="export-statistics-title">Экспорт статистики</strong><small id="export-statistics-description">Сохранить сводную статистику в файл.</small></span><span class="settings-plain-meta"><span>JSON</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span></button>
+          <p id="export-status" class="update-status" aria-live="polite"></p>
+        </section>
+        <section class="settings-section" aria-labelledby="data-backup-heading">
+          <h2 id="data-backup-heading">Резервное копирование</h2>
+          <button id="backup-export" class="ui-setting-row settings-action-row settings-plain-row" type="button"><span class="settings-row-copy"><strong>Создать резервную копию</strong><small>Задачи, привычки, история и профиль, включая личные записи.</small></span><span class="settings-plain-meta"><span>JSON</span><span data-icon="chevron-right"></span></span></button>
+          <button id="backup-import" class="ui-setting-row settings-action-row settings-plain-row" type="button" aria-haspopup="dialog"><span class="settings-row-copy"><strong>Восстановить из копии</strong><small>Добавить недостающие записи, сохранив текущие.</small></span><span class="settings-plain-meta" data-icon="chevron-right"></span></button>
+          <input id="backup-file-input" type="file" accept=".json,application/json" hidden>
+          <p id="backup-status" class="update-status" aria-live="polite"></p>
+        </section>
+        <section class="settings-section data-storage-section" aria-labelledby="data-storage-heading">
+          <h2 id="data-storage-heading">Хранилище</h2>
+          <dl class="data-storage-summary">
+            <div><dt>Задачи</dt><dd id="stored-tasks-count">—</dd></div>
+            <div><dt>Привычки, события и таймеры</dt><dd id="stored-habits-count">—</dd></div>
+            <div><dt>Теги</dt><dd id="stored-tags-count">—</dd></div>
+            <div><dt>Записи истории</dt><dd id="stored-history-count">—</dd></div>
+            <div><dt>Объём записей</dt><dd id="stored-data-size">—</dd></div>
+          </dl>
+          <footer class="data-storage-actions">
+            <p>Объём указан для записей на этом устройстве, без учёта приложения и кэша.</p>
+            <button id="delete-all-data" class="ui-button record-delete-confirm" type="button" aria-haspopup="dialog">Удалить всё</button>
+          </footer>
+          <p id="delete-all-data-status" class="update-status" aria-live="polite"></p>
         </section>
       </div>
     </section>
@@ -411,6 +436,12 @@
     <ul id="task-tag-manager-list"></ul>
     <form id="task-tag-manager-form" class="task-tag-add-row"><label><span data-icon="plus"></span><input id="task-tag-manager-name" class="inline-record-editor" type="text" maxlength="80" placeholder="Добавить тег…" aria-label="Новый тег" autocomplete="off" required></label><button id="task-tag-manager-add" class="task-icon-button" type="submit" aria-label="Добавить тег" hidden><span data-icon="check"></span></button></form>
     <p id="task-tag-manager-status" class="muted" role="status"></p>
+    <section id="tag-detail-panel" aria-labelledby="tag-detail-heading" hidden>
+      <header class="record-header"><button id="tag-detail-back" class="dialog-close record-back" type="button"><span data-icon="arrow-left"></span><span>Назад</span></button><div><h1 id="tag-detail-heading"></h1></div></header>
+      <section class="tag-detail-section"><form id="tag-detail-rename"><label><span class="muted">Название тега</span><input id="tag-detail-name" class="ui-input" maxlength="80" required autocomplete="off"></label><button class="ui-button ui-button--secondary" type="submit">Сохранить</button></form><p id="tag-detail-status" class="muted" role="status"></p><button id="tag-detail-delete" class="ui-button record-delete-confirm" type="button">Удалить тег</button></section>
+      <section class="tag-detail-section"><h2>Текущие задачи <span class="muted" id="tag-detail-current-count"></span></h2><ul class="tag-detail-task-list" id="tag-detail-current"></ul></section>
+      <section class="tag-detail-section"><h2>Ранее выполненные <span class="muted" id="tag-detail-completed-count"></span></h2><ul class="tag-detail-task-list" id="tag-detail-completed"></ul></section>
+    </section>
   </dialog>
   <section id="quick-add-modal" class="quick-add-modal record-screen" aria-hidden="true">
     <div id="quick-add-light" class="page-glow task-detail-light" aria-hidden="true"></div>
@@ -487,6 +518,19 @@
       </footer>
     </article>
   </section>
+  <dialog id="timer-session-dialog" class="due-dialog compact-review-dialog" aria-labelledby="timer-session-heading">
+    <form id="timer-session-form" class="due-dialog-card">
+      <h2 id="timer-session-heading">Редактировать сессию</h2>
+      <label for="timer-session-start">Начало<input id="timer-session-start" class="ui-input" type="datetime-local" step="1" required></label>
+      <label for="timer-session-end">Конец<input id="timer-session-end" class="ui-input" type="datetime-local" step="1" required></label>
+      <p class="muted timer-session-duration"><span>Длительность</span> <strong id="timer-session-duration"></strong></p>
+      <p id="timer-session-error" class="update-status is-error" role="alert" hidden></p>
+      <footer>
+        <button id="timer-session-cancel" class="ui-button ui-button--secondary" type="button">Отмена</button>
+        <button class="ui-button ui-button--primary" type="submit">Сохранить</button>
+      </footer>
+    </form>
+  </dialog>
   <dialog id="record-delete-dialog" class="due-dialog record-delete-dialog compact-review-dialog" aria-labelledby="record-delete-heading" aria-describedby="record-delete-description">
     <form method="dialog" class="due-dialog-card">
       <h2 id="record-delete-heading"></h2>
@@ -510,6 +554,6 @@
   </dialog>
   <p id="edit-notice" class="edit-notice" role="status" hidden></p>
   <p id="sync-notice" class="edit-notice" role="status" hidden></p>
-  <script src="ui-en.js"></script><script src="vendor/lucide/icons.js"></script><script src="icons.js"></script><script src="property-rows.js"></script><script src="haptics.js"></script><script src="completion-effects.js"></script><script src="notices.js"></script><script src="undo.js"></script><script src="device-sync.js"></script><script src="task-language.js"></script><script src="task-composer.js"></script><script src="task-property-popover.js"></script><script src="subtasks.js"></script><script src="habit-schedule.js"></script><script src="statistics.js"></script><script src="app.js"></script><script src="habits.js"></script><script src="settings.js"></script><script src="android-tasks.js"></script>
+  <script src="ui-en.js"></script><script src="vendor/lucide/icons.js"></script><script src="icons.js"></script><script src="property-rows.js"></script><script src="haptics.js"></script><script src="completion-effects.js"></script><script src="notices.js"></script><script src="undo.js"></script><script src="device-sync.js"></script><script src="smart-input.js"></script><script src="task-language.js"></script><script src="task-composer.js"></script><script src="task-property-popover.js"></script><script src="subtasks.js"></script><script src="habit-schedule.js"></script><script src="statistics.js"></script><script src="tag-details.js"></script><script src="app.js"></script><script src="habits.js"></script><script src="data-backup.js"></script><script src="settings.js"></script><script src="backup-settings.js"></script><script src="android-tasks.js"></script>
 </body>
 </html>
