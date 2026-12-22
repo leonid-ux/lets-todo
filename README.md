@@ -1,45 +1,47 @@
 # Lets Todo
 
-**Lets Todo** — минималистичное приложение для Windows и Android, которое объединяет задачи, привычки и учёт времени в одном списке. Создавайте небольшие задачи одной строкой, без лишних кликов. Данные хранятся на ваших устройствах, без обязательной регистрации и облачного сервиса.
+**English** · [Русский](README.ru.md)
+
+**Lets Todo** is a minimalist task manager, habit tracker and time tracker for Windows and Android, all in one list. Capture small tasks in a single line without extra clicks. Your data stays on your devices, with no account or cloud service required.
 
 [![Downloads](https://img.shields.io/github/downloads/Leonid-ux/lets-todo/total?style=flat-square&color=blue&label=Downloads)](https://github.com/Leonid-ux/lets-todo/releases)
 [![Version](https://img.shields.io/github/v/release/Leonid-ux/lets-todo?style=flat-square&color=green&label=Version)](https://github.com/Leonid-ux/lets-todo/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Leonid-ux/lets-todo?style=flat-square&color=orange&label=Stars)](https://github.com/Leonid-ux/lets-todo/stargazers)
 
-**Одна строка. Одна задача. Никаких лишних кликов.**
+**One line. One task. No extra clicks.**
 
-[![Скачать Windows](https://img.shields.io/badge/Скачать-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/Leonid-ux/lets-todo/releases/latest)
-[![Скачать Android](https://img.shields.io/badge/Скачать-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Leonid-ux/lets-todo/releases/latest)
+[![Download Windows](https://img.shields.io/badge/Download-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/Leonid-ux/lets-todo/releases/latest)
+[![Download Android](https://img.shields.io/badge/Download-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Leonid-ux/lets-todo/releases/latest)
 
-[Что нового](CHANGELOG.ru.md) · [English changelog](CHANGELOG.eng.md) · [Сообщить о проблеме](https://github.com/Leonid-ux/lets-todo/issues)
+[What's new](CHANGELOG.eng.md) · [Russian changelog](CHANGELOG.ru.md) · [Report an issue](https://github.com/Leonid-ux/lets-todo/issues)
 
-## Интерфейс
+## Interface
 
-**Windows — рабочий стол.** Задачи и привычки в одном списке, календарь и группировка по дням.
+**Windows — desktop workspace.** Tasks and habits in one list, with a calendar and day groups.
 
-![Главная страница Lets Todo на Windows](docs/screenshots/windows-home.png)
+![Lets Todo home screen on Windows](docs/screenshots/windows-home.png)
 
-**Карточка задачи.** Дата, время, приоритет, теги и подзадачи доступны в правой панели, не закрывая список.
+**Task details.** Edit the date, time, priority, tags and subtasks in the right pane without leaving the list.
 
-![Карточка задачи Lets Todo на Windows](docs/screenshots/windows-task.png)
+![Lets Todo task details on Windows](docs/screenshots/windows-task.png)
 
-**Android — компактный режим и таймер.** Быстрое добавление, выполнение привычек, статистика и расписание сессий.
+**Android — compact layout and timer.** Quick task entry, habit progress, statistics and session schedules.
 
 <p align="center">
-  <img src="docs/screenshots/android-home.png" alt="Главная страница Lets Todo в компактном режиме Android" width="310">
-  <img src="docs/screenshots/android-timer.png" alt="Карточка таймера Lets Todo в компактном режиме Android" width="310">
+  <img src="docs/screenshots/android-home.png" alt="Lets Todo compact Android home screen" width="310">
+  <img src="docs/screenshots/android-timer.png" alt="Lets Todo Android timer details" width="310">
 </p>
 
-*На скриншотах демонстрационные данные и английский интерфейс; Android показан в предварительном просмотре общей адаптивной разметки.*
+*Screenshots use sample data and the English interface. Android is shown in a preview of the shared responsive layout.*
 
-## Платформа и совместимость
+## Platforms and compatibility
 
 [![Windows](https://img.shields.io/badge/Platform-Windows-0078D4?style=flat-square&logo=windows11&logoColor=white)](https://github.com/Leonid-ux/lets-todo/releases/latest)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/Leonid-ux/lets-todo/releases/latest)
 
-На Windows доступен адаптивный рабочий стол: меню и календарь слева, список по дням в центре, карточка записи справа. В узком окне интерфейс возвращается к компактному виду, как на Android.
+The adaptive Windows workspace has navigation and a calendar on the left, a daily list in the center, and entry details on the right. Narrow windows switch to the compact Android-style layout. The interface is available in English and Russian.
 
-## Технологии
+## Technology
 
 [![Electron](https://img.shields.io/badge/Electron-35-47848F?style=flat-square&logo=electron&logoColor=white)](https://www.electronjs.org/)
 [![Capacitor](https://img.shields.io/badge/Capacitor-8-119EFF?style=flat-square&logo=capacitor&logoColor=white)](https://capacitorjs.com/)
@@ -48,99 +50,99 @@
 [![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white)](https://developer.mozilla.org/docs/Web/HTML)
 [![CSS3](https://img.shields.io/badge/CSS3-663399?style=flat-square&logo=css&logoColor=white)](https://developer.mozilla.org/docs/Web/CSS)
 
-## Возможности
+## Features
 
-- **Задачи** — задачи и подзадачи с датами, временем, напоминаниями, приоритетами, тегами и повторениями в общем списке с привычками.
-- **Умный ввод** — распознавание дат, времени, повторений, приоритета и тегов из естественного языка. Например, «Встреча завтра в 15:00 #работа». Каждый тип распознавания можно отдельно отключить в настройках; ручной выбор остаётся доступен.
-- **Привычки** — отслеживание ежедневных привычек, количества выполнений и истории прогресса.
-- **Таймеры** — учёт времени с ручным запуском и остановкой, расписание, история сессий и графики. Начало и конец сессии можно изменить из расписания или списка сессий.
-- **События** — отметки о произошедшем, разовые даты и повторы: ежедневно, по дням недели, ежемесячно и ежегодно (например, дни рождения). События без даты сохраняют свободные отметки.
-- **Состояния** — своя шкала из 2–5 уровней с названиями и цветами. Одна изменяемая отметка в день, календарь и распределение состояний; история сохраняется при изменении шкалы.
-- **Личные записи** — скрытые задачи и привычки остаются на устройстве; доступ можно защитить PIN-кодом.
-- **Статистика, архив и теги** — календарь активности, история завершённых записей и управление тегами со списками связанных задач.
-- **Локальная синхронизация** — до пяти устройств Windows и Android в одной группе, без обязательного внешнего сервера.
-- **Резервные копии** — в разделе «Синхронизация → Данные» можно сохранить задачи, привычки, таймеры, историю, теги и профиль в JSON. Восстановление добавляет недостающие записи и сохраняет текущие. Перед импортом необходимо отключить синхронизацию и сохранить исходные данные. Файлы с личными записями не зашифрованы.
-- **Уведомления и Android-виджеты** — напоминания, задачи и привычки на главном экране телефона, системная тема и настраиваемая прозрачность виджетов.
-- **Обновления** — проверка и установка новых версий через GitHub.
+- **Tasks** — tasks and subtasks with dates, times, reminders, priorities, tags and recurrence, alongside habits in one list.
+- **Smart input** — automatically recognizes dates, times, recurrence, priorities and tags from natural language, such as “Meeting tomorrow at 3 pm #work”. Each recognition type can be switched off independently; manual controls are always available.
+- **Habits** — track daily habits, completion counts and progress history.
+- **Timers** — start and stop time tracking, view schedules, session history and charts. Edit the start and end times directly from the schedule or session list.
+- **Events** — record one-off or recurring events, daily, weekly, monthly or yearly (such as birthdays). Undated events support flexible activity marks.
+- **States** — custom scales with 2–5 named, colored levels. One editable mark per day, with calendar and distribution views; history is preserved when a scale changes.
+- **Private entries** — hidden tasks and habits stay on your device; access can be protected with a PIN.
+- **Statistics, archive and tags** — activity calendar, completed entry history, and tag management with related tasks.
+- **Local sync** — connect up to five Windows and Android devices in a group without requiring an external server.
+- **Backups** — open Sync → Data to export tasks, habits, timers, history, tags and profile as JSON. Recovery adds missing entries without replacing existing ones. Unpair devices and save current data before restoring. Backup files containing private entries are not encrypted.
+- **Notifications and Android widgets** — reminders, tasks and habits on your home screen, system themes and adjustable widget opacity.
+- **Updates** — check and install new versions through GitHub Releases.
 
-## Расписание
+## Scheduling
 
-В расписании привычек и событий можно выбрать число месяца или день и месяц для ежегодного повтора. Если нужного числа нет, используется последний день месяца: 31 января → 28 февраля → 31 марта; 29 февраля → 28 февраля в невисокосный год. Исходное число сохраняется. Старые отметки и история расписаний остаются на месте. Для одинакового расчёта расписаний на синхронизируемых устройствах используйте обновлённую сборку на каждом из них.
+For habit and event schedules, choose a day of the month or a month and day for annual recurrence. If a date does not exist in a month, the last day is used: January 31 → February 28 → March 31; February 29 → February 28 in a non-leap year. The original day is retained, and past activity and schedule history are preserved. Use updated builds on all paired devices for consistent scheduling calculations.
 
-## Скачать
+## Download
 
-Полная история изменений: [Русский](CHANGELOG.ru.md) · [English](CHANGELOG.eng.md). Оба файла хранятся в репозитории и прикладываются к релизам. История сохраняется после удаления старых билдов.
+Full release history: [English](CHANGELOG.eng.md) · [Русский](CHANGELOG.ru.md). Both files are kept in the repository and attached to releases.
 
-**[Скачать последнюю версию для Windows](https://github.com/Leonid-ux/lets-todo/releases/latest)** — установщик `Lets-Todo-Setup-<версия>.exe`.
+**[Download the latest Windows release](https://github.com/Leonid-ux/lets-todo/releases/latest)** — installer: `Lets-Todo-Setup-<version>.exe`.
 
-**[Скачать Android APK](https://github.com/Leonid-ux/lets-todo/releases/latest)** — файл `Lets-Todo-<версия>-android.apk`, Android 7.0 и новее. Первый APK устанавливается вручную; далее приложение проверяет обновления в GitHub, скачивает APK и открывает системное подтверждение установки. При переходе с debug-сборки потребуется переустановка: прежде проверьте актуальность общих данных на ПК; личные записи, PIN и настройки не переносятся синхронизацией.
+**[Download the Android APK](https://github.com/Leonid-ux/lets-todo/releases/latest)** — file: `Lets-Todo-<version>-android.apk`, Android 7.0 or later. Install the first APK manually; the app can then check GitHub for updates, download the APK and open Android's installation confirmation. Switching from a debug build requires reinstalling: confirm shared data is up to date first; private entries, PINs and app settings are not transferred through sync.
 
-На обеих платформах приложение проверяет обновления через GitHub Releases.
+Both platforms check for updates through GitHub Releases.
 
-## Синхронизация устройств
+## Device sync
 
-В одной группе может быть до пяти устройств в любой комбинации Windows и Android. Устройство, на котором создана группа, принимает изменения остальных и раздаёт их при следующем обмене.
+A group can contain up to five Windows or Android devices in any combination. The device that creates the group receives changes from other devices and distributes them during the next exchange.
 
-1. Подключите устройства к одной локальной сети и откройте Lets Todo.
-2. На основном устройстве откройте «Синхронизация» в меню профиля и нажмите «Показать QR и код».
-3. На другом устройстве выберите «Вступить в группу по коду». На Android можно вместо этого отсканировать QR. Доступ к камере запрашивается при сканировании.
-4. Сверьте проверочный код и подтвердите подключение на обоих устройствах.
+1. Connect the devices to the same local network and open Lets Todo.
+2. On the main device, open Sync in the profile menu and show the QR code and pairing code.
+3. On the other device, select the option to join a group using a code. Android users can also scan the QR code; camera permission is requested when scanning.
+4. Check the verification code and confirm the connection on both devices.
 
-Пока приложение открыто, участники проверяют наличие изменений каждые пять секунд. Когда основное устройство выключено, записи сохраняются локально и передаются после восстановления связи. Обмениваются задачи, метки, привычки, события, таймеры, их история и профиль. Личные записи, PIN и параметры приложения хранятся на устройстве.
+While the app is open, devices check for changes every five seconds. If the main device is offline, records remain local and sync when the connection is restored. Tasks, tags, habits, events, timers, history and profile are shared. Private entries, PINs and app settings remain on each device.
 
-Синхронизация проверяет локальные записи перед обменом и останавливается при обнаружении повреждённых данных, чтобы не передать ложное удаление. При ошибках записи предусмотрен откат.
+Sync validates local records before exchanging data and stops when corrupted data is detected to prevent false deletions. Failed writes are rolled back where possible.
 
-Сведения о группе сохраняются при перезапуске. Если поиск не находит основное устройство, введите его IP-адрес под полем кода. При размещении группы на Windows разрешите Lets Todo входящие подключения в частной сети: TCP 45455 или порт рядом с кодом, UDP 45454 для поиска устройств.
+Pairing information persists across app restarts. If discovery cannot find the main device, enter its IP address below the pairing code. If hosting on Windows, allow Lets Todo incoming connections on private networks: TCP 45455 (or the port shown with the code) and UDP 45454 for discovery.
 
-## Виджеты и уведомления Android
+## Android widgets and notifications
 
-В «Настройках → Приложение → Виджеты» можно добавить два виджета на рабочий стол; они также доступны в стандартном списке виджетов Android:
+Open Settings → App → Widgets to add two home screen widgets. They are also available in Android's standard widget picker:
 
-- **Lets Todo — задачи:** задачи на сегодня, просроченные и без даты; выполненные за сегодня остаются внизу. Название открывает карточку, плюс — создание задачи, чекбокс — выполнение.
-- **Lets Todo — привычки:** счётчики, отметки и таймерные привычки с текущим временем и кнопками запуска/остановки. Действия запуска и остановки таймера открывают приложение.
+- **Lets Todo — tasks:** today's tasks, overdue tasks and undated tasks. Completed tasks for today stay at the bottom. Tap a task to open its details, the plus button to create a task, or the checkbox to complete it.
+- **Lets Todo — habits:** habit counters, progress marks and timer habits with elapsed time and start/stop controls. Starting or stopping a timer opens the app.
 
-Оба виджета меняют размер, следуют системной светлой или тёмной теме, поддерживают индивидуальную прозрачность подложки в настройках виджета (доступность пункта зависит от лаунчера). В «Настройках → Уведомления» можно проверить оповещения и настроить точные напоминания.
+Both widgets are resizable, follow the system light or dark theme, and support individual background opacity settings (availability depends on your launcher). Settings → Notifications lets you test notifications and configure exact reminders.
 
-Отметки из виджета и уведомлений сохраняются на телефоне. Когда приложение открывается, они применяются с учётом повторений; обмен с Windows выполняется при открытом Android-приложении.
+Widget and notification actions are stored on the phone and applied when the app opens, taking recurrence into account. Windows sync runs while the Android app is open.
 
-Поддерживаются отдельные типы уведомлений:
+Supported notification types:
 
-- напоминания по времени: «Выполнено», «Через 15 минут», «Открыть»; звук можно отключить отдельно;
-- тихие уведомления об изменениях задач на другом устройстве; первый обмен существующими задачами не создаёт уведомлений;
-- закреплённая сводка просроченных задач с обновляемым количеством;
-- карточка задачи в работе, которая после выполнения ненадолго показывает результат;
-- итог дня с выбранным временем (по умолчанию выключен, время — 21:00).
+- timed reminders with actions to complete, snooze for 15 minutes or open a task; reminder sound can be disabled separately;
+- silent notifications about task changes from other devices; the initial exchange does not create notifications for existing tasks;
+- a persistent overdue task summary with an updated count;
+- an in-progress task card that briefly shows the result when completed;
+- a daily summary at a configurable time (disabled by default, set to 21:00).
 
-Каждый тип можно включать и выключать в настройках. Для состояния «В работе» откройте карточку задачи и нажмите «Начать задачу». Android требует разрешения на уведомления; без отдельного разрешения точных напоминаний система может откладывать срабатывание будильников. Личные записи исключены из виджета и системных сводок.
+Each type can be enabled or disabled in settings. To put a task in progress, open its details and select Start task. Android requires notification permission; without exact reminder permission, alarms may be delayed. Private entries are excluded from widgets and system summaries.
 
-«Виброотклик действий» включает мягкие системные эффекты для навигации, добавления и выполнения, удаления, отмены и ошибок ввода. Проверить его можно кнопкой в том же разделе. При наборе текста и фоновой синхронизации приложение не вибрирует. Отклик учитывает системную настройку Android «Вибрация при касании».
+Haptic feedback provides subtle system effects for navigation, task creation and completion, deletion, undo and input errors. It can be tested in settings. The app does not vibrate while typing or syncing in the background, and respects the Android touch feedback setting.
 
-## Для разработчиков
+## For developers
 
-[Запуск исходников, тесты и сборка Windows и Android](DEVELOPMENT.md).
+[Local development, testing and Windows/Android builds (Russian)](DEVELOPMENT.md).
 
-## Поддержать проект
+## Support the project
 
-Lets Todo — независимый проект, который развивается в свободное время. Если приложение оказалось полезным, вы можете поддержать его дальнейшую разработку.
+Lets Todo is an independent project developed in my spare time. If you find the app useful, you can support its continued development.
 
-Если вам нравится проект, поставьте [звезду на GitHub](https://github.com/Leonid-ux/lets-todo) или поделитесь им с друзьями.
+Star the [GitHub repository](https://github.com/Leonid-ux/lets-todo) or share it with friends.
 
-[![DonationAlerts](https://img.shields.io/badge/Поддержать-DonationAlerts-FF7F00?style=flat-square)](https://www.donationalerts.com/r/leonid_ux)
+[![DonationAlerts](https://img.shields.io/badge/Support-DonationAlerts-FF7F00?style=flat-square)](https://www.donationalerts.com/r/leonid_ux)
 
-Также можно воспользоваться QR-кодом:
+You can also use this QR code:
 
 <a href="https://www.donationalerts.com/r/leonid_ux">
-  <img src="https://files.donationalerts.com/uploads/qr/11750644/qr_d3265ffca371884a4c0e9167371b7393.png" alt="QR-код DonationAlerts" width="160">
+  <img src="https://files.donationalerts.com/uploads/qr/11750644/qr_d3265ffca371884a4c0e9167371b7393.png" alt="DonationAlerts QR code" width="160">
 </a>
 
-## Автор
+## Author
 
 **Leonid Tsvetkov / Lets Design**
 
-[ВКонтакте](https://vk.ru/leonidts) · [Instagram](https://www.instagram.com/leonid_ux/) · [X (Twitter)](https://x.com/leonid_ux) · [Telegram](https://t.me/Leonid_ts) · [Сайт](https://leonidts.tilda.ws/)
+[VK](https://vk.ru/leonidts) · [Instagram](https://www.instagram.com/leonid_ux/) · [X (Twitter)](https://x.com/leonid_ux) · [Telegram](https://t.me/Leonid_ts) · [Website](https://leonidts.tilda.ws/)
 
 **Email:** [leonidts@vk.com](mailto:leonidts@vk.com)
 
 ---
 
-*Lets Todo — независимый проект для персонального управления задачами и привычками.*
+*Lets Todo is an independent project for personal task and habit management.*
