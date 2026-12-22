@@ -6,6 +6,32 @@
 [![Version](https://img.shields.io/github/v/release/Leonid-ux/lets-todo?style=flat-square&color=green&label=Version)](https://github.com/Leonid-ux/lets-todo/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Leonid-ux/lets-todo?style=flat-square&color=orange&label=Stars)](https://github.com/Leonid-ux/lets-todo/stargazers)
 
+**Одна строка. Одна задача. Никаких лишних кликов.**
+
+[![Скачать Windows](https://img.shields.io/badge/Скачать-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/Leonid-ux/lets-todo/releases/latest)
+[![Скачать Android](https://img.shields.io/badge/Скачать-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Leonid-ux/lets-todo/releases/latest)
+
+[Что нового](CHANGELOG.ru.md) · [English changelog](CHANGELOG.eng.md) · [Сообщить о проблеме](https://github.com/Leonid-ux/lets-todo/issues)
+
+## Интерфейс
+
+**Windows — рабочий стол.** Задачи и привычки в одном списке, календарь и группировка по дням.
+
+![Главная страница Lets Todo на Windows](docs/screenshots/windows-home.png)
+
+**Карточка задачи.** Дата, время, приоритет, теги и подзадачи доступны в правой панели, не закрывая список.
+
+![Карточка задачи Lets Todo на Windows](docs/screenshots/windows-task.png)
+
+**Android — компактный режим и таймер.** Быстрое добавление, выполнение привычек, статистика и расписание сессий.
+
+<p align="center">
+  <img src="docs/screenshots/android-home.png" alt="Главная страница Lets Todo в компактном режиме Android" width="310">
+  <img src="docs/screenshots/android-timer.png" alt="Карточка таймера Lets Todo в компактном режиме Android" width="310">
+</p>
+
+*На скриншотах демонстрационные данные и английский интерфейс; Android показан в предварительном просмотре общей адаптивной разметки.*
+
 ## Платформа и совместимость
 
 [![Windows](https://img.shields.io/badge/Platform-Windows-0078D4?style=flat-square&logo=windows11&logoColor=white)](https://github.com/Leonid-ux/lets-todo/releases/latest)
@@ -128,6 +154,8 @@ APK появится в `android/app/build/outputs/apk/debug/app-debug.apk`. В 
 ## Поддержать проект
 
 Lets Todo — независимый проект, который развивается в свободное время. Если приложение оказалось полезным, вы можете поддержать его дальнейшую разработку.
+
+Если вам нравится проект, поставьте [звезду на GitHub](https://github.com/Leonid-ux/lets-todo) или поделитесь им с друзьями.
 
 [![DonationAlerts](https://img.shields.io/badge/Поддержать-DonationAlerts-FF7F00?style=flat-square)](https://www.donationalerts.com/r/leonid_ux)
 
