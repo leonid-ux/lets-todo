@@ -2,6 +2,15 @@
 
 The complete release history of Lets Todo, kept independently of installers and build folders.
 
+## Unreleased
+
+## 0.5.2
+
+- **Background sync.** Android can exchange tasks and habits while minimized using a dedicated setting; Windows continues syncing in the tray. Private records remain local, and incoming changes merge safely after reconnecting.
+- **Device connections.** Faster rediscovery after Wi-Fi/IP changes and QR pairing improvements. A compact header icon indicates sync status and opens the Connections screen.
+- **Android widgets and reminders.** Incoming background changes refresh task, habit and timer widgets and recalculate reminders. Queued actions are preserved without completing tasks twice.
+- **Interface updates.** Signed OTA updates for compatible Windows and Android versions, with verification, restart activation and rollback. App and interface versions are displayed separately; native changes still use the regular installer.
+
 ## 0.5.1
 
 - **Windows desktop.** New adaptive layout: navigation and calendar on the left, day labels and task counts in the center, and record details on the right. Archive and tag details open without leaving their sections; tag details show settings and related tasks. Improved animations, selection states, and scrolling.
