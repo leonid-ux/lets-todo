@@ -4,6 +4,10 @@ The complete release history of Lets Todo, kept independently of installers and 
 
 ## Unreleased
 
+## 0.5.4
+
+- **Windows.** Updates download in the background and install silently on exit or restart. Fixed failures when replacing old files; the previous installation is retained until the update succeeds.
+
 ## 0.5.3
 
 - **Data protection.** Corrupted tasks, habits, timers and their history are no longer overwritten with empty records. The app offers backup recovery and suspends synchronization and widget updates until recovery.
