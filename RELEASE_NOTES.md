@@ -1,13 +1,11 @@
-# Что нового в 0.5.2
+# Что нового в 0.5.3
 
-- **Фоновая синхронизация.** Android поддерживает обмен задачами и привычками при свёрнутом приложении с отдельным выключателем. На Windows обмен продолжается в трее. Личные записи остаются локальными; изменения безопасно объединяются при восстановлении связи.
-- **Подключения устройств.** Быстрее повторное обнаружение при смене Wi-Fi/IP и подключение по QR. Компактная иконка в заголовке показывает состояние синхронизации и ведёт к списку подключений.
-- **Android-виджеты и напоминания.** Полученные в фоне изменения обновляют виджеты задач, привычек и таймеров и пересчитывают напоминания. Отложенные действия сохраняются без повторного завершения задач.
-- **Обновления интерфейса.** Добавлены подписанные OTA-обновления для совместимой версии Windows и Android с проверкой, применением при перезапуске и откатом. Отдельно отображаются версии приложения и интерфейса; для нативных изменений остаётся обычный установщик.
+- **Сохранность данных.** Повреждённые задачи, привычки, таймеры и их история больше не перезаписываются пустыми записями. Приложение предлагает восстановление из резервной копии и приостанавливает синхронизацию и обновление виджетов до восстановления.
+- **PapyriX.** Ручной экспорт плана на день в Markdown с предварительным просмотром, без личных записей и описаний. Экспериментальная отправка копии на читалку по локальной сети создаёт только новый файл и проверяет его содержимое; при ошибке не повторяется автоматически. Прошивка не изменяется. На физической читалке отправка ещё не проверена.
+- **Windows.** Из установщика исключены Android-компоненты, которые не нужны настольной версии.
 
-## What's new in 0.5.2
+## What’s new in 0.5.3
 
-- **Background sync.** Android can exchange tasks and habits while minimized using a dedicated setting; Windows continues syncing in the tray. Private records remain local, and incoming changes merge safely after reconnecting.
-- **Device connections.** Faster rediscovery after Wi-Fi/IP changes and QR pairing improvements. A compact header icon indicates sync status and opens the Connections screen.
-- **Android widgets and reminders.** Incoming background changes refresh task, habit and timer widgets and recalculate reminders. Queued actions are preserved without completing tasks twice.
-- **Interface updates.** Signed OTA updates for compatible Windows and Android versions, with verification, restart activation and rollback. App and interface versions are displayed separately; native changes still use the regular installer.
+- **Data protection.** Corrupted tasks, habits, timers and their history are no longer overwritten with empty records. The app offers backup recovery and suspends synchronization and widget updates until recovery.
+- **PapyriX.** Manually export a daily plan as Markdown with a preview, excluding private records and descriptions. Experimental local-network transfer creates a new file and verifies its contents without automatically retrying uncertain results. Firmware is never changed. Transfer has not yet been verified on physical reader hardware.
+- **Windows.** Android-only components are excluded from the desktop installer.

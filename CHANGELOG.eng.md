@@ -4,6 +4,12 @@ The complete release history of Lets Todo, kept independently of installers and 
 
 ## Unreleased
 
+## 0.5.3
+
+- **Data protection.** Corrupted tasks, habits, timers and their history are no longer overwritten with empty records. The app offers backup recovery and suspends synchronization and widget updates until recovery.
+- **PapyriX.** Manually export a daily plan as Markdown with a preview, excluding private records and descriptions. Experimental local-network transfer creates a new file and verifies its contents without automatically retrying uncertain results. Firmware is never changed. Transfer has not yet been verified on physical reader hardware.
+- **Windows.** Android-only components are excluded from the desktop installer.
+
 ## 0.5.2
 
 - **Background sync.** Android can exchange tasks and habits while minimized using a dedicated setting; Windows continues syncing in the tray. Private records remain local, and incoming changes merge safely after reconnecting.
